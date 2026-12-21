@@ -1,6 +1,6 @@
-# Nimbus Anime 50
+# Nimbus Anime 51
 
-Nimbus Anime now uses its own trained collaborative denoising autoencoder. The Sprout service integration and user-entered MAL API Client ID have been removed.
+Nimbus uses its own trained collaborative denoising autoencoder. The Sprout service integration and user-entered MAL API Client ID are removed.
 
 ## Project layout
 
@@ -10,36 +10,31 @@ Nimbus Anime now uses its own trained collaborative denoising autoencoder. The S
 - `wrangler.jsonc` — Worker identity and static assets configuration.
 - `tests/smoke.mjs` — local Worker smoke tests.
 
-## Model files to upload
+## Model files
 
-Upload these four runtime files directly into `site/model/`:
-
-1. `nimbus-model.bin`
-2. `model-config.json`
-3. `anime-mapping.json`
-4. `inference.js`
-
-`evaluation.json` is optional and can also be stored in this folder. The app expects the inference module to export `loadModel(buffer, config, mapping)` and `predict(model, profile)`.
+Upload `nimbus-model.bin`, `model-config.json`, `anime-mapping.json`, and `inference.js` into `site/model/`. `evaluation.json` is optional. The browser code expects `inference.js` to export `loadModel(buffer, config, mapping)` and `predict(model, profile)`.
 
 ## Profile import
 
-Only the public MyAnimeList username is required. Nimbus reads Completed and Dropped list pages from MAL's public `load.json` endpoint through the Worker. This endpoint is undocumented and is not guaranteed by MAL; it may change or become unavailable. No MAL Client ID is requested or stored.
+Only the public MyAnimeList username is required. Nimbus reads Completed and Dropped list pages from MAL's public `load.json` endpoint through the Worker. It does not request or store a MAL API Client ID. Anime metadata is retrieved from AniList GraphQL and cached in browser IndexedDB. MAL anime IDs remain internal model identifiers.
 
-Anime metadata is retrieved from AniList GraphQL and cached in the browser's IndexedDB. MAL anime IDs remain internal because the trained model maps its catalogue using those IDs; the user never needs to type them.
-
-The model's source dataset is ratings-only. A Dropped entry with an explicit score sends that score; an unscored Dropped entry is sent as watched-but-unrated (`rating: 0`). The model was not trained with a separate Dropped status signal.
+The training data did not include a separate Dropped status signal. A Dropped item with an explicit score sends that score; an unscored Dropped item is passed as watched-but-unrated (`rating: 0`).
 
 ## Cloudflare Workers Builds
 
-Existing Cloudflare Worker name: `nimbus`
+Keep this project inside the existing GitHub folder `Nimbus anime 50` to avoid changing the configured Cloudflare root directory.
 
 - Production branch: `main`
 - Root directory: `/Nimbus anime 50`
-- Build command: leave empty
+- Build command: empty
 - Deploy command: `npm run deploy`
 - Preview command: default or disabled
 
-Keep `wrangler.jsonc`, `package.json`, `src/`, and `site/` directly in this folder.
+Keep `wrangler.jsonc`, `package.json`, `src/`, and `site/` directly inside this folder.
+
+## Nimbus 51 fix
+
+The recommendation scan now preserves metadata and filter errors instead of overwriting them with a success message. The UI distinguishes between a metadata lookup failure, candidates excluded by filters, and recommendations already shown or hidden. It also resets the metadata pagination counter on each profile load.
 
 ## Local checks
 

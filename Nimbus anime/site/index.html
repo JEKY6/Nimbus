@@ -597,8 +597,8 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 50) {
-    throw new Error('Nimbus 50 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 51) {
+    throw new Error('Nimbus 51 is not active yet. Check the latest Cloudflare deployment.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -893,6 +893,8 @@ $('#releaseYear').addEventListener('change', e => {
 
 let recommendationScanInProgress = false;
 let recommendationScanStats = {total:0, processed:0, cached:0, failed:0, candidates:0, stale:false};
+let batchFillLastError = null;
+let batchFillStats = {checked:0, metadataMissing:0, filtered:0, previouslyShown:0, dismissed:0};
 let batchFillPromise = null;
 let batchFillRequested = false;
 let batchFillGeneration = 0;
@@ -979,12 +981,12 @@ async function loadNimbusModel(){
   nimbusModelPromise=(async()=>{
     const [inference,weightsResponse,configResponse,mappingResponse]=await Promise.all([
       import('/model/inference.js'),
-      fetch('/model/nimbus-model.bin',{cache:'force-cache'}),
-      fetch('/model/model-config.json',{cache:'force-cache'}),
-      fetch('/model/anime-mapping.json',{cache:'force-cache'})
+      fetch('/model/nimbus-model.bin',{cache:'no-cache'}),
+      fetch('/model/model-config.json',{cache:'no-cache'}),
+      fetch('/model/anime-mapping.json',{cache:'no-cache'})
     ]);
     if(!weightsResponse.ok||!configResponse.ok||!mappingResponse.ok){
-      throw new Error('The trained model is not uploaded yet. Upload the four model files into the GitHub folder Nimbus anime 50/site/model/.');
+      throw new Error('The trained model is not uploaded yet. Upload the four model files into the GitHub folder Nimbus anime/site/model/.');
     }
     if(typeof inference.loadModel!=='function'||typeof inference.predict!=='function') throw new Error('The uploaded inference.js file does not export loadModel() and predict().');
     const [weights,config,mapping]=await Promise.all([weightsResponse.arrayBuffer(),configResponse.json(),mappingResponse.json()]);
@@ -1070,40 +1072,49 @@ async function fillVisibleBatch({nextBatch=false}={}){
   if(nextBatch) currentBatchIds=[];
   const generation=batchFillGeneration;
   const attempted=new Set(); const hidden=dismissed(); const alreadyShown=loadShownRecommendations();
+  const stats={checked:0,metadataMissing:0,filtered:0,previouslyShown:0,dismissed:0};
   while(currentBatchIds.length<60&&generation===batchFillGeneration){
     const currentIds=new Set(currentBatchIds.map(Number));
     const item=results.find(candidate=>{
       const id=Number(candidate.m?.idMal);
-      return id>0&&!attempted.has(id)&&!currentIds.has(id)&&!hidden.has(id)&&!alreadyShown.has(id);
+      if(!id||attempted.has(id)||currentIds.has(id)) return false;
+      if(hidden.has(id)){stats.dismissed++;return false;}
+      if(alreadyShown.has(id)){stats.previouslyShown++;return false;}
+      return true;
     });
     if(!item) break;
-    const id=Number(item.m.idMal); attempted.add(id);
-    if(!await ensureCandidateDetails(item)) continue;
+    const id=Number(item.m.idMal); attempted.add(id); stats.checked++;
+    if(!await ensureCandidateDetails(item)){stats.metadataMissing++;continue;}
     if(generation!==batchFillGeneration) return;
     const needsRelations=Boolean(formatStates.sequel||formatStates.multiseason||formatStates.unwatchedsequel);
-    if(needsRelations){const ok=await ensureCandidateRelations(item);if(!ok) continue;}
+    if(needsRelations){const ok=await ensureCandidateRelations(item);if(!ok){stats.filtered++;continue;}}
     if(generation!==batchFillGeneration) return;
     const m=item.m;
-    if(!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)) continue;
+    if(!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){stats.filtered++;continue;}
     currentBatchIds.push(id); render();
   }
   if(generation!==batchFillGeneration) return;
+  batchFillStats=stats;
   render();
   if(currentBatchIds.length) $('#msg').textContent=`Showing ${currentBatchIds.length} recommendations from the Nimbus model.`;
-  else if(results.length) $('#msg').textContent='No unseen MAL titles match the current filters. Try Refresh Anime or adjust a filter.';
+  else if(stats.checked===0 && (stats.previouslyShown||stats.dismissed)) $('#msg').textContent='All available recommendations in this batch were already shown or hidden. Press Refresh Anime to continue, or clear your shown-title history.';
+  else if(stats.checked>0 && stats.metadataMissing===stats.checked) $('#msg').textContent=`The model ranked ${results.length.toLocaleString()} titles, but AniList did not return metadata for the ${stats.checked} candidates checked. The model is working; the anime-details lookup needs attention.`;
+  else if(stats.checked>0 && stats.filtered+stats.metadataMissing===stats.checked) $('#msg').textContent=`The model ranked ${results.length.toLocaleString()} titles, but none of the checked titles passed the current filters. Clear filters or lower the release-year limit.`;
+  else if(results.length) $('#msg').textContent='No unseen anime are available in this batch. Press Refresh Anime for more recommendations.';
   else $('#msg').textContent='No unseen anime matched the current filters. Try removing a filter or lowering the release-year limit.';
 }
 function scheduleVisibleBatchFill(nextBatch=false){
-  if(nextBatch){batchFillGeneration++;currentBatchIds=[];}
+  if(nextBatch){batchFillGeneration++;currentBatchIds=[];batchFillLastError=null;}
   if(batchFillPromise){batchFillRequested=true;return batchFillPromise;}
   batchFillPromise=(async()=>{do{batchFillRequested=false;await fillVisibleBatch();}while(batchFillRequested&&currentBatchIds.length<60);})()
-    .catch(error=>{$('#msg').textContent=`Could not prepare recommendations: ${error.message}`;})
+    .catch(error=>{batchFillLastError=error;$('#msg').textContent=`The model ranked ${results.length.toLocaleString()} titles, but Nimbus could not prepare the anime cards: ${error.message}`;})
     .finally(()=>{batchFillPromise=null;});
   return batchFillPromise;
 }
 async function advanceRecommendationBatch(){await scheduleVisibleBatchFill(true);return currentBatchIds.length;}
 async function load(user,isRefresh=false){
   results=[];currentBatchIds=[];seen=new Set();completed=new Set();batchFillGeneration++;
+  metadataBatchIndex=0;batchFillLastError=null;batchFillStats={checked:0,metadataMissing:0,filtered:0,previouslyShown:0,dismissed:0};
   render();renderDrawer();
   const username=String(user||'').trim();
   if(!/^[A-Za-z0-9_-]{1,32}$/.test(username)) throw new Error('Enter a valid public MyAnimeList username.');
@@ -1128,11 +1139,13 @@ async function load(user,isRefresh=false){
     render();
     await scheduleVisibleBatchFill(isRefresh);
     renderDrawer();
-    if(ranked.length){
-      $('#msg').textContent=`Nimbus ranked ${ranked.length.toLocaleString()} unseen anime using ${completedCount.toLocaleString()} Completed and ${droppedCount.toLocaleString()} Dropped titles.`;
-    }else{
+    if(ranked.length && currentBatchIds.length && !batchFillLastError){
+      $('#msg').textContent=`Nimbus ranked ${ranked.length.toLocaleString()} unseen anime using ${completedCount.toLocaleString()} Completed and ${droppedCount.toLocaleString()} Dropped titles; showing ${currentBatchIds.length} after filters.`;
+    }else if(!ranked.length){
       $('#msg').textContent='The Nimbus model did not return any recommendations for this profile.';
     }
+    // When no cards were prepared, preserve fillVisibleBatch's explanation instead of
+    // overwriting it with a misleading successful-ranking message.
   }catch(error){
     recommendationScanInProgress=false;
     throw error;
@@ -1302,6 +1315,8 @@ async function openTrailerModal(anime, trigger) {
 }
 
 function refreshCurrentBatchForFilters() {
+  batchFillLastError=null;
+  batchFillStats={checked:0,metadataMissing:0,filtered:0,previouslyShown:0,dismissed:0};
   const hidden = dismissed();
   const byId = new Map(results.map(item => [Number(item.m.idMal), item]));
   const retained = currentBatchIds.filter(id => {
@@ -1326,7 +1341,11 @@ function render() {
   const grid=$('#grid'); grid.replaceChildren();
   if(!show.length) {
     const empty=document.createElement('div'); empty.className='empty';
-    empty.textContent=results.length ? 'No anime to display in this batch. Press Refresh Anime for more recommendations.' : 'There are no recommendations yet.';
+    if(batchFillLastError) empty.textContent='The model created recommendations, but anime details could not be loaded. See the status message above.';
+    else if(batchFillStats.checked>0 && batchFillStats.metadataMissing===batchFillStats.checked) empty.textContent='Anime details were not returned for the ranked candidates. Check the AniList connection.';
+    else if(batchFillStats.checked>0 && batchFillStats.filtered+batchFillStats.metadataMissing===batchFillStats.checked) empty.textContent='No ranked anime passed the current filters. Clear filters or lower the release-year limit.';
+    else if(results.length) empty.textContent='No anime to display in this batch. Press Refresh Anime for more recommendations.';
+    else empty.textContent='There are no recommendations yet.';
     grid.append(empty);
   }
   if (show.length) {

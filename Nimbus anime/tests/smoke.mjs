@@ -7,7 +7,7 @@ let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.work
 assert.equal(response.status, 200);
 let payload = await response.json();
 assert.equal(payload.ok, true);
-assert.equal(payload.version, 50);
+assert.equal(payload.version, 51);
 assert.equal(payload.recommendationProvider, 'Nimbus trained collaborative autoencoder');
 
 response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=bad%20name&status=completed&offset=0'), env);
@@ -73,4 +73,4 @@ try {
   globalThis.fetch = originalFetch;
 }
 
-console.log('Nimbus 50 smoke tests passed.');
+console.log('Nimbus 51 smoke tests passed.');

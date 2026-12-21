@@ -1,4 +1,4 @@
-# Cloudflare Workers Builds settings — Nimbus 50
+# Cloudflare Workers Builds settings
 
 Repository: `JEKY6/Nimbus`
 Production branch: `main`
@@ -7,4 +7,4 @@ Build command: leave empty
 Deploy command: `npm run deploy`
 Preview command: default or disabled
 
-The folder selected as Root directory must directly contain `wrangler.jsonc`, `package.json`, `src/`, and `site/`.
+Do not rename the GitHub project folder unless the Cloudflare Root directory is updated to the same path.

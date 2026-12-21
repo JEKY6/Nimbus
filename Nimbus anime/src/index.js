@@ -2,7 +2,7 @@
 // Public MAL username import + AniList metadata + the browser-hosted Nimbus model.
 const MAL_LIST_ORIGIN = 'https://myanimelist.net';
 const ANILIST_GRAPHQL_URL = 'https://graphql.anilist.co';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-50';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-51';
 const ALLOWED_ORIGIN = 'https://nimbus.lalikjakub613.workers.dev';
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -158,7 +158,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 50,
+        version: 51,
         recommendationProvider: 'Nimbus trained collaborative autoencoder',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'AniList GraphQL',
