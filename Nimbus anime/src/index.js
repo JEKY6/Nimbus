@@ -1,8 +1,8 @@
-// Nimbus Anime 50 — full-stack Cloudflare Worker.
-// Public MAL username import + AniList metadata + the browser-hosted Nimbus model.
+// Nimbus Anime 53 — full-stack Cloudflare Worker.
+// Public MAL username import + cached public MAL catalogue + browser-side hybrid recommender.
 const MAL_LIST_ORIGIN = 'https://myanimelist.net';
-const ANILIST_GRAPHQL_URL = 'https://graphql.anilist.co';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-51';
+const MAL_CATALOG_ORIGIN = 'https://jikan.lucashdo.com/v1';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-53';
 const ALLOWED_ORIGIN = 'https://nimbus.lalikjakub613.workers.dev';
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -32,7 +32,6 @@ async function handleMalList(url) {
   if (!Number.isSafeInteger(offset) || offset < 0 || offset > 300000 || offset % 300 !== 0) {
     return json({ message: 'The list offset is invalid.' }, 400);
   }
-
   const upstreamUrl = new URL(`/animelist/${encodeURIComponent(username)}/load.json`, MAL_LIST_ORIGIN);
   upstreamUrl.searchParams.set('status', String(statusCode));
   upstreamUrl.searchParams.set('offset', String(offset));
@@ -40,7 +39,7 @@ async function handleMalList(url) {
     const upstream = await fetch(upstreamUrl, {
       headers: {
         'Accept': 'application/json, text/plain, */*',
-        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/50.0; +https://myanimelist.net)'
+        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/53.0; +https://myanimelist.net)'
       },
       cf: { cacheTtl: 120, cacheEverything: true }
     });
@@ -52,7 +51,6 @@ async function handleMalList(url) {
     try { rows = await upstream.json(); }
     catch { return json({ message: 'MyAnimeList did not return its public list as JSON.' }, 502); }
     if (!Array.isArray(rows)) return json({ message: 'MyAnimeList returned an unexpected public-list format.' }, 502);
-
     const data = rows.map(row => {
       const id = Number(row?.anime_id);
       if (!Number.isSafeInteger(id) || id <= 0) return null;
@@ -81,44 +79,39 @@ async function handleMalList(url) {
   }
 }
 
-async function handleAniListMetadata(request) {
-  if (request.method !== 'POST') return json({ message: 'Method not allowed.' }, 405, { Allow: 'POST, OPTIONS' });
-  let body;
-  try { body = await request.json(); }
-  catch { return json({ message: 'A valid JSON request body is required.' }, 400); }
-  const ids = Array.isArray(body?.ids) ? [...new Set(body.ids.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))] : [];
-  if (!ids.length || ids.length > 50) return json({ message: 'Provide between 1 and 50 valid MAL anime IDs.' }, 400);
-
-  const query = `query ($ids: [Int]) {
-    Page(page: 1, perPage: 50) {
-      media(type: ANIME, idMal_in: $ids) {
-        id idMal title { english romaji native }
-        coverImage { extraLarge large medium }
-        description(asHtml: false) format startDate { year } seasonYear
-        averageScore genres tags { name rank isMediaSpoiler }
-        episodes isAdult trailer { id site thumbnail }
-        studios(isMain: true) { nodes { name } }
-        relations { edges { relationType node { idMal type title { english romaji } } } }
-      }
-    }
-  }`;
+function allowedCatalogPath(pathname) {
+  return /^\/anime(?:\/\d+(?:\/relations)?)?$/.test(pathname) || /^\/seasons\/(?:now|upcoming|\d{4}-(?:winter|spring|summer|fall))$/.test(pathname) || pathname === '/genres/anime';
+}
+async function handleMalCatalog(request, url) {
+  if (request.method !== 'GET') return json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' });
+  const path = url.pathname.replace(/^\/api\/mal-catalog/, '') || '/';
+  if (!allowedCatalogPath(path)) return json({ message: 'This MyAnimeList catalogue route is not available.' }, 404);
+  const target = new URL(`${MAL_CATALOG_ORIGIN}${path}`);
+  const allowedParams = new Set(['q', 'page', 'status', 'type', 'rating', 'score', 'genres', 'order_by', 'sort', 'filter']);
+  for (const [key, value] of url.searchParams.entries()) {
+    if (!allowedParams.has(key)) return json({ message: `Unsupported catalogue parameter: ${key}` }, 400);
+    if (value.length > 100) return json({ message: 'A catalogue query parameter is too long.' }, 400);
+    target.searchParams.set(key, value);
+  }
   try {
-    const upstream = await fetch(ANILIST_GRAPHQL_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body: JSON.stringify({ query, variables: { ids } })
+    const upstream = await fetch(target, {
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/53.0 (+https://nimbus.lalikjakub613.workers.dev)' },
+      cf: { cacheTtl: 600, cacheEverything: true }
     });
-    const raw = await upstream.text();
-    let payload;
-    try { payload = JSON.parse(raw); }
-    catch { return json({ message: 'AniList returned an unreadable metadata response.' }, 502); }
-    if (!upstream.ok) {
-      const message = String(payload?.errors?.[0]?.message || payload?.message || `AniList returned HTTP ${upstream.status}.`);
-      return json({ message, upstreamStatus: upstream.status }, upstream.status);
-    }
-    return json(payload, 200, { 'Cache-Control': 'no-store' });
+    const body = await upstream.text();
+    const contentType = upstream.headers.get('Content-Type') || 'application/json; charset=utf-8';
+    return new Response(body, {
+      status: upstream.status,
+      headers: {
+        'Content-Type': contentType,
+        'Cache-Control': upstream.ok ? 'public, max-age=300' : 'no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Nimbus-Worker': NIMBUS_WORKER_MARKER,
+        'X-Nimbus-Catalog-Source': 'MyAnimeList public catalogue'
+      }
+    });
   } catch {
-    return json({ message: 'Could not connect to AniList for anime metadata.' }, 502);
+    return json({ message: 'Could not reach the public MyAnimeList catalogue.' }, 502);
   }
 }
 
@@ -127,9 +120,9 @@ function applyCors(request, response) {
   const headers = new Headers(response.headers);
   if (origin === ALLOWED_ORIGIN) {
     headers.set('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
-    headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Accept');
-    headers.set('Access-Control-Expose-Headers', 'X-Nimbus-Worker, X-Nimbus-List-Status, Retry-After');
+    headers.set('Access-Control-Expose-Headers', 'X-Nimbus-Worker, X-Nimbus-List-Status, X-Nimbus-Catalog-Source, Retry-After');
     headers.set('Vary', 'Origin');
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
@@ -145,8 +138,8 @@ export default {
       return applyCors(request, new Response(null, {
         status: 204,
         headers: {
-          Allow: 'GET, POST, OPTIONS',
-          'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+          Allow: 'GET, OPTIONS',
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type, Accept',
           'Access-Control-Max-Age': '86400',
           'Cache-Control': 'no-store'
@@ -158,16 +151,16 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 51,
-        recommendationProvider: 'Nimbus trained collaborative autoencoder',
+        version: 53,
+        recommendationProvider: 'Nimbus trained collaborative model + content-based recent catalogue',
         profileProvider: 'MyAnimeList public username list',
-        metadataProvider: 'AniList GraphQL',
+        metadataProvider: 'MyAnimeList public catalogue mirror',
         modelAssets: '/model/'
       });
     } else if (url.pathname === '/api/mal-list' && request.method === 'GET') {
       response = await handleMalList(url);
-    } else if (url.pathname === '/api/anilist' && request.method === 'POST') {
-      response = await handleAniListMetadata(request);
+    } else if (url.pathname === '/api/mal-catalog' || url.pathname.startsWith('/api/mal-catalog/')) {
+      response = await handleMalCatalog(request, url);
     } else {
       response = json({ message: 'Nimbus API route not found.' }, 404);
     }
