@@ -1,0 +1,179 @@
+{
+ "protocol": "Users never seen in training; per user a random 80% of the list is input, 20% is held out and predicted. Input items are excluded from ranking. Recall@K is divided by min(K, held-out count). Rating predictions are clipped to 1-10.",
+ "test_users": 88483,
+ "input_interactions": 5682857,
+ "held_out_interactions": 1419348,
+ "held_out_ratings": 1418450,
+ "ranking": {
+  "model": {
+   "recall@10": 0.5694275054898,
+   "recall@20": 0.611961902452689,
+   "recall@50": 0.7036456618295373,
+   "recall@100": 0.7886467469968278,
+   "ndcg@10": 0.5358196369117958,
+   "ndcg@20": 0.5357509582047085,
+   "ndcg@50": 0.5557320292347561,
+   "ndcg@100": 0.5834304305808999
+  },
+  "popularity": {
+   "recall@10": 0.26441636892316706,
+   "recall@20": 0.31913856576516136,
+   "recall@50": 0.42186981153241415,
+   "recall@100": 0.5209445902806678,
+   "ndcg@10": 0.22680823870004466,
+   "ndcg@20": 0.23835325462278212,
+   "ndcg@50": 0.266619860041744,
+   "ndcg@100": 0.29707683268826873
+  }
+ },
+ "rating": {
+  "model": {
+   "mae": 0.8868279119210911,
+   "rmse": 1.233503157895686
+  },
+  "global_mean": {
+   "mae": 1.4421344768252682,
+   "rmse": 1.8574162201076887
+  },
+  "item_mean": {
+   "mae": 1.272730926014261,
+   "rmse": 1.6960106888395323
+  },
+  "item_mean_plus_user_offset": {
+   "mae": 1.0230231775080734,
+   "rmse": 1.4011124310008558
+  }
+ },
+ "best_epoch": 9,
+ "completed_epochs": 9,
+ "partial_batches_in_next_epoch": 1050,
+ "early_stopping_triggered": false,
+ "loss_history": [
+  {
+   "epoch": 1,
+   "lr": 0.002,
+   "train_bce_per_user": 156.10324985124868,
+   "train_rating_mse": 1.3102284299115576,
+   "train_total": 208.12525024199795,
+   "val": {
+    "bce_per_user": 137.3584496310364,
+    "rating_mse": 1.2375647700121604,
+    "total": 185.7044189236899
+   }
+  },
+  {
+   "epoch": 2,
+   "lr": 0.002,
+   "train_bce_per_user": 136.64417229370994,
+   "train_rating_mse": 1.2126804582347888,
+   "train_total": 184.9312780061236,
+   "val": {
+    "bce_per_user": 132.83946190181632,
+    "rating_mse": 1.224170891540389,
+    "total": 180.6621939037869
+   }
+  },
+  {
+   "epoch": 3,
+   "lr": 0.002,
+   "train_bce_per_user": 134.26117058372063,
+   "train_rating_mse": 1.199629855783533,
+   "train_total": 182.1356868251873,
+   "val": {
+    "bce_per_user": 130.8005210869839,
+    "rating_mse": 1.2158874272634725,
+    "total": 178.29965619990872
+   }
+  },
+  {
+   "epoch": 4,
+   "lr": 0.0017,
+   "train_bce_per_user": 131.74202445137124,
+   "train_rating_mse": 1.1826329554609416,
+   "train_total": 178.96572867678879,
+   "val": {
+    "bce_per_user": 129.3564030093959,
+    "rating_mse": 1.2069142297703659,
+    "total": 176.5049965256539
+   }
+  },
+  {
+   "epoch": 5,
+   "lr": 0.0014449999999999999,
+   "train_bce_per_user": 131.25777694033954,
+   "train_rating_mse": 1.1670251058530055,
+   "train_total": 178.28264096063194,
+   "val": {
+    "bce_per_user": 128.49684274841425,
+    "rating_mse": 1.2000322777413355,
+    "total": 175.37659001958582
+   }
+  },
+  {
+   "epoch": 6,
+   "lr": 0.0011250000000000001,
+   "train_bce_per_user": 130.02654366763605,
+   "train_rating_mse": 1.1700556852914208,
+   "train_total": 177.00224613219277,
+   "val": {
+    "bce_per_user": 127.7608454104857,
+    "rating_mse": 1.1922221459491722,
+    "total": 174.33548671795745
+   }
+  },
+  {
+   "epoch": 7,
+   "lr": 0.00084375,
+   "train_bce_per_user": 129.81303890627996,
+   "train_rating_mse": 1.1540690893726182,
+   "train_total": 176.40590532803157,
+   "val": {
+    "bce_per_user": 127.1867394924692,
+    "rating_mse": 1.1862193692456147,
+    "total": 173.52687989525054
+   }
+  },
+  {
+   "epoch": 8,
+   "lr": 0.0006328125,
+   "train_bce_per_user": 127.99167358117043,
+   "train_rating_mse": 1.1420913771956103,
+   "train_total": 173.61886183645595,
+   "val": {
+    "bce_per_user": 126.86014793437849,
+    "rating_mse": 1.1820924015014882,
+    "total": 173.03906666968513
+   }
+  },
+  {
+   "epoch": 9,
+   "lr": 0.000474609375,
+   "train_bce_per_user": 128.13674253982003,
+   "train_rating_mse": 1.1397918442175825,
+   "train_total": 173.7747517467016,
+   "val": {
+    "bce_per_user": 126.56680153040683,
+    "rating_mse": 1.1790864039493278,
+    "total": 172.62828975308736
+   }
+  }
+ ],
+ "loss_definition": "total = per-user summed binary cross-entropy over 6000 items + 0.5 * summed squared rating error; train is the running mean during the epoch, validation uses 20480 random validation users with fixed corruption",
+ "data": {
+  "raw_rows": 148170496,
+  "invalid_rows": 0,
+  "duplicate_pairs_removed": 3390648,
+  "unique_users": 1774522,
+  "unique_anime": 20237,
+  "catalogue_size": 6000,
+  "min_train_users_for_catalogue_item": 1132,
+  "users_used": 1769950,
+  "interactions_used": 141623151,
+  "coverage": 0.9781965719428024,
+  "unrated_zero_used": 93252,
+  "train_users": 1592887,
+  "val_users": 88580,
+  "test_users": 88483,
+  "train_interactions": 127461729
+ }
+}

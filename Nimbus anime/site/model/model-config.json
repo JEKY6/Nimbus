@@ -1,0 +1,84 @@
+{
+ "name": "nimbus-model",
+ "version": 1,
+ "type": "collaborative denoising autoencoder, two heads",
+ "num_items": 6000,
+ "hidden": 256,
+ "dtype": "float32 little-endian, row-major",
+ "weights_file": "nimbus-model.bin",
+ "total_bytes": 24649024,
+ "tensors": {
+  "Ew": {
+   "offset_bytes": 0,
+   "shape": [
+    6000,
+    256
+   ]
+  },
+  "Er": {
+   "offset_bytes": 6144000,
+   "shape": [
+    6000,
+    256
+   ]
+  },
+  "b": {
+   "offset_bytes": 12288000,
+   "shape": [
+    256
+   ]
+  },
+  "Ww": {
+   "offset_bytes": 12289024,
+   "shape": [
+    6000,
+    256
+   ]
+  },
+  "bw": {
+   "offset_bytes": 18433024,
+   "shape": [
+    6000
+   ]
+  },
+  "Wr": {
+   "offset_bytes": 18457024,
+   "shape": [
+    6000,
+    256
+   ]
+  },
+  "br": {
+   "offset_bytes": 24601024,
+   "shape": [
+    6000
+   ]
+  },
+  "mu": {
+   "offset_bytes": 24625024,
+   "shape": [
+    6000
+   ]
+  }
+ },
+ "preprocessing": {
+  "input": "list of {mal_id, rating}; rating 1-10, or 0 for watched but unrated; unknown ids ignored; one entry per id",
+  "user_offset": "sum(rating - mu[i]) over rated inputs / (number_rated + 5)",
+  "watched_value": "1/sqrt(n) for each of the n input items",
+  "rating_value": "(rating - mu[i] - user_offset)/2/sqrt(n) for rated items, 0 for unrated"
+ },
+ "forward": {
+  "hidden": "h = tanh(sum(Ew[i]*watched_value + Er[i]*rating_value) + b)",
+  "watched_probability": "sigmoid(Ww[j].h + bw[j])",
+  "rating": "clip(mu[j] + user_offset + Wr[j].h + br[j], 1, 10)"
+ },
+ "training": {
+  "optimizer": "Adam",
+  "batch_size": 512,
+  "learning_rate": "2e-3, later multiplied by 0.75 per epoch",
+  "weight_decay": 0.01,
+  "input_drop_rate": "uniform 0.1-0.7 per user",
+  "seed": 1,
+  "user_split": "90/5/5"
+ }
+}
