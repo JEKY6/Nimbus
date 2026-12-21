@@ -1,4 +1,4 @@
-# Nimbus Anime 50
+# Nimbus Anime 49
 
 Nimbus Anime now uses its own trained collaborative denoising autoencoder. The Sprout service integration and user-entered MAL API Client ID have been removed.
 
