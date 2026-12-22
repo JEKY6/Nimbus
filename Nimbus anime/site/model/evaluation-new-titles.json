@@ -1,0 +1,76 @@
+{
+ "users_with_cold_heldout": 13162,
+ "rated_cold_heldout": 53351,
+ "ranking": {
+  "hybrid_nn": {
+   "recall@10": 0.21651730691770202,
+   "recall@20": 0.34808294315448085,
+   "recall@50": 0.567990692060548,
+   "ndcg@10": 0.15809680367756657,
+   "ndcg@20": 0.19950505716314546,
+   "ndcg@50": 0.2592542198910672
+  },
+  "true_nn": {
+   "recall@10": 0.6968715855891058,
+   "recall@20": 0.7942866098057412,
+   "recall@50": 0.9040852379942281,
+   "ndcg@10": 0.6041169050987937,
+   "ndcg@20": 0.6367356454204369,
+   "ndcg@50": 0.6715699449243514
+  },
+  "mal_score": {
+   "recall@10": 0.11783127473751999,
+   "recall@20": 0.2544934934088607,
+   "recall@50": 0.40072858825850416,
+   "ndcg@10": 0.07866785040738263,
+   "ndcg@20": 0.12083063681998833,
+   "ndcg@50": 0.16256333431974304
+  },
+  "content_profile": {
+   "recall@10": 0.10874004770828959,
+   "recall@20": 0.16400243480572946,
+   "recall@50": 0.27085348055484804,
+   "ndcg@10": 0.06557324392416579,
+   "ndcg@20": 0.08319028648666324,
+   "ndcg@50": 0.11193754454023654
+  },
+  "random": {
+   "recall@10": 0.012047669698482645,
+   "recall@20": 0.02399430005844158,
+   "recall@50": 0.05882095926058643,
+   "ndcg@10": 0.00755914773167931,
+   "ndcg@20": 0.011670120906180206,
+   "ndcg@50": 0.021329251559392325
+  }
+ },
+ "rating": {
+  "hybrid_nn": {
+   "mae": 1.1214745313644732,
+   "rmse": 1.4767218107603985
+  },
+  "true_nn": {
+   "mae": 0.8674537024076393,
+   "rmse": 1.2219271682630788
+  },
+  "item_mean_from_content": {
+   "mae": 1.0999933001773923,
+   "rmse": 1.4745890566882998
+  },
+  "global_mean": {
+   "mae": 1.4405736675671283,
+   "rmse": 1.8403510633417224
+  }
+ },
+ "lambda_": 100,
+ "lambda_grid_ndcg10_5000_users": {
+  "3": 0.14404087771417307,
+  "10": 0.15332447388246412,
+  "30": 0.16095377167491598,
+  "100": 0.16258601173170706,
+  "300": 0.16101894107021997
+ },
+ "cold_items": 899,
+ "fit_items": 5098,
+ "features": 224,
+ "protocol": "15% of the 6000 catalogue titles are treated as unknown new titles; their embeddings are predicted from content only (tags, studios, type, MAL-style score, episodes; no year, no ratings) by ridge regression fitted on the other 85%. Test users never seen in training; 80% of each list is input (cold titles included with predicted embeddings), 20% held out; ranking is among cold titles only, input titles excluded; only users with at least 1 held-out cold title count."
+}

@@ -1,4 +1,4 @@
-# Cloudflare Workers Builds settings — Nimbus 58
+# Cloudflare Workers Builds settings — Nimbus 60
 
 - Production branch: `main`
 - Root directory: the folder that directly contains `wrangler.jsonc`, `package.json`, `src/` and `site/`
@@ -9,8 +9,7 @@ Keep the existing `MAL_CLIENT_ID` Worker secret. Do not put it in GitHub or fron
 
 ## Cache durations
 
-- Recent catalogue: 24 hours (daily refresh).
-- MAL API responses: 24 hours.
-- Anime detail pages, taxonomy and genre pages: 30 days.
-- Browser anime details: 30 days.
-- Browser recent catalogue: 24 hours.
+- Browser catalogue: append-only IndexedDB records; monthly update on the next site visit. Nimbus requests persistent browser storage when supported; browser policy still governs local retention.
+- Recent catalogue Worker response cache: 27 days.
+- MAL API feeds: 24 hours.
+- Anime detail pages, taxonomy and genre pages: 30 days at the edge; resolved anime details are retained in browser IndexedDB.

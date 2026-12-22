@@ -1,11 +1,11 @@
-// Nimbus Anime 58 — Cloudflare Worker.
+// Nimbus Anime 60 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + MAL website taxonomy pages.
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-58';
-const ALLOWED_ORIGIN = 'https://nimbus.lalikjakub613.workers.dev';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-60';
+const ALLOWED_ORIGIN = 'https://jolly-cloud-642c.lalikjakub613.workers.dev';
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/58.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/60.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -13,8 +13,8 @@ const MAL_API_FIELDS = [
 ].join(',');
 const MAL_DETAIL_FIELDS = `${MAL_API_FIELDS},related_anime,recommendations`;
 
-// Cache policy: refresh the newest-title feed daily, but keep stable metadata much longer.
-const MAL_RECENT_CATALOG_TTL = 86400;       // 1 day
+// Cache policy: refresh the recent-title feed before the browser monthly append-only sync.
+const MAL_RECENT_CATALOG_TTL = 2332800;    // 27 days; the browser adds titles every 30 days
 const MAL_API_TTL = 86400;                  // 1 day for changing feeds/search results
 const MAL_TAXONOMY_TTL = 2592000;           // 30 days
 const MAL_GENRE_PAGE_TTL = 2592000;         // 30 days
@@ -187,7 +187,7 @@ async function malApiFetch(path, params, env) {
     let response;
     try {
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/58.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/60.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -220,9 +220,13 @@ async function malApiJson(path, params, env) {
   return payload;
 }
 async function handleRecentCatalog(url, env) {
-  const limit = Math.max(100, Math.min(1000, Number(url.searchParams.get('limit')) || 1000));
-  const cacheKey = `recent-catalog-v2-${limit}`;
+  const limit = Math.max(100, Math.min(1500, Number(url.searchParams.get('limit')) || 1500));
+  const cacheKey = `recent-catalog-v3-released-score6-${limit}`;
   return maybeCached(cacheKey, MAL_RECENT_CATALOG_TTL, async () => {
+    const now = Date.now();
+    // Scan 24 seasonal snapshots plus live MAL rankings, then choose by actual
+    // release date. Upcoming-only entries and unscored/low-score titles are removed
+    // here, before the browser receives the catalogue.
     const seasons = Array.from({ length: 24 }, (_, index) => getSeasonAt(new Date(), 1 - index));
     const jobs = [
       ...seasons.map(season => ({
@@ -250,13 +254,19 @@ async function handleRecentCatalog(url, env) {
       }
     }
     await Promise.all([worker(), worker(), worker()]);
-    const rows = [...collected.values()].sort((a, b) => {
+    const qualified = [...collected.values()].filter(node => {
+      const mean = Number(node?.mean);
+      const releasedAt = startDateValue(node);
+      return Number.isFinite(mean) && mean >= 6 && releasedAt > 0 && releasedAt <= now;
+    });
+    qualified.sort((a, b) => {
       const dateDiff = startDateValue(b) - startDateValue(a);
       if (dateDiff) return dateDiff;
-      return (Number(b?.mean) || 0) - (Number(a?.mean) || 0);
-    }).slice(0, limit);
+      return Number(b?.id || 0) - Number(a?.id || 0);
+    });
+    const rows = qualified.slice(0, limit);
     if (!rows.length) {
-      const error = errors[0] || new Error('MyAnimeList returned no recent anime.');
+      const error = errors[0] || new Error('MyAnimeList returned no released anime rated 6.0 or higher.');
       const status = error.status || 502;
       return json({ message: error.message, source: 'official MyAnimeList API v2' }, status);
     }
@@ -265,7 +275,12 @@ async function handleRecentCatalog(url, env) {
       meta: {
         source: 'official MyAnimeList API v2',
         requested: limit,
+        returned: rows.length,
         scanned: collected.size,
+        qualified: qualified.length,
+        minimumMean: 6,
+        onlyReleased: true,
+        orderedBy: 'start_date_desc',
         seasonsScanned: seasons,
         failedRequests: errors.length,
         updatedAt: new Date().toISOString()
@@ -424,7 +439,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 58,
+        version: 60,
         recommendationProvider: 'Nimbus trained collaborative model + recent MAL catalogue content ranking',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',

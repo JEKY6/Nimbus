@@ -1,29 +1,26 @@
-# Nimbus Anime 58
+# Nimbus Anime 60
 
-Nimbus is a browser-based anime recommender using a trained collaborative model plus a live recent-title discovery feed. Anime catalogue/profile data comes directly from MyAnimeList (MAL); Nimbus does not use AniList, Jikan, Tenrai or Sprout.
+Nimbus is a browser-based anime recommender using a trained collaborative model when its four model files are present, plus a MyAnimeList catalogue feed for recent releases. Anime catalogue/profile data comes directly from the official MyAnimeList API v2 and MAL pages; Nimbus does not use AniList, Jikan, Tenrai or Sprout.
 
-## Cache policy
+## Automatic catalogue preload
 
-Nimbus keeps the newest-title catalogue fresh once per day (24 hours). This allows new seasonal and upcoming titles to appear daily without repeatedly requesting the same MAL data. More stable information is cached much longer: anime detail pages, taxonomy and genre pages are cached for 30 days. The browser keeps resolved anime detail records for 30 days and recent catalogue snapshots for 24 hours. Successful responses only are cached; errors such as HTTP 429 are not stored as successful metadata.
+When the page opens, Nimbus starts loading the 1,500 newest released anime from MAL, ordered by release date (newest first), before the user needs to press Search. The Worker removes anime below MAL mean score 6.0 before sending the catalogue to the browser. Nimbus also applies the same 6.0 minimum to any additional model-based candidates. Upcoming titles without a release date are not part of this released-title index.
 
-## Recommendation sources
+The first successful preload is stored in IndexedDB. Existing anime IDs are kept and are never replaced or expired by Nimbus. On the first user interaction, Nimbus asks the browser to grant persistent storage; when granted, the browser does not automatically evict this data. If persistence is declined or unsupported, the browser may still clear local data under its own storage policies. Ordinary searches use the saved catalogue directly; the Worker is not asked to rebuild the whole list for each search. When the saved catalogue is at least 30 days old, Nimbus checks MAL again and appends unseen qualifying IDs only. The monthly check runs the next time the site is opened; a closed browser cannot run a background refresh. Nimbus requests persistent browser storage where the browser supports it, but clearing site data or using a different browser/device will remove or not share that local catalogue.
 
-1. **Trained titles:** if the model files are uploaded to `site/model/`, `inference.js` runs the collaborative denoising autoencoder in the browser for the 6,000 anime in its trained catalogue.
-2. **Recent titles:** the Worker requests 24 MAL season endpoints (including the next upcoming season), plus MAL's current airing/upcoming rankings. It merges/deduplicates results, orders them by release date and returns up to the newest 1,000 candidates. Nimbus keeps new-catalogue titles with a MAL mean score of at least 6.0 and ranks them using a content-similarity heuristic based on the public MAL profile.
-3. **Metadata:** titles, covers, scores, release dates, genres, studios and sequel/prequel relationships come from the official MAL API v2. MAL's own anime pages are used for Themes and Demographics where needed.
-4. **Filters:** genre/theme filters, format, season relations and year filters work against the combined trained-model and recent-title candidate pool.
+## Recommendations and filters
+
+Nimbus imports all Completed and Dropped list pages from the public MAL profile. Completed ratings are positive/weak-positive signals; Dropped titles are negative signals for the content-ranking path. If the trained model assets are present, its collaborative results are combined with the recent MAL catalogue. Genre metadata is included with the preload. Most genre searches are local; theme/demographic details are enriched only when the selected filters need them, then cached locally for later searches.
+
+The first result set scans the available pool until it finds 50 titles matching the active filters, or exhausts the eligible pool. Strict filters can result in fewer than 50 matches; Nimbus does not invent results or relax filters silently.
 
 ## Required Worker secret
 
-The official MyAnimeList API requires an application Client ID for public catalogue reads. The Client ID is only stored as a Cloudflare Worker secret named `MAL_CLIENT_ID`; it is not stored in GitHub or exposed in browser code. If the secret already exists, keep it.
-
-## Profile import
-
-The app asks only for a public MAL username. It imports the user's Completed and Dropped list pages directly from MyAnimeList. Completed ratings are used as positive/weak-positive signals; Dropped titles are passed to the trained model with rating 1 as a negative proxy.
+The official MyAnimeList API requires an application Client ID for public catalogue reads. The Client ID must remain a Cloudflare Worker secret named `MAL_CLIENT_ID`; it is never exposed in browser code or committed to GitHub. Keep the existing secret.
 
 ## Trained model files
 
-Upload `nimbus-model.bin`, `model-config.json`, `anime-mapping.json` and `inference.js` into `site/model/`. `evaluation.json` is optional and for reference only.
+The optional local inference model files are `nimbus-model.bin`, `model-config.json`, `anime-mapping.json` and `inference.js` in `site/model/`. `evaluation.json` is optional and for reference only. If those files are absent, recent-title discovery and content ranking still work.
 
 ## Cloudflare Workers Builds
 
@@ -38,3 +35,12 @@ Upload `nimbus-model.bin`, `model-config.json`, `anime-mapping.json` and `infere
 npm install
 npm run check
 ```
+
+## Nimbus 60: recommendations for new titles
+- The trained model (`site/model/nimbus-model.bin`) knows 6,000 titles with ratings up to early 2025. New titles are scored by the same model through a content bridge (`bridge.bin`, `bridge-config.json`, `nimbus-algo.js`).
+- The bridge turns MyAnimeList genres, studios, format, mean score and episode count of any title into model rows. It runs in the browser in about 0.1 s for 1,230 titles and nothing is retrained. Each monthly catalogue refresh is picked up automatically.
+- Measured on known titles treated as unknown (`site/model/evaluation-new-titles.json`): NDCG@10 0.158 (MAL score only: 0.079, genre profile: 0.066, random: 0.008). The ratings predicted for new titles are not used because they were not better than a content average.
+- If the bridge files are missing or fail to load, Nimbus falls back to the previous genre/studio taste ranking.
+- Filters, the 6.0 minimum score, the release-year filter and the 50-per-batch fill logic are unchanged; they run on the ranked list.
+- Limits: accuracy for 2025-2026 titles cannot be measured without their ratings. Themes and demographics are not part of the bridge because they are not in the preloaded catalogue.
+- Credits: ID mapping from github.com/MRamazan/AnimeRecBERT (dataset author); studio names from anime-offline-database (ODbL).

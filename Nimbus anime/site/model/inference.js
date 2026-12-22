@@ -26,6 +26,7 @@ export function predict(model, list) {
   for (let d = 0; d < D; d++) h[d] = Math.tanh(h[d]);
   const out = [];
   for (let j = 0; j < K; j++) {
+    if (mapping.index_to_mal_id[j] === null) continue; // slot without a MAL id
     let w = t.bw[j], s = t.br[j] + t.mu[j] + offset;
     for (let d = 0; d < D; d++) { w += t.Ww[j * D + d] * h[d]; s += t.Wr[j * D + d] * h[d]; }
     out.push({ id: mapping.index_to_mal_id[j], watched: 1 / (1 + Math.exp(-w)),

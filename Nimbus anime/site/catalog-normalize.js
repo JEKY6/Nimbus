@@ -141,6 +141,7 @@
       trailer: malTrailer(data),
       _relationsLoaded: hasRelations,
       _detailsLoaded: Boolean(isDetail && Array.isArray(data?.genres)),
+      _malPageMetadataLoaded: Boolean(data?._malPageMetadataLoaded),
       mal: {
         studios,
         numEpisodes: Number(data?.num_episodes ?? data?.episodes) || 0,
@@ -165,7 +166,13 @@
   }
 
   function categoryMatches(m, category, state = 'none') {
-    if (state === 'include' && Array.isArray(m?._serverMatchedCategories) && m._serverMatchedCategories.includes(category?.key)) return true;
+    const key = category?.key;
+    const matched = Array.isArray(m?._serverMatchedCategories) && m._serverMatchedCategories.includes(key);
+    const excluded = Array.isArray(m?._serverExcludedCategories) && m._serverExcludedCategories.includes(key);
+    const resolved = Array.isArray(m?._serverResolvedCategories) && m._serverResolvedCategories.includes(key);
+    if (state === 'include' && matched) return true;
+    if (state === 'exclude' && excluded) return true;
+    if (resolved) return false;
     const names = [ ...(m?.genres || []), ...(m?.tags || []), ...(m?.demographics || []) ]
       .map(item => String(typeof item === 'string' ? item : item?.name || item?.title || '').trim().toLowerCase()).filter(Boolean);
     const available = new Set(names);

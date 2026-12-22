@@ -596,8 +596,8 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 58) {
-    throw new Error('Nimbus 58 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 60) {
+    throw new Error('Nimbus 60 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
     throw new Error('Nimbus needs the one-time MAL_CLIENT_ID Cloudflare secret to load the official MyAnimeList catalogue. Add it under Worker Settings → Variables and Secrets; it is not entered in Nimbus.');
@@ -639,8 +639,8 @@ function getNextOffset(payload, currentOffset, pageSize){
 
 // MAL anime relation lookups are cached locally in IndexedDB.
 const MAL_CACHE_DB_NAME = 'nimbus-anime-model-cache-v6';
-const MAL_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // Stable anime details: 30 days.
-const MAL_CATALOG_TTL_MS = 24 * 60 * 60 * 1000; // Recent catalogue/taxonomy snapshots: 24 hours.
+const MAL_CACHE_TTL_MS = Number.MAX_SAFE_INTEGER; // Anime details stay cached; existing catalogue entries are never expired.
+const MAL_CATALOG_TTL_MS = 30 * 24 * 60 * 60 * 1000; // Taxonomy snapshots: 30 days.
 let malCacheDbPromise = null;
 const memoryMalCache = { malAnimeDetails: new Map(), malCatalog: new Map() };
 function openMalCacheDb() {
@@ -648,12 +648,14 @@ function openMalCacheDb() {
   if (malCacheDbPromise) return malCacheDbPromise;
   malCacheDbPromise = new Promise(resolve => {
     let request;
-    try { request = indexedDB.open(MAL_CACHE_DB_NAME, 1); }
+    try { request = indexedDB.open(MAL_CACHE_DB_NAME, 2); }
     catch { resolve(null); return; }
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains('malAnimeDetails')) db.createObjectStore('malAnimeDetails', {keyPath: 'id'});
       if (!db.objectStoreNames.contains('malCatalog')) db.createObjectStore('malCatalog', {keyPath: 'id'});
+      if (!db.objectStoreNames.contains('persistentCatalog')) db.createObjectStore('persistentCatalog', {keyPath: 'id'});
+      if (!db.objectStoreNames.contains('catalogMeta')) db.createObjectStore('catalogMeta', {keyPath: 'id'});
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => resolve(null);
@@ -698,6 +700,76 @@ async function malCachePut(storeName, id, value) {
       request.onsuccess = request.onerror = () => resolve();
     } catch { resolve(); }
   });
+}
+
+// The recent MAL catalogue is a permanent local index, not a 24-hour cache.
+// A successful monthly sync adds unseen IDs only; existing catalogue rows are not replaced.
+const MAL_PERMANENT_CATALOG_REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const MAL_PERMANENT_CATALOG_STORE = 'persistentCatalog';
+const MAL_CATALOG_META_STORE = 'catalogMeta';
+let recentCatalogReadyPromise = null;
+let recentCatalogSyncPromise = null;
+const memoryPersistentCatalog = new Map();
+let memoryPersistentCatalogState = null;
+async function readPersistentCatalog() {
+  const db = await openMalCacheDb();
+  if (!db) return {items:[...memoryPersistentCatalog.values()],meta:memoryPersistentCatalogState};
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction([MAL_PERMANENT_CATALOG_STORE, MAL_CATALOG_META_STORE], 'readonly');
+      const itemsRequest = tx.objectStore(MAL_PERMANENT_CATALOG_STORE).getAll();
+      const metaRequest = tx.objectStore(MAL_CATALOG_META_STORE).get('state');
+      tx.oncomplete = () => {
+        const merged=new Map((itemsRequest.result||[]).filter(record=>record?.value).map(record=>[String(record.id),record.value]));
+        for(const [id,value] of memoryPersistentCatalog)if(!merged.has(id))merged.set(id,value);
+        resolve({items:[...merged.values()],meta:metaRequest.result||memoryPersistentCatalogState||null});
+      };
+      tx.onerror = tx.onabort = () => resolve({items:[...memoryPersistentCatalog.values()],meta:memoryPersistentCatalogState});
+    } catch { resolve({items:[...memoryPersistentCatalog.values()],meta:memoryPersistentCatalogState}); }
+  });
+}
+function sortPersistentCatalog(items) {
+  const stamp = item => {
+    const raw = String(item?._catalogStartDate || '');
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) return parsed;
+    const year = Number(item?.startDate?.year || item?.mal?.year || 0);
+    return year > 0 ? Date.UTC(year,0,1) : 0;
+  };
+  return items.sort((a,b)=>stamp(b)-stamp(a)||Number(b?.idMal||0)-Number(a?.idMal||0));
+}
+async function mergePersistentCatalog(items, syncedAt = Date.now()) {
+  const db = await openMalCacheDb();
+  const current = await readPersistentCatalog();
+  for(const item of current.items){const id=Number(item?.idMal);if(Number.isSafeInteger(id)&&id>0)memoryPersistentCatalog.set(String(id),item);}
+  const known = new Set(current.items.map(item=>Number(item?.idMal)).filter(id=>id>0));
+  const additions = [];
+  for (const item of items) {
+    const id = Number(item?.idMal);
+    if (!Number.isSafeInteger(id) || id<=0 || known.has(id)) continue;
+    known.add(id);
+    additions.push(item);
+    memoryPersistentCatalog.set(String(id),item);
+  }
+  memoryPersistentCatalogState = {id:'state',lastSyncedAt:syncedAt,itemCount:known.size,addedCount:additions.length,minimumMean:6};
+  if (!db) return {added:additions.length,count:known.size,persistent:false};
+  const persisted=await new Promise(resolve=>{
+    try {
+      const tx=db.transaction([MAL_PERMANENT_CATALOG_STORE,MAL_CATALOG_META_STORE],'readwrite');
+      const itemStore=tx.objectStore(MAL_PERMANENT_CATALOG_STORE);
+      for(const item of additions)itemStore.add({id:String(item.idMal),value:item,savedAt:syncedAt});
+      tx.objectStore(MAL_CATALOG_META_STORE).put(memoryPersistentCatalogState);
+      tx.oncomplete=()=>resolve(true);
+      tx.onerror=tx.onabort=()=>resolve(false);
+    } catch { resolve(false); }
+  });
+  return {added:additions.length,count:known.size,persistent:persisted};
+}
+async function requestPersistentBrowserStorage() {
+  try {
+    if (!navigator.storage?.persist) return false;
+    return Boolean(await navigator.storage.persist());
+  } catch { return false; }
 }
 const trailerCache = new Map();
 const trailerRequests = new Map();
@@ -938,7 +1010,7 @@ async function fetchMALUserStatus(user,status){
 // Public MyAnimeList catalogue data, read through the same-origin Nimbus Worker.
 // The official MAL Client ID is kept as a Cloudflare secret and never reaches the browser.
 const MAL_PUBLIC_CATALOG_API='/api/mal-catalog';
-const MAL_RECENT_CATALOG_LIMIT=1000;
+const MAL_RECENT_CATALOG_LIMIT=1500;
 const MAL_RECENT_MIN_SCORE=60; // MAL mean is normalized to 0–100 in Nimbus.
 let malApiQueue=Promise.resolve();
 let malApiLastRequestAt=0;
@@ -1010,7 +1082,18 @@ async function loadNimbusModel(){
       ]);
       if(typeof inference.loadModel!=='function'||typeof inference.predict!=='function')return null;
       const model=inference.loadModel(weights,config,mapping);
-      return {model,predict:inference.predict};
+      // Optional content bridge: lets the trained model score titles outside its 6,000-title training catalogue.
+      let bridge=null,algo=null;
+      try{
+        const [algoResponse,bridgeResponse,bridgeConfigResponse]=await Promise.all([
+          fetch('/model/nimbus-algo.js',{cache:'no-cache'}),fetch('/model/bridge.bin',{cache:'no-cache'}),fetch('/model/bridge-config.json',{cache:'no-cache'})
+        ]);
+        if(algoResponse.ok&&bridgeResponse.ok&&bridgeConfigResponse.ok&&!String(algoResponse.headers.get('content-type')||'').includes('text/html')){
+          algo=await import('/model/nimbus-algo.js');
+          bridge=algo.loadBridge(await bridgeResponse.arrayBuffer(),await bridgeConfigResponse.json());
+        }
+      }catch(error){console.warn('Nimbus content bridge could not be loaded; new titles will use the simple content ranking.',error);bridge=null;algo=null;}
+      return {model,predict:inference.predict,bridge,algo};
     }catch(error){
       console.warn('Nimbus trained model could not be loaded; recent-title content ranking will remain available.',error);
       return null;
@@ -1020,7 +1103,7 @@ async function loadNimbusModel(){
 }
 async function fetchMALAnimeDetail(id){
   const cached=await malCacheGet('malAnimeDetails',id);
-  if(cached?._detailsLoaded && Array.isArray(cached.genres))return cached;
+  if(cached?._detailsLoaded && Array.isArray(cached.genres) && (!activeTagFilterCategories().length || cached._malPageMetadataLoaded || cached.tags?.length || cached.demographics?.length))return cached;
 
   // MAL API v2 is the authoritative source for core fields and genres.
   // MAL's public anime page is an optional enrichment for Themes/Demographics;
@@ -1105,22 +1188,49 @@ function scoreNewMALAnime(anime,taste){
   const freshnessBonus=/not yet aired|upcoming/.test(status)?.06:/airing/.test(status)?.025:0;
   return Math.max(0,Math.min(1,.18+.78*affinity-.32*penalty+.04*quality+freshnessBonus));
 }
+async function syncPersistentMALCatalog(){
+  if(recentCatalogSyncPromise)return recentCatalogSyncPromise;
+  recentCatalogSyncPromise=(async()=>{
+    $('#msg').textContent='Updating the MyAnimeList catalogue…';
+    const payload=await requestMALCatalog(`/recent?limit=${MAL_RECENT_CATALOG_LIMIT}`);
+    const rows=collectMALAnimeRows(payload);
+    const collected=new Map();
+    for(const row of rows){
+      const anime=normalizeMALAnime(row,{isDetail:true});
+      if(!anime||!anime.title.english||/^Anime #/i.test(anime.title.english))continue;
+      if(Number(anime.averageScore)<MAL_RECENT_MIN_SCORE)continue;
+      const releaseDate=String(row?.start_date||'');
+      anime._catalogStartDate=releaseDate;
+      anime._malPageMetadataLoaded=false;
+      if(!collected.has(Number(anime.idMal)))collected.set(Number(anime.idMal),anime);
+    }
+    const additions=[...collected.values()];
+    if(!additions.length)throw new Error('MyAnimeList returned no released anime rated 6.0 or higher. Check the MAL_CLIENT_ID Worker secret and catalogue response.');
+    const merged=await mergePersistentCatalog(additions,Date.now());
+    console.info(`Nimbus monthly catalogue sync: ${merged.added} new titles added; ${merged.count} retained in IndexedDB.`);
+    return (await readPersistentCatalog()).items;
+  })().finally(()=>{recentCatalogSyncPromise=null;});
+  return recentCatalogSyncPromise;
+}
 async function loadRecentMALCatalog(){
-  const cached=await malCacheGet('malCatalog','official-recent-v3');
-  if(Array.isArray(cached)&&cached.length)return cached;
-  const payload=await requestMALCatalog(`/recent?limit=${MAL_RECENT_CATALOG_LIMIT}`);
-  const rows=collectMALAnimeRows(payload);
-  const collected=new Map();
-  for(const row of rows){
-    const anime=normalizeMALAnime(row);
-    if(!anime||!anime.title.english||/^Anime #/i.test(anime.title.english))continue;
-    if(Number(anime.averageScore)<MAL_RECENT_MIN_SCORE)continue;
-    if(!collected.has(Number(anime.idMal)))collected.set(Number(anime.idMal),anime);
-  }
-  const catalogue=[...collected.values()];
-  if(!catalogue.length)throw new Error('MyAnimeList returned no recent anime rated 6.0 or higher. Check the MAL_CLIENT_ID Worker secret and catalogue response.');
-  await malCachePut('malCatalog','official-recent-v3',catalogue);
-  return catalogue;
+  if(recentCatalogReadyPromise)return recentCatalogReadyPromise;
+  recentCatalogReadyPromise=(async()=>{
+    let stored=await readPersistentCatalog();
+    if(!stored.items.length){
+      // First visit: do the full preload before recommendations can be searched.
+      return await syncPersistentMALCatalog();
+    }
+    const lastSync=Number(stored.meta?.lastSyncedAt)||0;
+    const syncDue=!lastSync||Date.now()-lastSync>=MAL_PERMANENT_CATALOG_REFRESH_MS;
+    if(syncDue){
+      // Run the monthly append-only update before this session's search uses the
+      // catalogue. If MAL is temporarily unavailable, keep the old saved index.
+      try{return await syncPersistentMALCatalog();}
+      catch(error){console.warn('Monthly MAL catalogue update failed; the saved catalogue remains available.',error);}
+    }
+    return sortPersistentCatalog(stored.items);
+  })().finally(()=>{recentCatalogReadyPromise=null;});
+  return recentCatalogReadyPromise;
 }
 function interleaveRecommendationSources(modelItems,newItems){
   const mixed=[];let mi=0,ni=0;
@@ -1135,6 +1245,19 @@ async function fetchNimbusRecommendations(sources){
   $('#msg').textContent='Checking the trained Nimbus model…';
   const modelBundle=await loadNimbusModel();
   let modelItems=[];const trainedIds=new Set();
+  let catalogue=[];let catalogueError=null;
+  let scoringModel=modelBundle?.model||null;const hybridNew=new Map();let hybridExtended=0;
+  if(modelBundle?.bridge){
+    // Load the newest-anime catalogue first so the trained model can score it from MAL genres, studios, format, score and episodes.
+    $('#msg').textContent='Using the 1,500 newest released MyAnimeList anime rated 6.0+…';
+    try{catalogue=await loadRecentMALCatalog();}catch(error){catalogueError=error;}
+    if(catalogue.length){
+      try{
+        const extended=modelBundle.algo.extendModel(modelBundle.model,modelBundle.bridge,catalogue.map(modelBundle.algo.fromNimbusAnime));
+        scoringModel=extended;hybridExtended=extended.added;
+      }catch(error){console.warn('Could not extend the trained model with the new catalogue; using simple content ranking.',error);scoringModel=modelBundle.model;}
+    }
+  }
   if(modelBundle){
     // The model accepts ratings 1–10; 0 means watched but unrated.
     // Every Dropped entry is mapped to rating 1 so it contributes a negative preference signal.
@@ -1142,12 +1265,14 @@ async function fetchNimbusRecommendations(sources){
       .filter(item=>Number.isSafeInteger(item.id)&&item.id>0);
     $('#msg').textContent=`Scoring ${profile.length.toLocaleString()} profile titles with the trained Nimbus model…`;
     await new Promise(resolve=>setTimeout(resolve,0));
-    const predicted=modelBundle.predict(modelBundle.model,profile);
+    const predicted=modelBundle.predict(scoringModel,profile);
     if(!Array.isArray(predicted)||!predicted.length)throw new Error('The trained Nimbus model returned no predictions. Check the uploaded model files.');
     const unique=new Set();
     modelItems=predicted.map(item=>{
       const id=Number(item?.id??item?.animeID??item?.animeId);
       if(!Number.isSafeInteger(id)||id<=0)return null;
+      const slot=scoringModel.mapping?.mal_id_to_index?.[id];
+      if(hybridExtended&&slot!==undefined&&slot>=modelBundle.model.K){hybridNew.set(id,{watched:Number(item?.watched)||0,rating:Number(item?.rating)||0});return null;}
       trainedIds.add(id);
       if(item?.seen||seen.has(id)||unique.has(id))return null;
       unique.add(id);
@@ -1158,18 +1283,20 @@ async function fetchNimbusRecommendations(sources){
   $('#msg').textContent='Learning your preferences from MyAnimeList…';
   let taste={vector:new Map(),profileTitles:0};
   try{taste=await buildTasteVector(sources);}catch(error){console.warn('Could not build the MAL content profile; new titles will use general quality ranking.',error);}
-  $('#msg').textContent='Loading the 1,000 newest MyAnimeList anime and keeping scores of 6.0+…';
-  let catalogue=[];let catalogueError=null;
-  try{catalogue=await loadRecentMALCatalog();}catch(error){catalogueError=error;}
+  $('#msg').textContent='Using the 1,500 newest released MyAnimeList anime rated 6.0+…';
+  if(!catalogue.length&&!catalogueError){try{catalogue=await loadRecentMALCatalog();}catch(error){catalogueError=error;}}
   activeTasteVector=taste;
   nimbusTrainedIds=trainedIds;
   const newItems=catalogue.filter(anime=>!seen.has(Number(anime.idMal))&&!trainedIds.has(Number(anime.idMal)))
     .map(anime=>{
       anime._recommendationSource='new-mal-catalogue';
-      anime._detailsLoaded=false; // Search results are summary-only; fetch full taxonomy before display/filtering.
+      // The preloaded catalogue already contains the core fields and MAL genres.
+      // Theme/demographic page metadata is fetched only when those filters need it.
       anime._relationsLoaded=false;
-      const contentScore=scoreNewMALAnime(anime,taste);
-      return {modelScore:contentScore,predictedRating:0,recommendationSource:'new-mal-catalogue',contentScore,m:anime};
+      const hybrid=hybridNew.get(Number(anime.idMal));
+      // Trained model + content bridge when available; otherwise the simple genre/studio taste score.
+      const contentScore=hybrid?hybrid.watched:scoreNewMALAnime(anime,taste);
+      return {modelScore:contentScore,predictedRating:0,recommendationSource:hybrid?'new-mal-hybrid':'new-mal-catalogue',contentScore,hybrid:Boolean(hybrid),m:anime};
     })
     .filter(item=>item.m.title.english&&!/^Anime #/i.test(item.m.title.english))
     .sort((a,b)=>b.contentScore-a.contentScore||Number(b.m.startDate?.year||0)-Number(a.m.startDate?.year||0)||b.m.averageScore-a.m.averageScore);
@@ -1179,7 +1306,7 @@ async function fetchNimbusRecommendations(sources){
   recommendationScanStats.trained=modelItems.length;
   recommendationScanStats.newTitles=newItems.length;
   recommendationScanStats.profileMetadata=taste.profileTitles;
-  recommendationScanStats.modelAvailable=Boolean(modelBundle);
+  recommendationScanStats.modelAvailable=Boolean(modelBundle);recommendationScanStats.hybridExtended=hybridExtended;
   recommendationScanStats.catalogueUnavailable=Boolean(catalogueError);
   if(!results.length){
     if(catalogueError)throw new Error(`The trained-model files are not uploaded and the MyAnimeList public catalogue is unavailable: ${catalogueError.message}`);
@@ -1194,7 +1321,7 @@ async function loadCandidateMetadataBatch(targetItem){
   const unique=new Set();
   const pending=ordered.filter(item=>{
     const id=Number(item?.m?.idMal);
-    if(!id||unique.has(id)||item.m?._detailsLoaded||item._metadataLoading) return false;
+    if(!id||unique.has(id)||hasRequiredCandidateMetadata(item)||item._metadataLoading) return false;
     if(item._metadataRetryAt&&item._metadataRetryAt>now)return false;
     unique.add(id);return true;
   });
@@ -1204,7 +1331,7 @@ async function loadCandidateMetadataBatch(targetItem){
   if(!selectedPending.length)return;
   selectedPending.forEach(item=>item._metadataLoading=true);
   const cached=new Map();
-  await Promise.all(selectedPending.map(async item=>{const value=await malCacheGet('malAnimeDetails',item.m.idMal);if(value)cached.set(Number(item.m.idMal),value);}));
+  await Promise.all(selectedPending.map(async item=>{const value=await malCacheGet('malAnimeDetails',item.m.idMal);if(value?._detailsLoaded&&Array.isArray(value.genres)&&(!activeTagFilterCategories().length||value._malPageMetadataLoaded||value.tags?.length||value.demographics?.length))cached.set(Number(item.m.idMal),value);}));
   const missing=selectedPending.filter(item=>!cached.has(Number(item.m.idMal)));
   const fetched=await Promise.all(missing.map(async item=>{
     try{return {id:Number(item.m.idMal),detail:await requestMALAnimeMetadata(Number(item.m.idMal))};}
@@ -1216,7 +1343,9 @@ async function loadCandidateMetadataBatch(targetItem){
     const id=Number(item.m.idMal),detail=detailsById.get(id);
     if(detail){
       const serverMatches=item.m?._serverMatchedCategories||[];
-      item.m={...detail,_serverMatchedCategories:serverMatches,_recommendationSource:item.recommendationSource||item.m._recommendationSource};
+      const serverExcluded=item.m?._serverExcludedCategories||[];
+      const serverResolved=item.m?._serverResolvedCategories||[];
+      item.m={...detail,_serverMatchedCategories:serverMatches,_serverExcludedCategories:serverExcluded,_serverResolvedCategories:serverResolved,_recommendationSource:item.recommendationSource||item.m._recommendationSource};
       item._noMetadata=false;
       item._metadataRetryAt=0;
     }else{
@@ -1230,18 +1359,29 @@ async function loadCandidateMetadataBatch(targetItem){
   }
   metadataBatchIndex+=selectedPending.length;
 }
+function activeTagFilterCategories(){
+  return allCategories.filter(category=>category.kind==='tag'&&(categoryStates[category.key]||'none')!=='none');
+}
+function hasRequiredCandidateMetadata(item){
+  const m=item?.m;
+  if(!m?._detailsLoaded||!Array.isArray(m.genres))return false;
+  if(!activeTagFilterCategories().length)return true;
+  if(m._malPageMetadataLoaded||m.tags?.length||m.demographics?.length)return true;
+  const resolved=new Set([...(m._serverResolvedCategories||[]),...(m._serverMatchedCategories||[]),...(m._serverExcludedCategories||[])]);
+  return activeTagFilterCategories().every(category=>resolved.has(category.key));
+}
 async function ensureCandidateDetails(item){
-  if(item?.m?._detailsLoaded && Array.isArray(item.m.genres) && Array.isArray(item.m.tags) && Array.isArray(item.m.demographics))return !item._noMetadata;
+  if(hasRequiredCandidateMetadata(item))return !item._noMetadata;
   if(item?._metadataRetryAt&&item._metadataRetryAt>Date.now())return false;
   if(metadataBatchPromise){
     await metadataBatchPromise;
-    if(item?.m?._detailsLoaded&&!item?._noMetadata)return true;
+    if(hasRequiredCandidateMetadata(item)&&!item?._noMetadata)return true;
     if(item?._metadataRetryAt&&item._metadataRetryAt>Date.now())return false;
   }
   metadataBatchPromise=loadCandidateMetadataBatch(item);
   try{await metadataBatchPromise;}
   finally{metadataBatchPromise=null;}
-  return Boolean(item?.m?._detailsLoaded&&!item?._noMetadata);
+  return Boolean(hasRequiredCandidateMetadata(item)&&!item?._noMetadata);
 }
 
 async function loadMALGenreTaxonomy(){
@@ -1257,61 +1397,83 @@ function clearServerFilterMatches(){
   for(const item of results){
     item._filterServerMatched=false;
     if(item.m&&Array.isArray(item.m._serverMatchedCategories))delete item.m._serverMatchedCategories;
+    if(item.m&&Array.isArray(item.m._serverExcludedCategories))delete item.m._serverExcludedCategories;
+    if(item.m&&Array.isArray(item.m._serverResolvedCategories))delete item.m._serverResolvedCategories;
   }
 }
+function currentCategoryFilterKey(){
+  return allCategories.filter(category=>(categoryStates[category.key]||'none')!=='none')
+    .map(category=>`${category.key}:${categoryStates[category.key]}:${category.values.join('|')}`).sort().join(';');
+}
 async function loadFilterMatchedMALCandidates(){
-  const included=allCategories.filter(category=>(categoryStates[category.key]||'none')==='include');
-  if(!included.length){if(filterCatalogKey){clearServerFilterMatches();filterCatalogKey='';}return;}
-  const key=included.map(category=>`${category.key}:${category.values.join('|')}`).sort().join(';');
+  const active=allCategories.filter(category=>(categoryStates[category.key]||'none')!=='none');
+  const tagCategories=active.filter(category=>category.kind==='tag');
+  if(!tagCategories.length){if(filterCatalogKey){clearServerFilterMatches();filterCatalogKey='';}return;}
+  const key=currentCategoryFilterKey();
   if(key===filterCatalogKey)return;
   if(filterCatalogPromise){await filterCatalogPromise;if(key===filterCatalogKey)return;}
   clearServerFilterMatches();
   filterCatalogPromise=(async()=>{
-    // Normal MAL genres are already present in official API v2 detail records.
-    // Only theme-style filters need the extra MAL genre-page lookup (for example Isekai).
-    const tagCategories=included.filter(category=>category.kind==='tag');
-    if(!tagCategories.length){filterCatalogKey=key;return;}
     $('#msg').textContent='Checking matching themes on MyAnimeList…';
     try{
       const taxonomy=await loadMALGenreTaxonomy();
       const groups=tagCategories.map(category=>categoryTaxonomyOptions(category,taxonomy));
       if(groups.some(group=>!group.length)){
-        console.info('Some MAL theme filters have no matching taxonomy entry; falling back to anime detail metadata.');
+        console.info('Some MAL theme filters have no matching taxonomy entry; falling back to locally cached metadata.');
         filterCatalogKey=key;
         return;
       }
       const currentById=new Map(results.map(item=>[Number(item.m?.idMal),item]));
-      const groupMatches=[];
-      for(const group of groups){
-        const ids=new Map();
-        for(const option of group.slice(0,2)){
+      const matchesByCategory=new Map();
+      const resolvedByCategory=new Map();
+      for(let index=0;index<tagCategories.length;index++){
+        const category=tagCategories[index];
+        const ids=new Set();
+        let categoryComplete=true;
+        for(const option of groups[index]){
+          let optionComplete=false;
           for(let page=1;page<=10;page++){
-            const query=new URLSearchParams({name:option.value,page:String(page)});
-            const payload=await requestMALCatalog(`/genre/${option.id}?${query}`);
-            for(const row of collectMALAnimeRows(payload)){
-              const id=Number(row?.id??row?.malId??row?.mal_id);
-              if(id>0&&currentById.has(id))ids.set(id,currentById.get(id));
+            const cacheId=`mal-genre-page:${option.id}:${page}`;
+            let rows=await malCacheGet('malCatalog',cacheId);
+            if(!Array.isArray(rows)){
+              const query=new URLSearchParams({name:option.value,page:String(page)});
+              const payload=await requestMALCatalog(`/genre/${option.id}?${query}`);
+              rows=collectMALAnimeRows(payload);
+              await malCachePut('malCatalog',cacheId,rows);
             }
+            for(const row of rows){
+              const id=Number(row?.id??row?.malId??row?.mal_id);
+              if(id>0&&currentById.has(id))ids.add(id);
+            }
+            // A short final page proves the MAL category index is exhausted.
+            if(rows.length<50){optionComplete=true;break;}
           }
+          if(!optionComplete)categoryComplete=false;
         }
-        groupMatches.push(ids);
+        matchesByCategory.set(category.key,ids);
+        resolvedByCategory.set(category.key,categoryComplete);
       }
-      let matching=new Map(groupMatches[0]||[]);
-      for(const group of groupMatches.slice(1))for(const id of [...matching.keys()])if(!group.has(id))matching.delete(id);
-      const matches=[...matching.values()];
-      for(const item of matches){
-        const old=item.m||{};
-        item.m={...old,_serverMatchedCategories:tagCategories.map(category=>category.key)};
-        item._filterServerMatched=true;
+      const matchedIds=new Set();
+      for(const item of results){
+        const id=Number(item.m?.idMal); if(!id)continue;
+        const includeKeys=tagCategories.filter(category=>categoryStates[category.key]==='include'&&matchesByCategory.get(category.key)?.has(id)).map(category=>category.key);
+        const excludeKeys=tagCategories.filter(category=>categoryStates[category.key]==='exclude'&&matchesByCategory.get(category.key)?.has(id)).map(category=>category.key);
+        const resolvedKeys=tagCategories.filter(category=>resolvedByCategory.get(category.key)).map(category=>category.key);
+        if(includeKeys.length||excludeKeys.length||resolvedKeys.length){
+          item.m={...item.m,_serverMatchedCategories:includeKeys,_serverExcludedCategories:excludeKeys,_serverResolvedCategories:resolvedKeys};
+          item._filterServerMatched=includeKeys.length>0;
+          if(includeKeys.length||excludeKeys.length)matchedIds.add(id);
+        }
       }
-      const matchedIds=new Set(matches.map(item=>Number(item.m?.idMal)));
-      results=[...matches,...results.filter(item=>!matchedIds.has(Number(item.m?.idMal)))];
-      recommendationScanStats.filterCandidates=matches.length;
-      recommendationScanStats.filterTrainedMatches=matches.filter(item=>item.recommendationSource==='trained-model').length;
+      const hasIncludedTags=tagCategories.some(category=>categoryStates[category.key]==='include');
+      if(hasIncludedTags){
+        const preferred=results.filter(item=>(item.m?._serverMatchedCategories||[]).length>0);
+        const preferredIds=new Set(preferred.map(item=>Number(item.m?.idMal)));
+        results=[...preferred,...results.filter(item=>!preferredIds.has(Number(item.m?.idMal)))];
+      }
+      recommendationScanStats.filterCandidates=matchedIds.size;
     }catch(error){
-      // Do not fail the whole recommendation page because the optional theme index
-      // is temporarily unavailable; local detail metadata remains the fallback.
-      console.warn('MAL theme-page search unavailable; using local details instead.',error);
+      console.warn('MAL theme-page search unavailable; using locally cached metadata instead.',error);
       recommendationScanStats.filterSearchError=error?.message||'MAL theme-page search unavailable.';
     }
     filterCatalogKey=key;
@@ -1326,7 +1488,7 @@ async function fillVisibleBatch({nextBatch=false}={}){
   const attempted=new Set(); const hidden=dismissed();
   const alreadyShown=allowPreviouslyShownOnFilterRefresh?new Set():loadShownRecommendations();
   const stats={checked:0,metadataMissing:0,filtered:0,previouslyShown:0,dismissed:0};
-  while(currentBatchIds.length<36&&generation===batchFillGeneration){
+  while(currentBatchIds.length<50&&generation===batchFillGeneration){
     const currentIds=new Set(currentBatchIds.map(Number));
     const item=results.find(candidate=>{
       const id=Number(candidate.m?.idMal);
@@ -1344,7 +1506,8 @@ async function fillVisibleBatch({nextBatch=false}={}){
     if(needsRelations){const ok=await ensureCandidateRelations(item);if(!ok){stats.filtered++;continue;}}
     if(generation!==batchFillGeneration) return;
     const m=item.m;
-    if(item.recommendationSource==='new-mal-catalogue' && Number(m.averageScore||0)<MAL_RECENT_MIN_SCORE){stats.filtered++;continue;}
+    // Keep every recommendation source on the same minimum MAL quality threshold.
+    if(Number(m.averageScore||0)<MAL_RECENT_MIN_SCORE){stats.filtered++;continue;}
     if(!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){stats.filtered++;continue;}
     currentBatchIds.push(id); render();
   }
@@ -1352,7 +1515,7 @@ async function fillVisibleBatch({nextBatch=false}={}){
   batchFillStats=stats;
   allowPreviouslyShownOnFilterRefresh=false;
   render();
-  if(currentBatchIds.length) $('#msg').textContent=`Showing ${currentBatchIds.length} recommendations from the Nimbus model and recent MyAnimeList catalogue (score 6.0+).`;
+  if(currentBatchIds.length) $('#msg').textContent=`Showing ${currentBatchIds.length} recommendations from your saved MyAnimeList catalogue and Nimbus recommendations.`;
   else if(stats.checked===0 && (stats.previouslyShown||stats.dismissed)) $('#msg').textContent='All available recommendations in this batch were already shown or hidden. Press Refresh Anime to continue, or clear your shown-title history.';
   else if(stats.checked>0 && stats.metadataMissing===stats.checked) $('#msg').textContent=`Nimbus ranked ${results.length.toLocaleString()} titles, but MyAnimeList did not return details for the ${stats.checked} candidates checked.`;
   else if(stats.checked>0 && stats.filtered+stats.metadataMissing===stats.checked) $('#msg').textContent=`None of the ${stats.checked} checked titles passed the current filters. Clear filters or lower the release-year limit.`;
@@ -1362,7 +1525,7 @@ async function fillVisibleBatch({nextBatch=false}={}){
 function scheduleVisibleBatchFill(nextBatch=false){
   if(nextBatch){batchFillGeneration++;currentBatchIds=[];batchFillLastError=null;}
   if(batchFillPromise){batchFillRequested=true;return batchFillPromise;}
-  batchFillPromise=(async()=>{do{batchFillRequested=false;await fillVisibleBatch();}while(batchFillRequested&&currentBatchIds.length<36);})()
+  batchFillPromise=(async()=>{do{batchFillRequested=false;await fillVisibleBatch();}while(batchFillRequested&&currentBatchIds.length<50);})()
     .catch(error=>{batchFillLastError=error;$('#msg').textContent=`The model ranked ${results.length.toLocaleString()} titles, but Nimbus could not prepare the anime cards: ${error.message}`;})
     .finally(()=>{batchFillPromise=null;});
   return batchFillPromise;
@@ -1427,13 +1590,21 @@ async function ensureCandidateRelations(item){
     // Read sequel/prequel relationships from the official MAL API's related_anime field.
     const id=Number(item?.m?.idMal);
     if(!Number.isSafeInteger(id)||id<=0)return false;
-    const payload=await requestMALCatalog(`/anime/${encodeURIComponent(id)}/relations`);
-    const rows=Array.isArray(payload?.data)?payload.data:
-      Array.isArray(payload?.data?.relations)?payload.data.relations:
-      Array.isArray(payload?.relations)?payload.relations:[];
+    const relationCacheKey=`mal-relations:${id}`;
+    let rows=await malCacheGet('malCatalog',relationCacheKey);
+    if(!Array.isArray(rows)){
+      const payload=await requestMALCatalog(`/anime/${encodeURIComponent(id)}/relations`);
+      rows=Array.isArray(payload?.data)?payload.data:
+        Array.isArray(payload?.data?.relations)?payload.data.relations:
+        Array.isArray(payload?.relations)?payload.relations:[];
+      await malCachePut('malCatalog',relationCacheKey,rows);
+    }
     const relations=window.NimbusCatalog.malRelations({relations:rows});
     const serverMatches=item.m?._serverMatchedCategories||[];
+    const serverExcluded=item.m?._serverExcludedCategories||[];
+    const serverResolved=item.m?._serverResolvedCategories||[];
     item.m={...item.m,relations,_relationsLoaded:true,_serverMatchedCategories:serverMatches,
+      _serverExcludedCategories:serverExcluded,_serverResolvedCategories:serverResolved,
       _recommendationSource:item.recommendationSource||item.m._recommendationSource};
     return true;
   }catch(error){
@@ -1547,9 +1718,8 @@ async function openTrailerModal(anime, trigger) {
 
 function refreshCurrentBatchForFilters() {
   allowPreviouslyShownOnFilterRefresh=true;
-  const activeIncludeKey=allCategories.filter(category=>(categoryStates[category.key]||'none')==='include')
-    .map(category=>`${category.key}:${category.values.join('|')}`).sort().join(';');
-  if(activeIncludeKey!==filterCatalogKey)clearServerFilterMatches();
+  const activeFilterKey=currentCategoryFilterKey();
+  if(activeFilterKey!==filterCatalogKey)clearServerFilterMatches();
   batchFillLastError=null;
   batchFillStats={checked:0,metadataMissing:0,filtered:0,previouslyShown:0,dismissed:0};
   const hidden = dismissed();
@@ -1747,7 +1917,19 @@ const run=(isRefresh=false)=>{const newUser=currentUser();const refreshButton=$(
 $('#user').addEventListener('change',()=>{try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}});
 $('#form').onsubmit=e=>{e.preventDefault();run();};
 $('#refreshAnime').onclick=()=>run(true);
-syncReleaseYearControl();renderFilterChips();renderDrawer();run();
+syncReleaseYearControl();renderFilterChips();renderDrawer();
+let persistentStorageRequestStarted=false;
+function requestPersistentStorageOnInteraction(){
+  if(persistentStorageRequestStarted)return;
+  persistentStorageRequestStarted=true;
+  void requestPersistentBrowserStorage();
+}
+document.addEventListener('pointerdown',requestPersistentStorageOnInteraction,{once:true,passive:true});
+document.addEventListener('keydown',requestPersistentStorageOnInteraction,{once:true});
+// Start the catalogue download as soon as the page opens, without waiting for a click.
+loadRecentMALCatalog().then(items=>console.info(`Nimbus catalogue ready: ${items.length.toLocaleString()} titles stored locally.`))
+  .catch(error=>console.warn('Nimbus could not preload the MAL catalogue yet; it will retry when recommendations load.',error));
+run();
 </script>
 </body>
 </html>
