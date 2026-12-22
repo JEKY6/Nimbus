@@ -463,7 +463,9 @@ body::before{
   </section>
 </div>
 
+<script src="/catalog-normalize.js"></script>
 <script>
+const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
 const $ = s => document.querySelector(s);
 const USER_STORAGE_KEY = 'nimbus-anime-last-user';
@@ -594,8 +596,8 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 53) {
-    throw new Error('Nimbus 53 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 54) {
+    throw new Error('Nimbus 54 is not active yet. Check the latest Cloudflare deployment.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -633,7 +635,7 @@ function getNextOffset(payload, currentOffset, pageSize){
 }
 
 // MAL anime relation lookups are cached locally in IndexedDB.
-const MAL_CACHE_DB_NAME = 'nimbus-anime-model-cache-v4';
+const MAL_CACHE_DB_NAME = 'nimbus-anime-model-cache-v6';
 const MAL_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000; // MyAnimeList detail cache: 7 days.
 const MAL_CATALOG_TTL_MS = 6 * 60 * 60 * 1000; // Recent catalogue snapshots: 6 hours.
 let malCacheDbPromise = null;
@@ -900,19 +902,7 @@ let batchFillRequested = false;
 let batchFillGeneration = 0;
 
 function extractMALNames(items){
-  return Array.isArray(items) ? [...new Set(items.map(item=>String(typeof item==='string'?item:item?.name||'').trim()).filter(Boolean))] : [];
-}
-function normalizeMALFormat(type){
-  const value=String(type||'').trim().toUpperCase().replace(/\s+/g,' ');
-  if(value==='TV SHORT') return 'TV_SHORT';
-  if(value==='TV SPECIAL') return 'SPECIAL';
-  if(value==='TV') return 'TV';
-  if(value==='MOVIE') return 'MOVIE';
-  if(value==='OVA') return 'OVA';
-  if(value==='ONA') return 'ONA';
-  if(value==='SPECIAL') return 'SPECIAL';
-  if(value==='MUSIC'||value==='CM'||value==='PV') return 'MUSIC';
-  return value.replace(/ /g,'_')||'UNKNOWN';
+  return malNames(items);
 }
 function normalizeMALListRow(row,statusFallback){
   const node=row?.node||row?.anime||row;
@@ -950,7 +940,7 @@ let malApiLastRequestAt=0;
 function queueMALCatalogRequest(url){
   const task=malApiQueue.then(async()=>{
     const elapsed=Date.now()-malApiLastRequestAt;
-    if(elapsed<1100) await wait(1100-elapsed);
+    if(elapsed<1500) await wait(1500-elapsed);
     malApiLastRequestAt=Date.now();
     return fetch(url,{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(25000)});
   });
@@ -970,72 +960,14 @@ async function requestMALCatalog(path,{retries=2}={}){
     }
     let payload={};try{payload=await response.json();}catch{}
     if(response.ok&&payload&&typeof payload==='object'&&!payload.error)return payload;
-    const retryAfter=Math.max(2,Math.min(20,Number(response.headers.get('Retry-After'))||5));
+    const retryHeader=Number(response.headers.get('Retry-After'));
+    const retryAfter=Math.max(2,Math.min(120,Number.isFinite(retryHeader)&&retryHeader>0?retryHeader:(response.status===429?10:5)));
     const apiMessage=payload?.error?.message||payload?.message||`MyAnimeList catalogue returned HTTP ${response.status}.`;
     lastError=new Error(String(apiMessage));
     if([429,502,503,504].includes(response.status)&&attempt<retries){await wait(retryAfter*1000);continue;}
     throw lastError;
   }
   throw lastError||new Error('The MyAnimeList catalogue is temporarily unavailable.');
-}
-function malNames(items){
-  if(!Array.isArray(items))return [];
-  return [...new Set(items.map(item=>String(typeof item==='string'?item:item?.name||'').trim()).filter(Boolean))];
-}
-function malDateYear(data){
-  const value=data?.aired?.from||data?.airedFrom||data?.startDate?.from||data?.startDate||'';
-  const year=Number(data?.year)||Number(String(value||'').slice(0,4));
-  return Number.isInteger(year)&&year>1900?year:null;
-}
-function malRelations(data){
-  const input=Array.isArray(data?.relations)?data.relations:[];
-  const output=[];
-  for(const relation of input){
-    const entries=relation?.entries||relation?.entry||relation?.anime||[];
-    const list=Array.isArray(entries)?entries:[entries];
-    for(const entry of list){
-      const id=Number(entry?.malId??entry?.mal_id??entry?.idMal??entry?.id);
-      if(Number.isSafeInteger(id)&&id>0)output.push({relation:String(relation?.relation||relation?.relationType||''),malId:id,type:String(entry?.type||'anime').toLowerCase(),title:String(entry?.name||entry?.title||'')});
-    }
-  }
-  return output;
-}
-function malTrailer(data){
-  const trailer=data?.trailer||{};let id=String(trailer?.youtubeId||trailer?.youtube_id||trailer?.id||'');
-  if(!id&&trailer?.url){try{id=new URL(trailer.url).searchParams.get('v')||'';}catch{}}
-  if(!id)return null;
-  return {id,site:'YOUTUBE',thumbnail:String(trailer?.images?.maximum_image_url||trailer?.images?.large_image_url||trailer?.thumbnail||'')};
-}
-function normalizeMALAnime(data,{isDetail=false}={}){
-  const id=Number(data?.malId??data?.mal_id??data?.idMal??data?.anime_id);
-  if(!Number.isSafeInteger(id)||id<=0)return null;
-  const titles=Array.isArray(data?.titles)?data.titles:[];
-  const english=String(data?.titleEnglish||data?.title_english||titles.find(item=>/english/i.test(item?.type||''))?.title||'').trim();
-  const mainTitle=String(data?.title||data?.titleJapanese||data?.title_japanese||'').trim();
-  const japanese=String(data?.titleJapanese||data?.title_japanese||titles.find(item=>/japanese/i.test(item?.type||''))?.title||mainTitle).trim();
-  const image=String(data?.images?.large||data?.images?.webp?.large_image_url||data?.images?.webp?.image_url||data?.images?.jpg?.large_image_url||data?.images?.jpg?.image_url||data?.imageUrl||data?.image_url||data?.main_picture?.large||data?.images?.medium||'');
-  const score=Number(data?.score)||0;
-  const relations=malRelations(data);
-  const hasRelations=isDetail&&Array.isArray(data?.relations);
-  const studios=malNames(data?.studios);
-  const title=english||mainTitle||japanese||`Anime #${id}`;
-  return {
-    idMal:id,
-    title:{english:title,romaji:mainTitle||japanese||title},
-    coverImage:{large:image},
-    description:String(data?.synopsis||data?.description||''),
-    format:normalizeMALFormat(data?.type||data?.format),
-    startDate:{year:malDateYear(data)},
-    averageScore:score>0?Math.round(score*10):0,
-    genres:malNames(data?.genres),
-    tags:malNames(Array.isArray(data?.themes)&&data.themes.length?data.themes:data?.tags),
-    demographics:malNames(data?.demographics),
-    relations,
-    trailer:malTrailer(data),
-    _relationsLoaded:hasRelations,
-    _detailsLoaded:true,
-    mal:{studios,numEpisodes:Number(data?.episodes)||0,nsfw:String(data?.rating||''),mean:score,source:String(data?.source||''),year:malDateYear(data),status:String(data?.status||'')}
-  };
 }
 function collectMALAnimeRows(payload){
   const value=payload?.data??payload;
@@ -1081,10 +1013,11 @@ async function loadNimbusModel(){
 }
 async function fetchMALAnimeDetail(id){
   const cached=await malCacheGet('malAnimeDetails',id);
-  if(cached?._detailsLoaded)return cached;
+  if(cached?._detailsLoaded && Array.isArray(cached.genres) && Array.isArray(cached.tags) && Array.isArray(cached.demographics))return cached;
   const payload=await requestMALCatalog(`/anime/${encodeURIComponent(id)}`);
   const detail=normalizeMALAnime(payload?.data||payload,{isDetail:true});
   if(!detail)throw new Error(`MyAnimeList did not return valid details for anime ${id}.`);
+  if(!detail._detailsLoaded)throw new Error(`MyAnimeList detail for anime ${id} did not contain its full genre, theme and demographic metadata.`);
   await malCachePut('malAnimeDetails',id,detail);
   return detail;
 }
@@ -1216,7 +1149,7 @@ async function fetchNimbusRecommendations(sources){
   const newItems=catalogue.filter(anime=>!seen.has(Number(anime.idMal))&&!trainedIds.has(Number(anime.idMal)))
     .map(anime=>{
       anime._recommendationSource='new-mal-catalogue';
-      anime._detailsLoaded=true; // Public MAL catalogue records already include card fields and taxonomy.
+      anime._detailsLoaded=false; // Search results are summary-only; fetch full taxonomy before display/filtering.
       anime._relationsLoaded=false;
       const contentScore=scoreNewMALAnime(anime,taste);
       return {modelScore:contentScore,predictedRating:0,recommendationSource:'new-mal-catalogue',contentScore,m:anime};
@@ -1264,7 +1197,7 @@ async function loadCandidateMetadataBatch(){
   if(rateLimitFailure)throw new Error(`MyAnimeList catalogue rate limit reached. Wait before refreshing. ${rateLimitFailure.error.message}`);
 }
 async function ensureCandidateDetails(item){
-  if(item?.m?._detailsLoaded)return !item._noMetadata;
+  if(item?.m?._detailsLoaded && Array.isArray(item.m.genres) && Array.isArray(item.m.tags) && Array.isArray(item.m.demographics))return !item._noMetadata;
   if(metadataBatchPromise){await metadataBatchPromise;return Boolean(item?.m?._detailsLoaded&&!item?._noMetadata);}
   metadataBatchPromise=loadCandidateMetadataBatch();
   try{await metadataBatchPromise;}catch(error){for(const candidate of results)if(candidate._metadataLoading)candidate._metadataLoading=false;throw error;}
@@ -1284,19 +1217,6 @@ async function loadMALGenreTaxonomy(){
   const rows=grouped.flat();
   if(rows.length)await malCachePut('malCatalog','taxonomy-v2',rows);
   return rows;
-}
-function categoryTaxonomyOptions(category,taxonomy){
-  const preferred=category.kind==='tag'?['themes','demographics','explicit_genres','genres']:['genres','explicit_genres'];
-  const values=(category.values||[]).map(value=>String(value).trim().toLowerCase());
-  const matches=[];
-  for(const value of values){
-    const found=taxonomy.filter(item=>String(item?.name||'').trim().toLowerCase()===value);
-    found.sort((a,b)=>{const ai=preferred.indexOf(String(a?.type||''));const bi=preferred.indexOf(String(b?.type||''));return (ai<0?99:ai)-(bi<0?99:bi);});
-    const entry=found[0];
-    const id=Number(entry?.malId??entry?.mal_id);
-    if(Number.isSafeInteger(id)&&id>0&&!matches.some(item=>item.id===id))matches.push({id,value:String(entry.name),kind:category.kind==='tag'?'tag':'genre'});
-  }
-  return matches;
 }
 async function loadFilterMatchedMALCandidates(){
   const included=allCategories.filter(category=>(categoryStates[category.key]||'none')==='include');
@@ -1337,7 +1257,7 @@ async function loadFilterMatchedMALCandidates(){
           if(!detail||seen.has(Number(detail.idMal))||nimbusTrainedIds.has(Number(detail.idMal)))continue;
           if(!collected.has(detail.idMal)){
             detail._recommendationSource='new-mal-catalogue';
-            detail._detailsLoaded=true;
+            detail._detailsLoaded=false; // Filtered search results do not carry the full taxonomy.
             detail._relationsLoaded=false;
             const score=scoreNewMALAnime(detail,activeTasteVector);
             collected.set(detail.idMal,{modelScore:score,predictedRating:0,recommendationSource:'new-mal-catalogue',contentScore:score,m:detail});
@@ -1443,23 +1363,8 @@ async function load(user,isRefresh=false){
   }
 }
 
-function categoryMatches(m, category) {
-  const names = [
-    ...(m.genres || []),
-    ...(m.tags || []),
-    ...(m.demographics || [])
-  ].map(item => String(typeof item === 'string' ? item : item?.name || '').trim().toLowerCase()).filter(Boolean);
-  const available = new Set(names);
-  return category.values.some(value => available.has(String(value).trim().toLowerCase()));
-}
 function matchesSelectedCategories(m) {
-  const active=allCategories.map(c=>({category:c,state:categoryStates[c.key]||'none'})).filter(x=>x.state!=='none');
-  const included=active.filter(x=>x.state==='include'), excluded=active.filter(x=>x.state==='exclude');
-  // Every active Include is a requirement: an anime must match all included
-  // categories. Excludes remain independent vetoes.
-  if(included.length && !included.every(x=>categoryMatches(m,x.category))) return false;
-  if(excluded.some(x=>categoryMatches(m,x.category))) return false;
-  return true;
+  return window.NimbusCatalog.matchesSelectedCategories(m, allCategories, categoryStates);
 }
 function releaseYearMatches(m) {
   if (minReleaseYear <= OLDEST_ANIME_YEAR) return true;
@@ -1469,37 +1374,7 @@ function releaseYearMatches(m) {
   return /not yet aired|upcoming/i.test(String(m?.mal?.status || ''));
 }
 function formatMatches(m) {
-  const hasMovie=Boolean(formatStates.movie), hasExtra=Boolean(formatStates.extra), hasMusic=Boolean(formatStates.music), hasSequel=Boolean(formatStates.sequel), hasMultiSeason=Boolean(formatStates.multiseason), hasUnwatchedSequels=Boolean(formatStates.unwatchedsequel);
-  if(m.format==='MOVIE'&&!hasMovie) return false;
-  if(['OVA','ONA','SPECIAL'].includes(m.format)&&!hasExtra) return false;
-  if(m.format==='MUSIC'&&!hasMusic) return false;
-
-  const {isTvSeason,prequelIds,hasMultiSeasonRelation}=relationFormatMatches(m);
-
-  // 2+ Seasons means the MAL title is a TV season with at least one linked
-  // anime prequel or sequel. It does not depend on the user's watch history.
-  if(hasMultiSeason && !(isTvSeason && hasMultiSeasonRelation)) return false;
-
-  // Unwatched Sequels: the previous season must be Completed on MAL, while
-  // this candidate is not present in the user's list (seen is the full MAL ID set).
-  if(hasUnwatchedSequels && !(isTvSeason && prequelIds.some(id=>completed.has(id)))) return false;
-
-  // Never unlock a sequel when its previous anime is present but not Completed.
-  if(prequelIds.some(id=>seen.has(id)&&!completed.has(id))) return false;
-  if(!hasSequel&&prequelIds.some(id=>!seen.has(id))) return false;
-  return true;
-}
-
-function relationFormatMatches(m){
-  const relations=Array.isArray(m.relations)?m.relations:[];
-  const animeRelations=relations.filter(relation=>String(relation.type||'anime').toLowerCase()==='anime');
-  const prequels=animeRelations.filter(relation=>/prequel/i.test(String(relation.relation||'')));
-  const sequels=animeRelations.filter(relation=>/sequel/i.test(String(relation.relation||'')));
-  const seasonFormats=new Set(['TV','TV_SHORT']);
-  const isTvSeason=seasonFormats.has(m.format);
-  const prequelIds=prequels.map(item=>Number(item.malId)).filter(id=>Number.isInteger(id)&&id>0);
-  const hasMultiSeasonRelation=prequelIds.length>0||sequels.length>0;
-  return {isTvSeason,prequelIds,hasMultiSeasonRelation};
+  return window.NimbusCatalog.formatMatches(m, formatStates, seen, completed);
 }
 async function ensureCandidateRelations(item){
   if(item?.m?._relationsLoaded)return true;

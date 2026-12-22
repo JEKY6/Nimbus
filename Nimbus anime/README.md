@@ -1,4 +1,4 @@
-# Nimbus Anime 53
+# Nimbus Anime 54
 
 Nimbus is a browser-based hybrid anime recommender.
 
@@ -13,6 +13,7 @@ The public catalogue reader is Jikan Edge, a third-party, no-key reader of publi
 ## Project layout
 
 - `site/index.html` — Nimbus interface and recommendation flow.
+- `site/catalog-normalize.js` — tested MyAnimeList metadata normalization, genre filters and season relations.
 - `site/model/` — upload location for the trained model files.
 - `src/index.js` — Cloudflare Worker API, public MAL list reader and cached public catalogue proxy.
 - `wrangler.jsonc` — Worker identity and static asset configuration.
@@ -41,7 +42,7 @@ Only the public MyAnimeList username is required. Nimbus imports Completed and D
 
 Anime titles, posters, genres, themes, demographics, studios, synopsis, format, score, year and relations are read from public MyAnimeList pages through Jikan Edge's cached catalogue mirror. Jikan Edge is a third-party service; its public documentation states that it mirrors public MAL pages, requires no authentication, uses a cache, and enforces per-IP rate limits. Nimbus proxies only the required catalogue routes through its own Worker and serializes catalogue requests to reduce rate-limit errors.
 
-Current, upcoming and recently completed anime are added even if they are outside the 6,000-title training catalogue. These are ranked with content features from the user's MAL list, not with the collaborative model. MAL upcoming titles without a confirmed start date remain eligible under the default year filter. Public catalogue search results are used directly for cards, reducing detail lookups and rate-limit pressure; full details are requested only when relation-based filters need them.
+Current, upcoming and recently completed anime are added even if they are outside the 6,000-title training catalogue. These are ranked with content features from the user's MAL list, not with the collaborative model. MAL upcoming titles without a confirmed start date remain eligible under the default year filter. Search results are treated as summary-only. Nimbus fetches the complete anime detail before it displays a card or evaluates genre/theme filters, because the search endpoint does not include full genre/theme/demographic arrays. Full details are stored in IndexedDB for seven days. Requests are serialized with a 1.5-second gap, 429 Retry-After values are honored, and the Nimbus Worker caches successful catalogue responses for six hours.
 
 Dropped titles are always passed to the trained model with rating 1 as a negative proxy, even if the public MAL list contains an optional score. Completed titles keep their actual score; an unscored Completed title is passed as 0 (watched, not rated).
 
@@ -59,3 +60,16 @@ Keep the project files (`wrangler.jsonc`, `package.json`, `src/`, `site/`) direc
 npm install
 npm run check
 ```
+
+
+## Version 54 metadata and filters
+
+- The Jikan Edge search routes return summary rows without genre/theme/demographic arrays. Nimbus now treats those rows as partial and fetches the full `/anime/:id` detail before rendering cards or applying category filters.
+- The IndexedDB cache namespace is bumped to v5 so older partial metadata cached by previous builds is not reused.
+- jikan-edge documents relation results as a flat array (`relation`, `malId`, `type`, `title`). The normalizer now supports that shape and the older grouped Jikan relation shape.
+- The `2+ Seasons` filter now includes linked TV seasons on both sides of a sequel/prequel relationship, instead of hiding a sequel because its preceding season is not in the profile.
+- Pure normalization and filter helpers live in `site/catalog-normalize.js` and have direct fixture tests.
+
+- The metadata normalizer marks a record complete only when all three taxonomy fields (`genres`, `themes`, `demographics`) are present as arrays; incomplete detail responses are not cached as complete.
+- `2+ Seasons` includes both the first title (with a Sequel relation) and later seasons (with a Prequel relation).
+- The Isekai taxonomy mapping is covered by a direct test, including the MAL theme ID lookup and include-filter match.

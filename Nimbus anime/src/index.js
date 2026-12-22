@@ -1,8 +1,8 @@
-// Nimbus Anime 53 — full-stack Cloudflare Worker.
+// Nimbus Anime 54 — full-stack Cloudflare Worker.
 // Public MAL username import + cached public MAL catalogue + browser-side hybrid recommender.
 const MAL_LIST_ORIGIN = 'https://myanimelist.net';
 const MAL_CATALOG_ORIGIN = 'https://jikan.lucashdo.com/v1';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-53';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-54';
 const ALLOWED_ORIGIN = 'https://nimbus.lalikjakub613.workers.dev';
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -39,7 +39,7 @@ async function handleMalList(url) {
     const upstream = await fetch(upstreamUrl, {
       headers: {
         'Accept': 'application/json, text/plain, */*',
-        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/53.0; +https://myanimelist.net)'
+        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/54.0; +https://myanimelist.net)'
       },
       cf: { cacheTtl: 120, cacheEverything: true }
     });
@@ -87,7 +87,7 @@ async function handleMalCatalog(request, url) {
   const path = url.pathname.replace(/^\/api\/mal-catalog/, '') || '/';
   if (!allowedCatalogPath(path)) return json({ message: 'This MyAnimeList catalogue route is not available.' }, 404);
   const target = new URL(`${MAL_CATALOG_ORIGIN}${path}`);
-  const allowedParams = new Set(['q', 'page', 'status', 'type', 'rating', 'score', 'genres', 'order_by', 'sort', 'filter']);
+  const allowedParams = new Set(['q', 'page', 'status', 'type', 'rating', 'score', 'genres', 'order_by', 'sort', 'filter', 'start_date', 'end_date']);
   for (const [key, value] of url.searchParams.entries()) {
     if (!allowedParams.has(key)) return json({ message: `Unsupported catalogue parameter: ${key}` }, 400);
     if (value.length > 100) return json({ message: 'A catalogue query parameter is too long.' }, 400);
@@ -95,8 +95,8 @@ async function handleMalCatalog(request, url) {
   }
   try {
     const upstream = await fetch(target, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/53.0 (+https://nimbus.lalikjakub613.workers.dev)' },
-      cf: { cacheTtl: 600, cacheEverything: true }
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/54.0 (+https://nimbus.lalikjakub613.workers.dev)' },
+      cf: { cacheTtl: 21600, cacheEverything: true }
     });
     const body = await upstream.text();
     const contentType = upstream.headers.get('Content-Type') || 'application/json; charset=utf-8';
@@ -104,7 +104,7 @@ async function handleMalCatalog(request, url) {
       status: upstream.status,
       headers: {
         'Content-Type': contentType,
-        'Cache-Control': upstream.ok ? 'public, max-age=300' : 'no-store',
+        'Cache-Control': upstream.ok ? 'public, max-age=21600' : 'no-store',
         'X-Content-Type-Options': 'nosniff',
         'X-Nimbus-Worker': NIMBUS_WORKER_MARKER,
         'X-Nimbus-Catalog-Source': 'MyAnimeList public catalogue'
@@ -151,7 +151,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 53,
+        version: 54,
         recommendationProvider: 'Nimbus trained collaborative model + content-based recent catalogue',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'MyAnimeList public catalogue mirror',
