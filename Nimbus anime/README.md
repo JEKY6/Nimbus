@@ -1,4 +1,4 @@
-# Nimbus Anime 54
+# Nimbus Anime 56
 
 Nimbus is a browser-based hybrid anime recommender.
 
@@ -42,7 +42,7 @@ Only the public MyAnimeList username is required. Nimbus imports Completed and D
 
 Anime titles, posters, genres, themes, demographics, studios, synopsis, format, score, year and relations are read from public MyAnimeList pages through Jikan Edge's cached catalogue mirror. Jikan Edge is a third-party service; its public documentation states that it mirrors public MAL pages, requires no authentication, uses a cache, and enforces per-IP rate limits. Nimbus proxies only the required catalogue routes through its own Worker and serializes catalogue requests to reduce rate-limit errors.
 
-Current, upcoming and recently completed anime are added even if they are outside the 6,000-title training catalogue. These are ranked with content features from the user's MAL list, not with the collaborative model. MAL upcoming titles without a confirmed start date remain eligible under the default year filter. Search results are treated as summary-only. Nimbus fetches the complete anime detail before it displays a card or evaluates genre/theme filters, because the search endpoint does not include full genre/theme/demographic arrays. Full details are stored in IndexedDB for seven days. Requests are serialized with a 1.5-second gap, 429 Retry-After values are honored, and the Nimbus Worker caches successful catalogue responses for six hours.
+Current, upcoming and recently completed anime are added even if they are outside the 6,000-title training catalogue. These are ranked with content features from the user's MAL list, not with the collaborative model. MAL upcoming titles without a confirmed start date remain eligible under the default year filter. When an include genre/theme filter is selected, Nimbus queries the MAL catalogue by the selected taxonomy IDs and moves matching titles to the front of the candidate pool. Crucially, matches already present in the trained model are reused with their original neural score instead of being discarded. The pool is limited to the first five score-ranked MAL result pages per selected genre combination, then complete detail records are loaded and cached before local exclusions and cards are prepared. Requests are serialized with a 1.1-second gap, 429 Retry-After values are honored, and the Nimbus Worker caches successful catalogue responses for six hours.
 
 Dropped titles are always passed to the trained model with rating 1 as a negative proxy, even if the public MAL list contains an optional score. Completed titles keep their actual score; an unscored Completed title is passed as 0 (watched, not rated).
 
@@ -62,7 +62,7 @@ npm run check
 ```
 
 
-## Version 54 metadata and filters
+## Version 56 filter candidate pipeline
 
 - The Jikan Edge search routes return summary rows without genre/theme/demographic arrays. Nimbus now treats those rows as partial and fetches the full `/anime/:id` detail before rendering cards or applying category filters.
 - The IndexedDB cache namespace is bumped to v5 so older partial metadata cached by previous builds is not reused.
@@ -72,4 +72,18 @@ npm run check
 
 - The metadata normalizer marks a record complete only when all three taxonomy fields (`genres`, `themes`, `demographics`) are present as arrays; incomplete detail responses are not cached as complete.
 - `2+ Seasons` includes both the first title (with a Sequel relation) and later seasons (with a Prequel relation).
-- The Isekai taxonomy mapping is covered by a direct test, including the MAL theme ID lookup and include-filter match.
+- Include filters now query MAL's server-side genre/theme search and reuse matching items already scored by the trained model; they are no longer discarded merely because their IDs exist in the training mapping. Matching IDs are placed first so metadata preparation does not walk through thousands of unrelated recommendations.
+- Server-matched category markers are authoritative for include filters only; they are never used to satisfy an exclude filter.
+- The Isekai taxonomy mapping and server-match path are covered by direct tests.
+
+
+## Version 56 filter responsiveness
+
+- Changing filters makes previously displayed titles eligible again in the filtered view; ordinary refreshes still avoid repeats.
+- Genre/theme include filters fetch and hydrate candidates one at a time so cards appear progressively rather than waiting for a full eight-title metadata batch.
+- A failed MAL taxonomy/search request no longer marks the filter as loaded; the next refresh retries instead of silently reusing an empty result.
+- Taxonomy id parsing also accepts `id`, `malId` and `mal_id` variants.
+
+- Filter changes re-allow previously displayed titles in the filtered view; regular refreshes continue to avoid repeats.
+- Genre/theme matches hydrate one-by-one for progressive display, and failed taxonomy/search requests remain retryable.
+- Season filters use the dedicated `/anime/:id/relations` endpoint rather than relying on an embedded relations field.

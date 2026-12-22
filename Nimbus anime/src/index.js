@@ -1,8 +1,8 @@
-// Nimbus Anime 54 — full-stack Cloudflare Worker.
+// Nimbus Anime 56 — full-stack Cloudflare Worker.
 // Public MAL username import + cached public MAL catalogue + browser-side hybrid recommender.
 const MAL_LIST_ORIGIN = 'https://myanimelist.net';
 const MAL_CATALOG_ORIGIN = 'https://jikan.lucashdo.com/v1';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-54';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-56';
 const ALLOWED_ORIGIN = 'https://nimbus.lalikjakub613.workers.dev';
 
 function json(data, status = 200, extraHeaders = {}) {
@@ -39,7 +39,7 @@ async function handleMalList(url) {
     const upstream = await fetch(upstreamUrl, {
       headers: {
         'Accept': 'application/json, text/plain, */*',
-        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/54.0; +https://myanimelist.net)'
+        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/56.0; +https://myanimelist.net)'
       },
       cf: { cacheTtl: 120, cacheEverything: true }
     });
@@ -95,7 +95,7 @@ async function handleMalCatalog(request, url) {
   }
   try {
     const upstream = await fetch(target, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/54.0 (+https://nimbus.lalikjakub613.workers.dev)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/56.0 (+https://nimbus.lalikjakub613.workers.dev)' },
       cf: { cacheTtl: 21600, cacheEverything: true }
     });
     const body = await upstream.text();
@@ -151,7 +151,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 54,
+        version: 56,
         recommendationProvider: 'Nimbus trained collaborative model + content-based recent catalogue',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'MyAnimeList public catalogue mirror',

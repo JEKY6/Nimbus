@@ -7,7 +7,7 @@ let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.work
 assert.equal(response.status, 200);
 let payload = await response.json();
 assert.equal(payload.ok, true);
-assert.equal(payload.version, 54);
+assert.equal(payload.version, 56);
 assert.match(payload.recommendationProvider, /content-based recent catalogue/i);
 assert.match(payload.metadataProvider, /MyAnimeList/i);
 
@@ -36,9 +36,24 @@ new Function(script);
 assert.doesNotMatch(html, /AniList|anilist|Sprout|sprout|MAL API Client ID|malClientId|malClientForm/i);
 assert.match(html, /MyAnimeList username/i);
 assert.match(html, /new-mal-catalogue/);
+assert.match(html, /order_by:'score',sort:'desc',page:String\(page\)/, 'genre filters should shortlist MAL matches across the catalogue');
+assert.doesNotMatch(html, /nimbusTrainedIds\.has\(Number\(detail\.idMal\)\)/, 'MAL filter matches must not discard titles already present in the trained model');
+assert.match(html, /_serverMatchedCategories/, 'server-side filter matches must be retained for local filtering');
+
+assert.match(html, /allowPreviouslyShownOnFilterRefresh=true/, 'changing filters should allow previously shown matching recommendations again');
+assert.match(html, /filterCatalogKey=''; \/\/ A failed search must be retried/, 'failed filter searches must remain retryable');
+assert.match(html, /const batchLimit=hasIncludedCategory\?1:8/, 'genre-filter results should hydrate and display progressively');
+assert.match(html, /const pages=\[1,2,3,4,5\]/, 'genre-filter search should load enough matches to fill a batch');
+assert.match(html, /\/anime\/\$\{encodeURIComponent\(id\)\}\/relations/, 'season filters should use MAL’s dedicated relations route');
+assert.match(html, /Checking MAL details… \${stats.checked.toLocaleString\(\)} checked/, 'filtered candidate progress should be reported');
+
 assert.doesNotMatch(html, /params\.set\('start_date'/);
 assert.match(html, /const types=\['genres','explicit_genres','themes','demographics'\]/);
-assert.match(html, /Number\(payload\?\.version\) !== 54/);
+const workerSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
+assert.match(workerSource, /relations/);
+assert.match(workerSource, /allowedCatalogPath/);
+assert.deepEqual(catalog.malRelations({relations:[{relation:'Sequel',malId:333,type:'anime',title:'Next Season'}]}), [{relation:'Sequel',malId:333,type:'anime',title:'Next Season'}]);
+assert.match(html, /Number\(payload\?\.version\) !== 56/);
 assert.match(html, /catalog-normalize\.js/);
 assert.match(html, /anime\._detailsLoaded=false; \/\/ Search results are summary-only/);
 assert.match(html, /mal\?\.status \|\| ''/);
@@ -46,7 +61,7 @@ assert.match(readme, /MAL upcoming titles without a confirmed start date/i);
 assert.match(html, /not yet aired\|upcoming/i);
 assert.match(html, /rating:item.status==='dropped'\?1/);
 assert.match(html, /current, upcoming and recently released MyAnimeList/i);
-assert.match(html, /Nimbus 54 is not active yet/);
+assert.match(html, /Nimbus 56 is not active yet/);
 
 // jikan-edge returns camelCase detail objects and flat relation rows.
 const fullDetail = catalog.normalizeMALAnime({
@@ -69,6 +84,9 @@ assert.deepEqual(fullDetail.genres, ['Action']);
 assert.deepEqual(fullDetail.tags, ['Isekai']);
 assert.equal(catalog.categoryMatches(fullDetail, { values: ['Isekai'] }), true);
 assert.equal(catalog.matchesSelectedCategories(fullDetail, [{key:'isekai',values:['Isekai'],kind:'tag'}], {isekai:'include'}), true, 'Isekai include filter must match detail themes');
+const serverMatched = { genres: [], tags: [], demographics: [], _serverMatchedCategories: ['isekai'] };
+assert.equal(catalog.matchesSelectedCategories(serverMatched, [{key:'isekai',values:['Isekai'],kind:'tag'}], {isekai:'include'}), true, 'server-side MAL genre search should match trained-model results before detail hydration');
+assert.equal(catalog.matchesSelectedCategories(serverMatched, [{key:'isekai',values:['Isekai'],kind:'tag'}], {isekai:'exclude'}), true, 'server-match shortcut must never trigger an exclude filter');
 assert.deepEqual(catalog.categoryTaxonomyOptions({key:'isekai',values:['Isekai'],kind:'tag'}, [
   {malId:62,name:'Isekai',type:'themes'}, {malId:1,name:'Action',type:'genres'}
 ]), [{id:62,value:'Isekai',kind:'tag'}], 'Isekai taxonomy must resolve to the MAL theme id');
@@ -106,6 +124,9 @@ try {
       return new Response(JSON.stringify([{ anime_id: 20, anime_title: 'Example Anime', score: 9, anime_image_path: 'https://cdn.example/cover.jpg', anime_media_type_string: 'TV' }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     if (url.hostname === 'jikan.lucashdo.com') {
+      if (url.pathname === '/v1/anime/456/relations') {
+        return new Response(JSON.stringify({ data: [{ relation: 'Sequel', malId: 457, type: 'anime', title: 'Season Two' }] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
       if (url.pathname === '/v1/genres/anime') {
         const filter = url.searchParams.get('filter');
         assert.ok(['genres','explicit_genres','themes','demographics'].includes(filter));
@@ -126,6 +147,11 @@ try {
   assert.equal(payload.data[0].list_status.status, 'completed');
   assert.equal(payload.data[0].list_status.score, 9);
 
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime/456/relations'), env);
+  assert.equal(response.status, 200, 'dedicated anime relations route should be proxied');
+  payload = await response.json();
+  assert.equal(payload.data[0].malId, 457);
+
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime?status=airing&page=1'), env);
   assert.equal(response.status, 200);
   payload = await response.json();
@@ -139,4 +165,4 @@ try {
   assert.equal(payload.data[0].name, 'Isekai');
 } finally { globalThis.fetch = originalFetch; }
 
-console.log('Nimbus 54 smoke tests passed.');
+console.log('Nimbus 56 smoke tests passed.');

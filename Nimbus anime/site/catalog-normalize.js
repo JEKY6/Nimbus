@@ -137,7 +137,11 @@
     return { isTvSeason, prequelIds, sequelIds, hasMultiSeasonRelation: prequelIds.length > 0 || sequelIds.length > 0 };
   }
 
-  function categoryMatches(m, category) {
+  function categoryMatches(m, category, state = 'none') {
+    // A server-side MAL genre search is authoritative for include filters. This
+    // lets Nimbus shortlist trained-model titles before their individual detail
+    // pages have been fetched. Never use this shortcut for exclude filters.
+    if (state === 'include' && Array.isArray(m?._serverMatchedCategories) && m._serverMatchedCategories.includes(category?.key)) return true;
     const names = [
       ...(m?.genres || []), ...(m?.tags || []), ...(m?.demographics || [])
     ].map(item => String(typeof item === 'string' ? item : item?.name || item?.title || '').trim().toLowerCase()).filter(Boolean);
@@ -149,8 +153,8 @@
     const active = (categories || []).map(category => ({ category, state: states?.[category.key] || 'none' })).filter(item => item.state !== 'none');
     const included = active.filter(item => item.state === 'include');
     const excluded = active.filter(item => item.state === 'exclude');
-    if (included.length && !included.every(item => categoryMatches(m, item.category))) return false;
-    if (excluded.some(item => categoryMatches(m, item.category))) return false;
+    if (included.length && !included.every(item => categoryMatches(m, item.category, 'include'))) return false;
+    if (excluded.some(item => categoryMatches(m, item.category, 'exclude'))) return false;
     return true;
   }
 
@@ -168,7 +172,7 @@
         return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
       });
       const entry = found[0];
-      const id = Number(entry?.malId ?? entry?.mal_id);
+      const id = Number(entry?.malId ?? entry?.mal_id ?? entry?.id);
       if (Number.isSafeInteger(id) && id > 0 && !matches.some(item => item.id === id)) {
         matches.push({ id, value: String(entry.name), kind: category?.kind === 'tag' ? 'tag' : 'genre' });
       }
