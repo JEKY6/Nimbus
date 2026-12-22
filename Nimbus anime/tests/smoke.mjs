@@ -234,7 +234,7 @@ try {
 // Hybrid scorer: trained model + content bridge for titles outside the 6,000-title catalogue.
 {
   const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  for (const needle of ['nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
+  for (const needle of ['backgroundSafeWait', 'nimbus-background-work', 'nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
   const dir = new URL('../site/model/', import.meta.url);
   const J = (f) => JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8'));
   const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);

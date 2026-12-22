@@ -4,6 +4,9 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-22",
   "workers_dev": true,
+  "vars": {
+    "MAL_CLIENT_ID": "10c609b1753f0054bf6892bac79c864b"
+  },
   "assets": {
     "directory": "./site",
     "binding": "ASSETS",

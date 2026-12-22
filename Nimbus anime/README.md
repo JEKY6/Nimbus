@@ -16,7 +16,7 @@ The first result set scans the available pool until it finds 50 titles matching 
 
 ## Required Worker secret
 
-The official MyAnimeList API requires an application Client ID for public catalogue reads. The Client ID must remain a Cloudflare Worker secret named `MAL_CLIENT_ID`; it is never exposed in browser code or committed to GitHub. Keep the existing secret.
+The official MyAnimeList API requires an application Client ID for public catalogue reads. The Client ID is stored in `wrangler.jsonc` under `vars` (name `MAL_CLIENT_ID`) so it survives every deployment. It is an identifier, not a password, and is only used by the Worker; it is not sent to the browser. Do not also add a dashboard variable with the same name.
 
 ## Trained model files
 
@@ -51,3 +51,4 @@ npm run check
 - The model is revalidated on every visit instead of downloaded again (ETag), so returning visitors usually download nothing.
 - The catalogue is kept in IndexedDB and refreshed about once a month.
 - Work runs only while the page is open in a browser tab. A static site cannot keep working after the tab is closed.
+- Working with the tab in the background: delays use a small timer worker, a Web Lock is held while Nimbus is busy (Chrome then does not freeze the tab), and an interrupted model download is retried up to 3 times. Browsers can still pause hidden tabs in power-saving mode; if that happens the work continues when you return to the tab.

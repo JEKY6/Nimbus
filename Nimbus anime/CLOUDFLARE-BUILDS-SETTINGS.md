@@ -5,7 +5,7 @@
 - Build command: leave empty
 - Deploy command: `npm run deploy`
 
-Keep the existing `MAL_CLIENT_ID` Worker secret. Do not put it in GitHub or frontend code.
+`MAL_CLIENT_ID` is set in `wrangler.jsonc` (`vars`), so each deployment keeps it. You no longer need to add it in the Cloudflare dashboard.
 
 ## Cache durations
 

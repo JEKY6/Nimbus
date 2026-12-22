@@ -483,6 +483,7 @@ const NP={tasks:new Map(),
   update(key,label,fraction){this.tasks.set(key,{label,fraction:Number(fraction),at:performance.now()});this.render();},
   finish(key){this.tasks.delete(key);this.render();},
   render(){
+    if(typeof syncWorkLock==='function')syncWorkLock();
     const box=document.getElementById('nimbusProgress');if(!box)return;
     const list=[...this.tasks.values()];
     if(!list.length){box.hidden=true;box.classList.remove('indeterminate');return;}
@@ -495,6 +496,28 @@ const NP={tasks:new Map(),
     document.getElementById('npPct').textContent=known?pct+' %':'';
     if(known)box.setAttribute('aria-valuenow',String(pct));else box.removeAttribute('aria-valuenow');
   }};
+// Timers on the page are slowed to about 1 per second (later 1 per minute) in hidden tabs. A tiny worker keeps accurate time instead.
+let timerWorker=null,timerSeq=0;const timerWaiters=new Map();
+function backgroundSafeWait(ms){
+  return new Promise(resolve=>{
+    try{
+      if(!timerWorker){
+        timerWorker=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data.id),e.data.ms)'],{type:'text/javascript'})));
+        timerWorker.onmessage=e=>{const done=timerWaiters.get(e.data);if(done){timerWaiters.delete(e.data);done();}};
+      }
+      const id=++timerSeq;timerWaiters.set(id,resolve);timerWorker.postMessage({id,ms:Math.max(0,Number(ms)||0)});
+    }catch(error){timerWorker=null;setTimeout(resolve,Math.max(0,Number(ms)||0));}
+  });
+}
+// While Nimbus is working, hold a Web Lock. Chrome does not freeze a tab that holds one, so downloads continue after you switch away.
+let workLockRelease=null;
+function syncWorkLock(){
+  if(!('locks' in navigator))return;
+  if(NP.tasks.size&&!workLockRelease){
+    navigator.locks.request('nimbus-background-work',()=>new Promise(release=>{workLockRelease=release;})).catch(()=>{workLockRelease=null;});
+  }else if(!NP.tasks.size&&workLockRelease){const release=workLockRelease;workLockRelease=null;release();}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)NP.render();});
 async function readWithProgress(response,fallbackBytes,key,label){
   const total=Number(response.headers.get('content-length'))||fallbackBytes||0;
   if(!response.body||!total){NP.update(key,label,NaN);return response.arrayBuffer();}
@@ -629,7 +652,7 @@ const FORMATS = [
 ];
 let results = []; let seen = new Set(); let completed = new Set();
 const MAL_LIST_PAGE_SIZE = 300;
-const wait = ms => new Promise(resolve => setTimeout(resolve, Math.max(0, ms)));
+const wait = ms => backgroundSafeWait(ms);
 async function verifyNimbusWorker(){
   let response;
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
@@ -1108,6 +1131,9 @@ async function loadNimbusModel(){
   nimbusModelPromise=(async()=>{
     NP.update('model','Loading the Nimbus model…',0);
     try{
+      let attempt=0;
+      for(;;){
+      try{
       const [inferenceResponse,weightsResponse,configResponse,mappingResponse]=await Promise.all([
         fetch('/model/inference.js',{cache:'no-store'}),
         fetch('/model/nimbus-model.bin',{cache:'no-cache'}),
@@ -1134,8 +1160,16 @@ async function loadNimbusModel(){
         }
       }catch(error){console.warn('Nimbus content bridge could not be loaded; new titles will use the simple content ranking.',error);bridge=null;algo=null;}
       return {model,predict:inference.predict,bridge,algo};
+      }catch(error){
+        // A hidden or suspended tab can cut a long download; try again a few times before giving up.
+        if(++attempt>=4)throw error;
+        NP.update('model',`Download interrupted, retrying (${attempt}/3)…`,0);
+        await wait(1500*attempt);
+      }
+      }
     }catch(error){
       console.warn('Nimbus trained model could not be loaded; recent-title content ranking will remain available.',error);
+      nimbusModelPromise=null;
       return null;
     }finally{NP.finish('model');}
   })();
@@ -1317,7 +1351,7 @@ async function fetchNimbusRecommendationsInner(sources){
     const profile=sources.map(item=>({id:Number(item.id),rating:item.status==='dropped'?1:(Number.isFinite(Number(item.score))?Math.max(0,Math.min(10,Number(item.score))):0)}))
       .filter(item=>Number.isSafeInteger(item.id)&&item.id>0);
     $('#msg').textContent=`Scoring ${profile.length.toLocaleString()} profile titles with the trained Nimbus model…`;
-    await new Promise(resolve=>setTimeout(resolve,0));
+    await backgroundSafeWait(0);
     NP.update('search','Scoring titles for your profile…',0.7);
     const predicted=modelBundle.predict(scoringModel,profile);
     NP.update('search','Ranking recommendations…',0.9);
