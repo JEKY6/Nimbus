@@ -401,6 +401,14 @@ body::before{
 .mal-api-status{min-height:0;margin:6px 1px 0;color:#9eabb7;font-size:10px;line-height:1.45}
 .mal-api-status:empty{display:none}
 
+
+.np{margin:12px 0 4px}.np[hidden]{display:none}
+.np-head{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:var(--dim);margin-bottom:5px}
+.np-track{height:8px;border-radius:99px;background:#252a3d;overflow:hidden}
+.np-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--hot),var(--blue));transition:width .25s ease}
+.np.indeterminate .np-fill{width:35%;transition:none;animation:npslide 1.3s ease-in-out infinite}
+@keyframes npslide{0%{margin-left:-35%}100%{margin-left:100%}}
+@media (prefers-reduced-motion:reduce){.np.indeterminate .np-fill{animation:none;width:100%;opacity:.45}}
 </style>
 </head>
 <body>
@@ -409,6 +417,7 @@ body::before{
   <button id="menuButton" class="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
   <div class="brand"><div class="brandname">Nimbus <span>Anime</span></div></div>
 </header>
+<div id="nimbusProgress" class="np" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Nimbus progress"><div class="np-head"><span id="npLabel"></span><span id="npPct"></span></div><div class="np-track"><div id="npFill" class="np-fill"></div></div></div>
 <p id="msg" class="status" role="status" aria-live="polite"></p>
 <div class="sectionhead"><h2>Recommended Anime</h2><button id="refreshAnime" class="refresh-button" type="button" title="Recalculate recommendations using your saved anime profile." aria-label="Refresh anime recommendations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.3 15"/></svg><span>Refresh Anime</span></button></div><div id="grid"></div>
 </main></div>
@@ -468,6 +477,36 @@ body::before{
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
 const $ = s => document.querySelector(s);
+// Progress bar for background work. Several tasks can run at once; the most recently updated one is shown.
+// fraction: 0..1, or NaN/undefined when the amount of work is unknown (animated bar).
+const NP={tasks:new Map(),
+  update(key,label,fraction){this.tasks.set(key,{label,fraction:Number(fraction),at:performance.now()});this.render();},
+  finish(key){this.tasks.delete(key);this.render();},
+  render(){
+    const box=document.getElementById('nimbusProgress');if(!box)return;
+    const list=[...this.tasks.values()];
+    if(!list.length){box.hidden=true;box.classList.remove('indeterminate');return;}
+    const task=list.sort((a,b)=>b.at-a.at)[0];
+    const known=Number.isFinite(task.fraction);
+    const pct=known?Math.round(Math.max(0,Math.min(1,task.fraction))*100):0;
+    box.hidden=false;box.classList.toggle('indeterminate',!known);
+    document.getElementById('npFill').style.width=known?pct+'%':'';
+    document.getElementById('npLabel').textContent=task.label+(list.length>1?` · ${list.length-1} more task${list.length>2?'s':''} running`:'');
+    document.getElementById('npPct').textContent=known?pct+' %':'';
+    if(known)box.setAttribute('aria-valuenow',String(pct));else box.removeAttribute('aria-valuenow');
+  }};
+async function readWithProgress(response,fallbackBytes,key,label){
+  const total=Number(response.headers.get('content-length'))||fallbackBytes||0;
+  if(!response.body||!total){NP.update(key,label,NaN);return response.arrayBuffer();}
+  const reader=response.body.getReader();const chunks=[];let got=0;
+  for(;;){
+    const {done,value}=await reader.read();if(done)break;
+    chunks.push(value);got+=value.length;
+    NP.update(key,`${label} ${(got/1048576).toFixed(1)} MB`,Math.min(0.99,got/total));
+  }
+  const out=new Uint8Array(got);let offset=0;for(const chunk of chunks){out.set(chunk,offset);offset+=chunk.length;}
+  return out.buffer;
+}
 const USER_STORAGE_KEY = 'nimbus-anime-last-user';
 const SETTINGS_MIRROR_KEY = 'nimbus-anime-settings-mirror-v1';
 const SETTINGS_KEY_PREFIXES = [
@@ -1067,10 +1106,11 @@ let allowPreviouslyShownOnFilterRefresh=false;
 async function loadNimbusModel(){
   if(nimbusModelPromise)return nimbusModelPromise;
   nimbusModelPromise=(async()=>{
+    NP.update('model','Loading the Nimbus model…',0);
     try{
       const [inferenceResponse,weightsResponse,configResponse,mappingResponse]=await Promise.all([
         fetch('/model/inference.js',{cache:'no-store'}),
-        fetch('/model/nimbus-model.bin',{cache:'no-store'}),
+        fetch('/model/nimbus-model.bin',{cache:'no-cache'}),
         fetch('/model/model-config.json',{cache:'no-store'}),
         fetch('/model/anime-mapping.json',{cache:'no-store'})
       ]);
@@ -1078,7 +1118,7 @@ async function loadNimbusModel(){
       const contentType=String(inferenceResponse.headers.get('content-type')||'');
       if(contentType.includes('text/html'))return null;
       const [inference,weights,config,mapping]=await Promise.all([
-        import('/model/inference.js'),weightsResponse.arrayBuffer(),configResponse.json(),mappingResponse.json()
+        import('/model/inference.js'),readWithProgress(weightsResponse,24649024,'model','Loading the Nimbus model…'),configResponse.json(),mappingResponse.json()
       ]);
       if(typeof inference.loadModel!=='function'||typeof inference.predict!=='function')return null;
       const model=inference.loadModel(weights,config,mapping);
@@ -1097,7 +1137,7 @@ async function loadNimbusModel(){
     }catch(error){
       console.warn('Nimbus trained model could not be loaded; recent-title content ranking will remain available.',error);
       return null;
-    }
+    }finally{NP.finish('model');}
   })();
   return nimbusModelPromise;
 }
@@ -1192,7 +1232,13 @@ async function syncPersistentMALCatalog(){
   if(recentCatalogSyncPromise)return recentCatalogSyncPromise;
   recentCatalogSyncPromise=(async()=>{
     $('#msg').textContent='Updating the MyAnimeList catalogue…';
-    const payload=await requestMALCatalog(`/recent?limit=${MAL_RECENT_CATALOG_LIMIT}`);
+    const startedAt=Date.now();
+    const catalogueLabel=()=>`Downloading the newest anime from MyAnimeList… ${Math.round((Date.now()-startedAt)/1000)} s`;
+    NP.update('catalog',catalogueLabel(),NaN);
+    const ticker=setInterval(()=>NP.update('catalog',catalogueLabel(),NaN),1000);
+    let payload;
+    try{payload=await requestMALCatalog(`/recent?limit=${MAL_RECENT_CATALOG_LIMIT}`);}
+    finally{clearInterval(ticker);NP.update('catalog','Saving the catalogue on this device…',NaN);}
     const rows=collectMALAnimeRows(payload);
     const collected=new Map();
     for(const row of rows){
@@ -1209,7 +1255,7 @@ async function syncPersistentMALCatalog(){
     const merged=await mergePersistentCatalog(additions,Date.now());
     console.info(`Nimbus monthly catalogue sync: ${merged.added} new titles added; ${merged.count} retained in IndexedDB.`);
     return (await readPersistentCatalog()).items;
-  })().finally(()=>{recentCatalogSyncPromise=null;});
+  })().finally(()=>{recentCatalogSyncPromise=null;NP.finish('catalog');});
   return recentCatalogSyncPromise;
 }
 async function loadRecentMALCatalog(){
@@ -1241,9 +1287,15 @@ function interleaveRecommendationSources(modelItems,newItems){
   return mixed;
 }
 async function fetchNimbusRecommendations(sources){
+  NP.update('search','Preparing your recommendations…',0.03);
+  try{return await fetchNimbusRecommendationsInner(sources);}
+  finally{NP.finish('search');}
+}
+async function fetchNimbusRecommendationsInner(sources){
   if(!Array.isArray(sources)||!sources.length)throw new Error('No Completed or Dropped titles were found in this public MAL account.');
   $('#msg').textContent='Checking the trained Nimbus model…';
   const modelBundle=await loadNimbusModel();
+  NP.update('search','Nimbus model ready',0.25);
   let modelItems=[];const trainedIds=new Set();
   let catalogue=[];let catalogueError=null;
   let scoringModel=modelBundle?.model||null;const hybridNew=new Map();let hybridExtended=0;
@@ -1251,6 +1303,7 @@ async function fetchNimbusRecommendations(sources){
     // Load the newest-anime catalogue first so the trained model can score it from MAL genres, studios, format, score and episodes.
     $('#msg').textContent='Using the 1,500 newest released MyAnimeList anime rated 6.0+…';
     try{catalogue=await loadRecentMALCatalog();}catch(error){catalogueError=error;}
+    NP.update('search','Catalogue ready',0.5);
     if(catalogue.length){
       try{
         const extended=modelBundle.algo.extendModel(modelBundle.model,modelBundle.bridge,catalogue.map(modelBundle.algo.fromNimbusAnime));
@@ -1265,7 +1318,9 @@ async function fetchNimbusRecommendations(sources){
       .filter(item=>Number.isSafeInteger(item.id)&&item.id>0);
     $('#msg').textContent=`Scoring ${profile.length.toLocaleString()} profile titles with the trained Nimbus model…`;
     await new Promise(resolve=>setTimeout(resolve,0));
+    NP.update('search','Scoring titles for your profile…',0.7);
     const predicted=modelBundle.predict(scoringModel,profile);
+    NP.update('search','Ranking recommendations…',0.9);
     if(!Array.isArray(predicted)||!predicted.length)throw new Error('The trained Nimbus model returned no predictions. Check the uploaded model files.');
     const unique=new Set();
     modelItems=predicted.map(item=>{
@@ -1481,7 +1536,14 @@ async function loadFilterMatchedMALCandidates(){
   await filterCatalogPromise;
 }
 
-async function fillVisibleBatch({nextBatch=false}={}){
+let fillProgressToken=0;
+async function fillVisibleBatch(options={}){
+  const token=++fillProgressToken;
+  NP.update('fill','Finding recommendations… 0 of 50',0);
+  try{return await fillVisibleBatchInner(options);}
+  finally{if(token===fillProgressToken)NP.finish('fill');}
+}
+async function fillVisibleBatchInner({nextBatch=false}={}){
   if(nextBatch) currentBatchIds=[];
   await loadFilterMatchedMALCandidates();
   const generation=batchFillGeneration;
@@ -1500,6 +1562,7 @@ async function fillVisibleBatch({nextBatch=false}={}){
     if(!item) break;
     const id=Number(item.m.idMal); attempted.add(id); stats.checked++;
     if(stats.checked===1 || (allCategories.some(category=>(categoryStates[category.key]||'none')==='include') ? true : stats.checked%8===0)) $('#msg').textContent=`Checking MAL details… ${stats.checked.toLocaleString()} checked · ${currentBatchIds.length} matched`;
+    if(stats.checked%5===0)NP.update('fill',`Finding recommendations… ${currentBatchIds.length} of 50 · ${stats.checked.toLocaleString()} checked`,currentBatchIds.length/50);
     if(!await ensureCandidateDetails(item)){stats.metadataMissing++;continue;}
     if(generation!==batchFillGeneration) return;
     const needsRelations=Boolean(formatStates.sequel||formatStates.multiseason||formatStates.unwatchedsequel);
@@ -1510,6 +1573,7 @@ async function fillVisibleBatch({nextBatch=false}={}){
     if(Number(m.averageScore||0)<MAL_RECENT_MIN_SCORE){stats.filtered++;continue;}
     if(!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){stats.filtered++;continue;}
     currentBatchIds.push(id); render();
+    NP.update('fill',`Finding recommendations… ${currentBatchIds.length} of 50 · ${stats.checked.toLocaleString()} checked`,currentBatchIds.length/50);
   }
   if(generation!==batchFillGeneration) return;
   batchFillStats=stats;
@@ -1929,6 +1993,8 @@ document.addEventListener('keydown',requestPersistentStorageOnInteraction,{once:
 // Start the catalogue download as soon as the page opens, without waiting for a click.
 loadRecentMALCatalog().then(items=>console.info(`Nimbus catalogue ready: ${items.length.toLocaleString()} titles stored locally.`))
   .catch(error=>console.warn('Nimbus could not preload the MAL catalogue yet; it will retry when recommendations load.',error));
+// Download the trained model in the background too, so the first search does not have to wait for it.
+loadNimbusModel().then(bundle=>console.info(bundle?'Nimbus model ready in the background.':'Nimbus model is not available yet.'));
 run();
 </script>
 </body>

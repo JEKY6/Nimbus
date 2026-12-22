@@ -44,3 +44,10 @@ npm run check
 - Filters, the 6.0 minimum score, the release-year filter and the 50-per-batch fill logic are unchanged; they run on the ranked list.
 - Limits: accuracy for 2025-2026 titles cannot be measured without their ratings. Themes and demographics are not part of the bridge because they are not in the preloaded catalogue.
 - Credits: ID mapping from github.com/MRamazan/AnimeRecBERT (dataset author); studio names from anime-offline-database (ODbL).
+
+## Background loading and progress bar
+- When the page opens, Nimbus starts downloading the trained model (24.6 MB) and the newest-anime catalogue in the background. The first search does not wait for them if they are already done.
+- The progress bar above the status line shows: model download (MB and percent), catalogue download (animated bar with elapsed seconds, because MyAnimeList data comes as one server request), preparing and scoring, and finding recommendations ("12 of 50 · 140 checked").
+- The model is revalidated on every visit instead of downloaded again (ETag), so returning visitors usually download nothing.
+- The catalogue is kept in IndexedDB and refreshed about once a month.
+- Work runs only while the page is open in a browser tab. A static site cannot keep working after the tab is closed.
