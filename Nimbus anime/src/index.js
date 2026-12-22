@@ -1,9 +1,25 @@
-// Nimbus Anime 56 — full-stack Cloudflare Worker.
-// Public MAL username import + cached public MAL catalogue + browser-side hybrid recommender.
-const MAL_LIST_ORIGIN = 'https://myanimelist.net';
-const MAL_CATALOG_ORIGIN = 'https://jikan.lucashdo.com/v1';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-56';
+// Nimbus Anime 58 — Cloudflare Worker.
+// Public MAL profile import + official MAL API v2 catalogue + MAL website taxonomy pages.
+const MAL_SITE_ORIGIN = 'https://myanimelist.net';
+const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-58';
 const ALLOWED_ORIGIN = 'https://nimbus.lalikjakub613.workers.dev';
+const LIST_PAGE_SIZE = 300;
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/58.0; +https://myanimelist.net)';
+const MAL_API_FIELDS = [
+  'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
+  'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
+  'num_episodes','start_season','broadcast','source','average_episode_duration','rating','studios'
+].join(',');
+const MAL_DETAIL_FIELDS = `${MAL_API_FIELDS},related_anime,recommendations`;
+
+// Cache policy: refresh the newest-title feed daily, but keep stable metadata much longer.
+const MAL_RECENT_CATALOG_TTL = 86400;       // 1 day
+const MAL_API_TTL = 86400;                  // 1 day for changing feeds/search results
+const MAL_TAXONOMY_TTL = 2592000;           // 30 days
+const MAL_GENRE_PAGE_TTL = 2592000;         // 30 days
+const MAL_ANIME_PAGE_TTL = 2592000;         // 30 days
+const MAL_RELATIONS_TTL = 2592000;          // 30 days
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -21,7 +37,92 @@ function safeUsername(value) {
   const username = String(value || '').trim();
   return /^[A-Za-z0-9_.-]{1,32}$/.test(username) ? username : null;
 }
-
+function delay(ms) { return new Promise(resolve => setTimeout(resolve, ms)); }
+function cleanHtmlText(value) {
+  return String(value || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&#0?39;/gi, "'")
+    .replace(/&#x27;/gi, "'").replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ').trim();
+}
+function safeSlug(value) {
+  return String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, 'and').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+function parseMALTaxonomyHtml(html) {
+  const output = new Map();
+  const re = /href\s*=\s*(["'])(?:https?:\/\/myanimelist\.net)?\/anime\/genre\/(\d+)\/([^"'?#]+)[^"']*\1[^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = re.exec(String(html || '')))) {
+    const id = Number(match[2]);
+    const name = cleanHtmlText(match[4]);
+    if (!Number.isSafeInteger(id) || id <= 0 || !name || name.length > 80) continue;
+    if (!output.has(id)) output.set(id, { id, malId: id, name, type: 'genres', slug: match[3] });
+  }
+  return [...output.values()];
+}
+function parseMALGenrePageHtml(html) {
+  const output = new Map();
+  const source = String(html || '');
+  const re = /<a\b[^>]*href\s*=\s*(["'])(?:https?:\/\/myanimelist\.net)?\/anime\/(\d+)\/([^"'?#]*)[^"']*\1[^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = re.exec(source))) {
+    const id = Number(match[2]);
+    if (!Number.isSafeInteger(id) || id <= 0) continue;
+    const title = cleanHtmlText(match[4]);
+    if (!title || title.length < 2 || title.length > 240) continue;
+    const start = Math.max(0, match.index - 1800);
+    const end = Math.min(source.length, re.lastIndex + 1800);
+    const card = source.slice(start, end);
+    const imageMatch = card.match(/(?:data-src|data-srcset|src)\s*=\s*(["'])(https?:\/\/[^"']+\.(?:jpg|jpeg|png|webp)(?:\?[^"']*)?)\1/i);
+    const scoreMatch = card.match(/class\s*=\s*(["'][^"']*js-score[^"']*["'])[^>]*>\s*([0-9]+(?:\.[0-9]+)?)/i)
+      || card.match(/class\s*=\s*(["'][^"']*score-label[^"']*["'])[^>]*>\s*([0-9]+(?:\.[0-9]+)?)/i);
+    const score = scoreMatch ? Number(scoreMatch[2]) : 0;
+    const existing = output.get(id) || { id, title, main_picture: { large: imageMatch?.[2] || '' }, mean: score, media_type: '' };
+    if (!existing.title || existing.title.startsWith('Anime #')) existing.title = title;
+    if (!existing.main_picture?.large && imageMatch?.[2]) existing.main_picture = { large: imageMatch[2] };
+    if (!existing.mean && score > 0) existing.mean = score;
+    output.set(id, existing);
+  }
+  return [...output.values()];
+}
+function getSeasonAt(date, delta = 0) {
+  const month = date.getUTCMonth();
+  const currentIndex = month < 3 ? 0 : month < 6 ? 1 : month < 9 ? 2 : 3;
+  const names = ['winter', 'spring', 'summer', 'fall'];
+  const absolute = date.getUTCFullYear() * 4 + currentIndex + delta;
+  const year = Math.floor(absolute / 4);
+  const index = ((absolute % 4) + 4) % 4;
+  return { year, season: names[index] };
+}
+function startDateValue(node) {
+  const raw = String(node?.start_date || '');
+  const parsed = Date.parse(raw);
+  if (Number.isFinite(parsed)) return parsed;
+  const year = Number(node?.start_season?.year);
+  const season = String(node?.start_season?.season || '').toLowerCase();
+  const month = ({ winter: 0, spring: 3, summer: 6, fall: 9 })[season];
+  return Number.isInteger(year) && month !== undefined ? Date.UTC(year, month, 1) : 0;
+}
+async function maybeCached(cacheKey, ttl, fetcher) {
+  let cache;
+  try { cache = globalThis.caches?.default; } catch {}
+  const key = new Request(`https://nimbus-cache.invalid/${encodeURIComponent(cacheKey)}`);
+  if (cache) {
+    try { const hit = await cache.match(key); if (hit) return hit; } catch {}
+  }
+  const response = await fetcher();
+  if (cache && response.ok) {
+    const cached = new Response(response.clone().body, {
+      status: response.status,
+      headers: { ...Object.fromEntries(response.headers), 'Cache-Control': `public, max-age=${ttl}` }
+    });
+    try { await cache.put(key, cached); } catch {}
+  }
+  return response;
+}
 async function handleMalList(url) {
   const username = safeUsername(url.searchParams.get('username'));
   const status = String(url.searchParams.get('status') || '').toLowerCase();
@@ -29,18 +130,15 @@ async function handleMalList(url) {
   const offset = Number(url.searchParams.get('offset') || 0);
   if (!username) return json({ message: 'A valid public MyAnimeList username is required.' }, 400);
   if (!statusCode) return json({ message: 'Only completed and dropped lists are supported.' }, 400);
-  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 300000 || offset % 300 !== 0) {
+  if (!Number.isSafeInteger(offset) || offset < 0 || offset > 300000 || offset % LIST_PAGE_SIZE !== 0) {
     return json({ message: 'The list offset is invalid.' }, 400);
   }
-  const upstreamUrl = new URL(`/animelist/${encodeURIComponent(username)}/load.json`, MAL_LIST_ORIGIN);
+  const upstreamUrl = new URL(`/animelist/${encodeURIComponent(username)}/load.json`, MAL_SITE_ORIGIN);
   upstreamUrl.searchParams.set('status', String(statusCode));
   upstreamUrl.searchParams.set('offset', String(offset));
   try {
     const upstream = await fetch(upstreamUrl, {
-      headers: {
-        'Accept': 'application/json, text/plain, */*',
-        'User-Agent': 'Mozilla/5.0 (compatible; NimbusAnime/56.0; +https://myanimelist.net)'
-      },
+      headers: { Accept: 'application/json, text/plain, */*', 'User-Agent': MAL_LIST_USER_AGENT },
       cf: { cacheTtl: 120, cacheEverything: true }
     });
     if (!upstream.ok) {
@@ -48,8 +146,7 @@ async function handleMalList(url) {
       return json({ message: `MyAnimeList public list returned HTTP ${upstream.status}${detail ? `: ${detail}` : '.'}`, upstreamStatus: upstream.status }, upstream.status);
     }
     let rows;
-    try { rows = await upstream.json(); }
-    catch { return json({ message: 'MyAnimeList did not return its public list as JSON.' }, 502); }
+    try { rows = await upstream.json(); } catch { return json({ message: 'MyAnimeList did not return its public list as JSON.' }, 502); }
     if (!Array.isArray(rows)) return json({ message: 'MyAnimeList returned an unexpected public-list format.' }, 502);
     const data = rows.map(row => {
       const id = Number(row?.anime_id);
@@ -61,60 +158,237 @@ async function handleMalList(url) {
           main_picture: { large: String(row?.anime_image_path || '') },
           media_type: String(row?.anime_media_type_string || '').toLowerCase()
         },
-        list_status: {
-          status,
-          score: Math.max(0, Math.min(10, Number(row?.score) || 0))
-        }
+        list_status: { status, score: Math.max(0, Math.min(10, Number(row?.score) || 0)) }
       };
     }).filter(Boolean);
-    const next = rows.length >= 300
-      ? `${MAL_LIST_ORIGIN}/animelist/${encodeURIComponent(username)}/load.json?status=${statusCode}&offset=${offset + 300}`
+    const next = rows.length >= LIST_PAGE_SIZE
+      ? `${MAL_SITE_ORIGIN}/animelist/${encodeURIComponent(username)}/load.json?status=${statusCode}&offset=${offset + LIST_PAGE_SIZE}`
       : null;
     return json({ data, paging: { next }, source: 'MyAnimeList public list' }, 200, {
-      'Cache-Control': 'public, max-age=60',
-      'X-Nimbus-List-Status': status
+      'Cache-Control': 'public, max-age=60', 'X-Nimbus-List-Status': status
     });
   } catch {
     return json({ message: 'Could not connect to the MyAnimeList public list. It may be temporarily unavailable or private.' }, 502);
   }
 }
 
-function allowedCatalogPath(pathname) {
-  return /^\/anime(?:\/\d+(?:\/relations)?)?$/.test(pathname) || /^\/seasons\/(?:now|upcoming|\d{4}-(?:winter|spring|summer|fall))$/.test(pathname) || pathname === '/genres/anime';
+async function malApiFetch(path, params, env) {
+  const clientId = String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || '').trim();
+  if (!clientId) {
+    const error = new Error('The official MyAnimeList API is not configured. Add MAL_CLIENT_ID as a Cloudflare Worker secret; it is never exposed in the browser or GitHub.');
+    error.status = 503;
+    throw error;
+  }
+  const target = new URL(`${MAL_API_ORIGIN}${path}`);
+  for (const [key, value] of Object.entries(params || {})) if (value !== undefined && value !== null && value !== '') target.searchParams.set(key, String(value));
+  const upstreamCacheTtl = /^\/anime\/\d+$/.test(path) ? MAL_ANIME_PAGE_TTL : MAL_API_TTL;
+  let lastError;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    let response;
+    try {
+      response = await fetch(target, {
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/58.0' },
+        cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
+      });
+    } catch (error) {
+      lastError = new Error(`Could not connect to the official MyAnimeList API: ${error?.message || 'network error'}`);
+      lastError.status = 502;
+      if (attempt < 3) { await delay(700 * (attempt + 1)); continue; }
+      throw lastError;
+    }
+    if (response.ok) return response;
+    const text = await response.text();
+    let details = {};
+    try { details = JSON.parse(text); } catch {}
+    const message = String(details?.message || details?.error || text || `HTTP ${response.status}`).replace(/\s+/g, ' ').slice(0, 280);
+    lastError = new Error(`Official MyAnimeList API returned HTTP ${response.status}: ${message}`);
+    lastError.status = response.status;
+    if (response.status === 429 && attempt < 3) {
+      const retryAfter = Number(response.headers.get('Retry-After'));
+      await delay(Math.max(2000, Math.min(15000, Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 4000 * (attempt + 1))));
+      continue;
+    }
+    if ([502, 503, 504].includes(response.status) && attempt < 3) { await delay(1000 * (attempt + 1)); continue; }
+    throw lastError;
+  }
+  throw lastError || new Error('Official MyAnimeList API request failed.');
 }
-async function handleMalCatalog(request, url) {
+async function malApiJson(path, params, env) {
+  const response = await malApiFetch(path, params, env);
+  let payload;
+  try { payload = await response.json(); } catch { const error = new Error('The official MyAnimeList API returned invalid JSON.'); error.status = 502; throw error; }
+  return payload;
+}
+async function handleRecentCatalog(url, env) {
+  const limit = Math.max(100, Math.min(1000, Number(url.searchParams.get('limit')) || 1000));
+  const cacheKey = `recent-catalog-v2-${limit}`;
+  return maybeCached(cacheKey, MAL_RECENT_CATALOG_TTL, async () => {
+    const seasons = Array.from({ length: 24 }, (_, index) => getSeasonAt(new Date(), 1 - index));
+    const jobs = [
+      ...seasons.map(season => ({
+        path: `/anime/season/${season.year}/${season.season}`,
+        params: { limit: 500, offset: 0, sort: 'anime_num_list_users', fields: MAL_API_FIELDS }
+      })),
+      { path: '/anime/ranking', params: { ranking_type: 'upcoming', limit: 500, offset: 0, fields: MAL_API_FIELDS } },
+      { path: '/anime/ranking', params: { ranking_type: 'airing', limit: 500, offset: 0, fields: MAL_API_FIELDS } }
+    ];
+    const collected = new Map();
+    const errors = [];
+    let cursor = 0;
+    async function worker() {
+      while (cursor < jobs.length) {
+        const index = cursor++;
+        const job = jobs[index];
+        try {
+          const payload = await malApiJson(job.path, job.params, env);
+          for (const row of Array.isArray(payload?.data) ? payload.data : []) {
+            const node = row?.node || row;
+            const id = Number(node?.id);
+            if (Number.isSafeInteger(id) && id > 0) collected.set(id, node);
+          }
+        } catch (error) { errors.push(error); }
+      }
+    }
+    await Promise.all([worker(), worker(), worker()]);
+    const rows = [...collected.values()].sort((a, b) => {
+      const dateDiff = startDateValue(b) - startDateValue(a);
+      if (dateDiff) return dateDiff;
+      return (Number(b?.mean) || 0) - (Number(a?.mean) || 0);
+    }).slice(0, limit);
+    if (!rows.length) {
+      const error = errors[0] || new Error('MyAnimeList returned no recent anime.');
+      const status = error.status || 502;
+      return json({ message: error.message, source: 'official MyAnimeList API v2' }, status);
+    }
+    return json({
+      data: rows,
+      meta: {
+        source: 'official MyAnimeList API v2',
+        requested: limit,
+        scanned: collected.size,
+        seasonsScanned: seasons,
+        failedRequests: errors.length,
+        updatedAt: new Date().toISOString()
+      }
+    }, 200, { 'Cache-Control': `public, max-age=${MAL_RECENT_CATALOG_TTL}`, 'X-Nimbus-Catalog-Source': 'official MyAnimeList API v2' });
+  });
+}
+async function handleMALTaxonomy() {
+  return maybeCached('mal-taxonomy-v2', MAL_TAXONOMY_TTL, async () => {
+    try {
+      const upstream = await fetch(`${MAL_SITE_ORIGIN}/anime.php?cat=genre`, {
+        headers: { Accept: 'text/html', 'User-Agent': MAL_LIST_USER_AGENT },
+        cf: { cacheTtl: MAL_TAXONOMY_TTL, cacheEverything: true }
+      });
+      if (!upstream.ok) return json({ message: `MyAnimeList taxonomy page returned HTTP ${upstream.status}.` }, upstream.status);
+      const html = await upstream.text();
+      const data = parseMALTaxonomyHtml(html);
+      if (!data.length) return json({ message: 'Could not read the genre and theme list from MyAnimeList.' }, 502);
+      return json({ data, source: 'MyAnimeList website taxonomy' }, 200, { 'Cache-Control': `public, max-age=${MAL_TAXONOMY_TTL}` });
+    } catch {
+      return json({ message: 'Could not load the genre and theme list directly from MyAnimeList.' }, 502);
+    }
+  });
+}
+async function handleMALGenrePage(id, url) {
+  const page = Math.max(1, Math.min(20, Number(url.searchParams.get('page')) || 1));
+  const name = String(url.searchParams.get('name') || '').slice(0, 80);
+  const slug = safeSlug(name) || 'Anime';
+  return maybeCached(`mal-genre-page-v2-${id}-${page}`, MAL_GENRE_PAGE_TTL, async () => {
+    try {
+      const upstream = await fetch(`${MAL_SITE_ORIGIN}/anime/genre/${id}/${slug}?page=${page}`, {
+        headers: { Accept: 'text/html', 'User-Agent': MAL_LIST_USER_AGENT },
+        cf: { cacheTtl: MAL_GENRE_PAGE_TTL, cacheEverything: true }
+      });
+      if (!upstream.ok) return json({ message: `MyAnimeList genre page returned HTTP ${upstream.status}.` }, upstream.status);
+      const html = await upstream.text();
+      const data = parseMALGenrePageHtml(html);
+      if (!data.length) return json({ message: 'MyAnimeList did not return any anime on this genre page.' }, 502);
+      return json({ data, page, genreId: id, genreName: name, source: 'MyAnimeList genre page' }, 200, { 'Cache-Control': `public, max-age=${MAL_GENRE_PAGE_TTL}` });
+    } catch {
+      return json({ message: 'Could not load the selected genre directly from MyAnimeList.' }, 502);
+    }
+  });
+}
+async function handleMALAnimePage(id) {
+  return maybeCached(`mal-anime-page-v2-${id}`, MAL_ANIME_PAGE_TTL, async () => {
+    try {
+      const upstream = await fetch(`${MAL_SITE_ORIGIN}/anime/${id}`, {
+        headers: { Accept: 'text/html', 'User-Agent': MAL_LIST_USER_AGENT },
+        cf: { cacheTtl: MAL_ANIME_PAGE_TTL, cacheEverything: true }
+      });
+      if (!upstream.ok) return json({ message: `MyAnimeList anime page returned HTTP ${upstream.status}.` }, upstream.status);
+      const html = await upstream.text();
+      return new Response(html, {
+        status: 200,
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': `public, max-age=${MAL_ANIME_PAGE_TTL}`, 'X-Nimbus-Worker': NIMBUS_WORKER_MARKER }
+      });
+    } catch {
+      return json({ message: 'Could not load the anime page directly from MyAnimeList.' }, 502);
+    }
+  });
+}
+function allowedCatalogPath(path) {
+  return path === '/recent' || path === '/taxonomy'
+    || /^\/genre\/\d+$/.test(path)
+    || /^\/anime\/\d+$/.test(path)
+    || /^\/anime\/\d+\/relations$/.test(path)
+    || /^\/anime\/ranking$/.test(path)
+    || /^\/anime\/season\/\d{4}\/(?:winter|spring|summer|fall)$/.test(path);
+}
+async function handleMalCatalog(request, url, env) {
   if (request.method !== 'GET') return json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' });
   const path = url.pathname.replace(/^\/api\/mal-catalog/, '') || '/';
   if (!allowedCatalogPath(path)) return json({ message: 'This MyAnimeList catalogue route is not available.' }, 404);
-  const target = new URL(`${MAL_CATALOG_ORIGIN}${path}`);
-  const allowedParams = new Set(['q', 'page', 'status', 'type', 'rating', 'score', 'genres', 'order_by', 'sort', 'filter', 'start_date', 'end_date']);
-  for (const [key, value] of url.searchParams.entries()) {
-    if (!allowedParams.has(key)) return json({ message: `Unsupported catalogue parameter: ${key}` }, 400);
-    if (value.length > 100) return json({ message: 'A catalogue query parameter is too long.' }, 400);
-    target.searchParams.set(key, value);
-  }
+  if (path === '/recent') return handleRecentCatalog(url, env);
+  if (path === '/taxonomy') return handleMALTaxonomy();
+  const genreMatch = path.match(/^\/genre\/(\d+)$/);
+  if (genreMatch) return handleMALGenrePage(Number(genreMatch[1]), url);
+  const relationMatch = path.match(/^\/anime\/(\d+)\/relations$/);
   try {
-    const upstream = await fetch(target, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/56.0 (+https://nimbus.lalikjakub613.workers.dev)' },
-      cf: { cacheTtl: 21600, cacheEverything: true }
-    });
-    const body = await upstream.text();
-    const contentType = upstream.headers.get('Content-Type') || 'application/json; charset=utf-8';
-    return new Response(body, {
-      status: upstream.status,
-      headers: {
-        'Content-Type': contentType,
-        'Cache-Control': upstream.ok ? 'public, max-age=21600' : 'no-store',
-        'X-Content-Type-Options': 'nosniff',
-        'X-Nimbus-Worker': NIMBUS_WORKER_MARKER,
-        'X-Nimbus-Catalog-Source': 'MyAnimeList public catalogue'
+    if (relationMatch) {
+      const id = Number(relationMatch[1]);
+      const payload = await malApiJson(`/anime/${id}`, { fields: 'id,title,media_type,related_anime' }, env);
+      const relations = (Array.isArray(payload?.related_anime) ? payload.related_anime : []).map(entry => ({
+        relation: String(entry?.relation_type || entry?.relation || ''),
+        malId: Number(entry?.node?.id || entry?.id),
+        type: 'anime',
+        title: String(entry?.node?.title || entry?.title || '')
+      })).filter(item => Number.isSafeInteger(item.malId) && item.malId > 0);
+      return json({ relations, source: 'official MyAnimeList API v2' }, 200, { 'Cache-Control': `public, max-age=${MAL_RELATIONS_TTL}` });
+    }
+    const params = {};
+    const allowedParams = new Set(['limit', 'offset', 'fields', 'sort', 'ranking_type', 'nsfw']);
+    for (const [key, value] of url.searchParams.entries()) {
+      if (!allowedParams.has(key)) return json({ message: `Unsupported official MAL API parameter: ${key}` }, 400);
+      if (value.length > 500) return json({ message: 'A catalogue query parameter is too long.' }, 400);
+      params[key] = value;
+    }
+    if (/^\/anime\/\d+$/.test(path) && !params.fields) params.fields = MAL_DETAIL_FIELDS;
+    if (/^\/anime\/season\//.test(path) && !params.fields) params.fields = MAL_API_FIELDS;
+    const routeCacheTtl = /^\/anime\/\d+$/.test(path) ? MAL_ANIME_PAGE_TTL : MAL_API_TTL;
+    return maybeCached(`mal-api-v2-${path}-${new URLSearchParams(params).toString()}`, routeCacheTtl, async () => {
+      try {
+        const upstream = await malApiFetch(path, params, env);
+        const body = await upstream.text();
+        return new Response(body, {
+          status: upstream.status,
+          headers: {
+            'Content-Type': upstream.headers.get('Content-Type') || 'application/json; charset=utf-8',
+            'Cache-Control': `public, max-age=${routeCacheTtl}`,
+            'X-Content-Type-Options': 'nosniff',
+            'X-Nimbus-Worker': NIMBUS_WORKER_MARKER,
+            'X-Nimbus-Catalog-Source': 'official MyAnimeList API v2'
+          }
+        });
+      } catch (error) {
+        return json({ message: error?.message || 'Official MyAnimeList API request failed.' }, error?.status || 502);
       }
     });
-  } catch {
-    return json({ message: 'Could not reach the public MyAnimeList catalogue.' }, 502);
+  } catch (error) {
+    return json({ message: error?.message || 'Official MyAnimeList API request failed.' }, error?.status || 502);
   }
 }
-
 function applyCors(request, response) {
   const origin = request.headers.get('Origin');
   const headers = new Headers(response.headers);
@@ -127,7 +401,6 @@ function applyCors(request, response) {
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
-
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -151,16 +424,20 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 56,
-        recommendationProvider: 'Nimbus trained collaborative model + content-based recent catalogue',
+        version: 58,
+        recommendationProvider: 'Nimbus trained collaborative model + recent MAL catalogue content ranking',
         profileProvider: 'MyAnimeList public username list',
-        metadataProvider: 'MyAnimeList public catalogue mirror',
+        metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',
+        malApiConfigured: Boolean(String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || '').trim()),
         modelAssets: '/model/'
       });
     } else if (url.pathname === '/api/mal-list' && request.method === 'GET') {
       response = await handleMalList(url);
+    } else if (url.pathname === '/api/mal-page' || url.pathname.startsWith('/api/mal-page/')) {
+      const match = url.pathname.match(/^\/api\/mal-page\/(\d+)$/);
+      response = match ? await handleMALAnimePage(Number(match[1])) : json({ message: 'Invalid anime ID.' }, 400);
     } else if (url.pathname === '/api/mal-catalog' || url.pathname.startsWith('/api/mal-catalog/')) {
-      response = await handleMalCatalog(request, url);
+      response = await handleMalCatalog(request, url, env);
     } else {
       response = json({ message: 'Nimbus API route not found.' }, 404);
     }

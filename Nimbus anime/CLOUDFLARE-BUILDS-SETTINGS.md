@@ -1,10 +1,16 @@
-# Cloudflare Workers Builds
+# Cloudflare Workers Builds settings — Nimbus 58
 
-Repository: `JEKY6/Nimbus`
-Production branch: `main`
-Root directory: keep the current configured folder; `wrangler.jsonc`, `package.json`, `src/` and `site/` must be directly inside it.
-Build command: leave empty
-Deploy command: `npm run deploy`
-Preview command: default or disabled
+- Production branch: `main`
+- Root directory: the folder that directly contains `wrangler.jsonc`, `package.json`, `src/` and `site/`
+- Build command: leave empty
+- Deploy command: `npm run deploy`
 
-Do not change the root path unless the GitHub project folder is also moved.
+Keep the existing `MAL_CLIENT_ID` Worker secret. Do not put it in GitHub or frontend code.
+
+## Cache durations
+
+- Recent catalogue: 24 hours (daily refresh).
+- MAL API responses: 24 hours.
+- Anime detail pages, taxonomy and genre pages: 30 days.
+- Browser anime details: 30 days.
+- Browser recent catalogue: 24 hours.
