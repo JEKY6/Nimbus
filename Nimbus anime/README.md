@@ -1,4 +1,4 @@
-# Nimbus Anime 68
+# Nimbus Anime 70
 
 Nimbus is a browser-based anime recommender using a trained collaborative model when its four model files are present, plus a MyAnimeList catalogue feed for recent releases. Anime catalogue/profile data comes directly from the official MyAnimeList API v2 and MAL pages. Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback; Nimbus does not use AniList, Jikan or Sprout.
 
@@ -14,9 +14,14 @@ Nimbus imports all Completed and Dropped list pages from the public MAL profile.
 
 The first result set scans the available pool until it finds 50 titles matching the active filters, or exhausts the eligible pool. Strict filters can result in fewer than 50 matches; Nimbus does not invent results or relax filters silently.
 
+
+## Franchise-level hiding
+
+Using the X action on a recommendation now hides its full MyAnimeList-linked anime family, including sequels, prequels, side stories, spin-offs and alternate versions. Nimbus walks the official MAL `related_anime` graph (up to 60 titles / 5 relation levels), caches complete family maps in IndexedDB and stores the family IDs in the existing Hidden Anime settings. One Restore action reveals the whole family again. If MAL cannot return a complete relation graph, Nimbus hides only the clicked title and says so instead of claiming the franchise was hidden.
+
 ## Built-in MyAnimeList Client ID
 
-The official MyAnimeList API requires an application Client ID for public catalogue reads. Nimbus 68 includes the public Client ID as a fallback constant in `src/index.js`, so a Cloudflare build/deploy that clears dashboard secrets or variables will not disable the catalogue. The identifier is used only by the Worker and is not sent to the browser. A dashboard `MAL_CLIENT_ID` or `MAL_API_CLIENT_ID`, when present, takes precedence over the built-in fallback. No manual Cloudflare secret setup is required.
+The official MyAnimeList API requires an application Client ID for public catalogue reads. Nimbus 70 includes the public Client ID as a fallback constant in `src/index.js`, so a Cloudflare build/deploy that clears dashboard secrets or variables will not disable the catalogue. The identifier is used only by the Worker and is not sent to the browser. A dashboard `MAL_CLIENT_ID` or `MAL_API_CLIENT_ID`, when present, takes precedence over the built-in fallback. No manual Cloudflare secret setup is required.
 
 ## Trained model files
 
@@ -46,12 +51,12 @@ npm run check
 - Credits: ID mapping from github.com/MRamazan/AnimeRecBERT (dataset author); studio names from anime-offline-database (ODbL).
 
 ## Background loading and progress bar
-- When the page opens, Nimbus starts downloading the trained model (24.6 MB) and the newest-anime catalogue in the background. The first search does not wait for them if they are already done.
-- The progress bar above the status line shows: model download (MB and percent), catalogue download (animated bar with elapsed seconds, because MyAnimeList data comes as one server request), preparing and scoring, and finding recommendations ("12 of 50 · 140 checked").
+- When the page opens, Nimbus starts downloading the trained model (24.6 MB) and the newest-anime catalogue. The first search reuses them when available.
+- The progress bar above the status line shows model download progress, catalogue download, preparing/scoring, and finding recommendations.
 - The model is revalidated on every visit instead of downloaded again (ETag), so returning visitors usually download nothing.
-- The catalogue is kept in IndexedDB and refreshed about once a month.
-- Work runs only while the page is open in a browser tab. A static site cannot keep working after the tab is closed.
-- Working with the tab in the background: delays use a small timer worker, a Web Lock is held while Nimbus is busy (Chrome then does not freeze the tab), and an interrupted model download is retried up to 3 times. Browsers can still pause hidden tabs in power-saving mode; if that happens the work continues when you return to the tab.
+- The catalogue and each successfully fetched anime record are saved in IndexedDB. A later visit continues from saved records instead of repeating completed downloads.
+- Safari/macOS may throttle or suspend a background tab while another app or a game is active. Web Workers, timers and Web Locks cannot override that operating-system policy, so Nimbus cannot guarantee continuous background execution. Nimbus 70 adds a main-thread fallback for Worker timers, resumes metadata warm-up on visibility/focus/pageshow, retries transient background-tab timeouts, and only marks a candidate complete after the required metadata has been saved. Bring Safari back to the foreground to continue any work the browser suspended.
+- Work cannot continue after the tab is closed. The next visit resumes from the local IndexedDB cache.
 
 ## Nimbus 65: speed, progress and what is saved
 - One search shows one overall bar: preparing (0-15%) and finding recommendations (15-100%). The text under the bar shows found/50 and "X of Y candidates checked", where Y is the number of candidates the scan can reach.

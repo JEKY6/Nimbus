@@ -1,4 +1,4 @@
-# Cloudflare Workers Builds settings — Nimbus 65
+# Cloudflare Workers Builds settings — Nimbus 70
 
 - Production branch: `main`
 - Root directory: the folder that directly contains `wrangler.jsonc`, `package.json`, `src/` and `site/`

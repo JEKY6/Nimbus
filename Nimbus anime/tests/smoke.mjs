@@ -14,7 +14,7 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 68/);
+assert.match(html, /Number\(payload\?\.version\) !== 70/);
 assert.match(html, /MAL_RECENT_CATALOG_LIMIT=1500/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /if\(Number\(m\.averageScore\|\|0\)<MAL_RECENT_MIN_SCORE\)/);
@@ -32,7 +32,7 @@ assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'rel
 assert.match(html, /void warmRecommendationMetadata\(results,600\)/, 'filter warm-up can expand far enough to find 50 matches');
 assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
 assert.match(html, /const needRelations=Boolean\(formatStates\.sequel\|\|formatStates\.multiseason\|\|formatStates\.unwatchedsequel\)/);
-assert.match(html, /_malPageMetadataRetryAt:Math\.max\(Date\.now\(\)\+24\*60\*60\*1000,pageScrapePausedUntil\)/, 'unavailable theme metadata is cached with a retry time');
+assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+24\*60\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retain a longer cooldown');
 assert.match(html, /const pagePaused=Boolean\(includeThemes&&Date\.now\(\)<=pageScrapePausedUntil&&\(!tagAttempted\|\|retryTagMetadata\)\)/, 'global MAL page pause must not trigger repeated requests');
 const loadFunction = html.match(/async function load\(user,isRefresh=false\)\{([\s\S]*?)\n\}\n\nfunction matchesSelectedCategories/)?.[1] || '';
 assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') >= 0, 'candidate warm-up starts as soon as recommendations are ranked');
@@ -65,10 +65,13 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '68.0.0');
+assert.equal(packageJson.version, '70.0.0');
 assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
 assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
 assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
+assert.match(workerSource, /franchiseMatch = path\.match/, 'Worker exposes complete MAL franchise relation graphs');
+assert.match(html, /async function fetchMALAnimeFranchise/, 'the browser loads and caches franchise graph data');
+assert.match(html, /familyIds/, 'hidden preferences store related franchise IDs');
 
 // Normalizer exports and official MAL API v2 object shapes.
 await import('../site/catalog-normalize.js');
@@ -180,6 +183,25 @@ try {
             { relation_type: 'prequel', node: { id: 998, title: 'Earlier Season', media_type: 'tv' } }
           ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
+      const franchiseGraph = {
+        9900: { id: 9900, title: 'Franchise Root', related_anime: [
+          { relation_type: 'prequel', node: { id: 9899, title: 'Prequel' } },
+          { relation_type: 'side story', node: { id: 9901, title: 'Side Story' } }
+        ] },
+        9899: { id: 9899, title: 'Prequel', related_anime: [
+          { relation_type: 'sequel', node: { id: 9900, title: 'Franchise Root' } },
+          { relation_type: 'alternative version', node: { id: 9902, title: 'Alternative Version' } }
+        ] },
+        9901: { id: 9901, title: 'Side Story', related_anime: [] },
+        9902: { id: 9902, title: 'Alternative Version', related_anime: [
+          { relation_type: 'spin-off', node: { id: 9903, title: 'Spin-off' } }
+        ] },
+        9903: { id: 9903, title: 'Spin-off', related_anime: [] }
+      };
+      if (franchiseGraph[Number(url.pathname.split('/').at(-1))] && /^\/v2\/anime\/(?:9899|990[0-3])$/.test(url.pathname)) {
+        const id = Number(url.pathname.split('/').at(-1));
+        return new Response(JSON.stringify(franchiseGraph[id]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
       if (/^\/v2\/anime\/season\//.test(url.pathname)) {
         const isCurrent = url.pathname.endsWith('/fall') && url.pathname.includes('2026');
         const data = isCurrent ? [
@@ -202,7 +224,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 68);
+  assert.equal(payload.version, 70);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -247,6 +269,13 @@ try {
   payload = await response.json();
   assert.deepEqual(payload.relations, [{ relation: 'prequel', malId: 998, type: 'anime', title: 'Earlier Season' }]);
 
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime/9900/franchise'), env);
+  assert.equal(response.status, 200);
+  payload = await response.json();
+  assert.equal(payload.complete, true, 'the franchise walker must report a complete graph');
+  assert.deepEqual(payload.ids, [9900, 9899, 9901, 9902, 9903], 'all linked seasons, side stories, alternate versions and spin-offs are included recursively');
+  assert.equal(payload.count, 5);
+
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/recent?limit=1500'), env);
   assert.equal(response.status, 200);
   payload = await response.json();
@@ -286,6 +315,22 @@ try {
 {
   const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
   for (const needle of ['npDetail', 'pageScrapePausedUntil', 'scanTotal', 'backgroundSafeWait', 'nimbus-background-work', 'nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
+  assert.match(html, /function settleBackgroundWait/,'a main-thread fallback must settle waits if Safari suspends the timer Worker');
+  assert.match(html, /timerWorker\.onerror=\(\)=>\{timerWorker=null;settleAllBackgroundWaits\(\);\}/,'timer Worker failures must not leave work promises pending');
+  assert.match(html, /requestNimbusResume\('visibilitychange'\)/,'background tasks must resume when the Safari tab becomes visible');
+  assert.match(html, /window\.addEventListener\('pageshow'/,'back-forward-cache restores must wake pending work');
+  assert.match(html, /window\.addEventListener\('online'/,'a restored network connection must restart interrupted work');
+  assert.match(html, /_malPageMetadataTransient:transient/,'background-tab timeouts must remain retryable rather than being cached as missing for a day');
+  assert.match(html, /candidateWarmupRestartRequested=true/,'a paused warm-up must restart after returning to the page');
+  assert.match(html, /warmedRecommendationIds\.add\(id\)/,'only successfully prepared candidates should count as warmed');
+  const timerRegion = html.match(/let timerWorker=null,timerSeq=0;const timerWaiters=new Map\(\);[\s\S]*?(?=\n\/\/ Web Locks)/)?.[0];
+  assert.ok(timerRegion,'the background timer fallback block exists');
+  const makeWait = new Function('Worker','URL','Blob','setTimeout','clearTimeout', `${timerRegion}; return backgroundSafeWait;`);
+  class SuspendedWorker { postMessage() {} }
+  const fallbackWait = makeWait(SuspendedWorker, { createObjectURL: () => 'blob:test' }, Blob, setTimeout, clearTimeout);
+  const fallbackResult = await Promise.race([fallbackWait(0).then(() => 'settled'), new Promise(resolve => setTimeout(() => resolve('stuck'), 1000))]);
+  assert.equal(fallbackResult,'settled','the main-thread fallback must resolve a wait even when the Worker never responds');
+
   const dir = new URL('../site/model/', import.meta.url);
   const J = (f) => JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8'));
   const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -304,4 +349,4 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 68 smoke tests passed.');
+console.log('Nimbus 70 smoke tests passed.');

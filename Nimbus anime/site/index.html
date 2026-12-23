@@ -500,20 +500,33 @@ const NP={tasks:new Map(),
     document.getElementById('npDetail').textContent=[task.detail,others?`${others} more background task${others>1?'s':''} running`:''].filter(Boolean).join(' · ');
     if(known)box.setAttribute('aria-valuenow',String(pct));else box.removeAttribute('aria-valuenow');
   }};
-// Timers on the page are slowed to about 1 per second (later 1 per minute) in hidden tabs. A tiny worker keeps accurate time instead.
+// A Worker timer avoids most hidden-tab throttling, but Safari may suspend or discard
+// a background Worker. Every wait therefore also has a main-thread fallback so a lost
+// Worker can never leave a Nimbus task awaiting a promise forever.
 let timerWorker=null,timerSeq=0;const timerWaiters=new Map();
+function settleBackgroundWait(id){
+  const entry=timerWaiters.get(id);if(!entry)return;
+  timerWaiters.delete(id);clearTimeout(entry.fallback);entry.resolve();
+}
+function settleAllBackgroundWaits(){for(const id of [...timerWaiters.keys()])settleBackgroundWait(id);}
 function backgroundSafeWait(ms){
+  const delayMs=Math.max(0,Number(ms)||0);
   return new Promise(resolve=>{
+    const id=++timerSeq;
+    const fallback=setTimeout(()=>settleBackgroundWait(id),delayMs+120);
+    timerWaiters.set(id,{resolve,fallback});
     try{
       if(!timerWorker){
         timerWorker=new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data.id),e.data.ms)'],{type:'text/javascript'})));
-        timerWorker.onmessage=e=>{const done=timerWaiters.get(e.data);if(done){timerWaiters.delete(e.data);done();}};
+        timerWorker.onmessage=e=>settleBackgroundWait(e.data);
+        timerWorker.onerror=()=>{timerWorker=null;settleAllBackgroundWaits();};
       }
-      const id=++timerSeq;timerWaiters.set(id,resolve);timerWorker.postMessage({id,ms:Math.max(0,Number(ms)||0)});
-    }catch(error){timerWorker=null;setTimeout(resolve,Math.max(0,Number(ms)||0));}
+      timerWorker.postMessage({id,ms:delayMs});
+    }catch(error){timerWorker=null;}
   });
 }
-// While Nimbus is working, hold a Web Lock. Chrome does not freeze a tab that holds one, so downloads continue after you switch away.
+// Web Locks are an optional scheduling hint in some browsers, not a way to force
+// Safari/macOS to keep a background tab executing JavaScript.
 let workLockRelease=null;
 function syncWorkLock(){
   if(!('locks' in navigator))return;
@@ -521,7 +534,52 @@ function syncWorkLock(){
     navigator.locks.request('nimbus-background-work',()=>new Promise(release=>{workLockRelease=release;})).catch(()=>{workLockRelease=null;});
   }else if(!NP.tasks.size&&workLockRelease){const release=workLockRelease;workLockRelease=null;release();}
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)NP.render();});
+let nimbusResumeTask=null;
+function requestNimbusResume(reason='visible'){
+  if(document.hidden)return;
+  NP.render();
+  if(nimbusResumeTask)return;
+  nimbusResumeTask=(async()=>{
+    // Let Safari finish restoring the page/network process before restarting requests.
+    await new Promise(resolve=>setTimeout(resolve,180));
+    if(document.hidden)return;
+    if(typeof nimbusModelPromise!=='undefined'&&!nimbusModelPromise)void loadNimbusModel().catch(()=>{});
+    if(typeof candidateWarmupItems!=='undefined'&&candidateWarmupItems.length&&results.length){
+      for(const item of candidateWarmupItems){
+        const id=Number(item?.m?.idMal);if(!Number.isSafeInteger(id)||id<=0)continue;
+        const transientPage=Boolean(item?.m?._malPageMetadataTransient||item?._warmupError);
+        const relationFailed=Boolean(item?._relationsError);
+        const detailFailed=Boolean(item?._noMetadata||item?._warmupError);
+        if(transientPage||relationFailed||detailFailed){
+          warmedRecommendationIds.delete(id);
+          item._warmupRetryAt=0;item._metadataRetryAt=0;
+          if(relationFailed)item._relationsRetryAt=0;
+          if(item.m?._malPageMetadataTransient){
+            item.m._malPageMetadataRetryAt=0;
+            const cached=await malCacheGet('malAnimeDetails',id);
+            if(cached?._malPageMetadataTransient){
+              cached._malPageMetadataRetryAt=0;
+              await malCachePut('malAnimeDetails',id,cached);
+            }
+          }
+          delete item._warmupError;
+        }
+      }
+      if(candidateWarmupPromise)candidateWarmupRestartRequested=true;
+      else void warmRecommendationMetadata(candidateWarmupItems,candidateWarmupTarget||120);
+      if(!batchFillPromise&&candidateWarmupItems.some(item=>item?._noMetadata||item?._relationsError))void scheduleVisibleBatchFill();
+    }
+    if(typeof nimbusLastLoadError!=='undefined'&&nimbusLastLoadError&&!results.length&&Date.now()-Number(window.__nimbusLastResumeRetry||0)>30000){
+      window.__nimbusLastResumeRetry=Date.now();
+      if(typeof window.__nimbusRun==='function')window.__nimbusRun(true);
+    }
+  })().catch(error=>console.warn(`Nimbus could not resume background work (${reason}).`,error))
+    .finally(()=>{nimbusResumeTask=null;});
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestNimbusResume('visibilitychange');});
+window.addEventListener('focus',()=>requestNimbusResume('focus'));
+window.addEventListener('online',()=>requestNimbusResume('online'));
+window.addEventListener('pageshow',event=>{if(event.persisted)requestNimbusResume('pageshow');});
 async function readWithProgress(response,fallbackBytes,key,label){
   const total=Number(response.headers.get('content-length'))||fallbackBytes||0;
   if(!response.body||!total){NP.update(key,label,NaN);return response.arrayBuffer();}
@@ -662,11 +720,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 68) {
-    throw new Error('Nimbus 68 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 70) {
+    throw new Error('Nimbus 70 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 68 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 70 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -920,12 +978,73 @@ function dismissedEntries() {
   try {
     const parsed = JSON.parse(localStorage.getItem(dismissedKey(currentUser())) || '[]');
     if (!Array.isArray(parsed)) return [];
-    return parsed.map(item => typeof item === 'number' ? {id:item} : item)
-      .filter(item => Number.isInteger(Number(item.id)) && Number(item.id) > 0);
+    return parsed.map(item => {
+      if (typeof item === 'number') return {id:item};
+      const familyIds = Array.isArray(item?.familyIds)
+        ? [...new Set(item.familyIds.map(Number).filter(id => Number.isSafeInteger(id) && id > 0))].slice(0, 100)
+        : [];
+      return {...item, familyIds};
+    }).filter(item => Number.isSafeInteger(Number(item.id)) && Number(item.id) > 0);
   } catch { return []; }
 }
-const dismissed = () => new Set(dismissedEntries().map(item => Number(item.id)));
+function dismissedEntryIds(entry) {
+  return [...new Set([Number(entry?.id), ...(Array.isArray(entry?.familyIds) ? entry.familyIds.map(Number) : [])]
+    .filter(id => Number.isSafeInteger(id) && id > 0))];
+}
+const dismissed = () => new Set(dismissedEntries().flatMap(dismissedEntryIds));
 const saveDismissed = entries => { localStorage.setItem(dismissedKey(currentUser()), JSON.stringify(entries)); saveLocalSettingsMirror(); }
+function saveHiddenAnime(m, familyIds = [Number(m.idMal)]) {
+  const ids = new Set([Number(m.idMal), ...(familyIds || []).map(Number)]
+    .filter(id => Number.isSafeInteger(id) && id > 0));
+  const entries = dismissedEntries();
+  let merged = true;
+  while (merged) {
+    merged = false;
+    for (let index = entries.length - 1; index >= 0; index--) {
+      const existingIds = dismissedEntryIds(entries[index]);
+      if (existingIds.some(id => ids.has(id))) {
+        entries.splice(index, 1);
+        for (const id of existingIds) {
+          if (!ids.has(id)) { ids.add(id); merged = true; }
+        }
+      }
+    }
+  }
+  const id = Number(m.idMal);
+  const record = {
+    id,
+    title: animeDisplayTitle(m),
+    cover: m.coverImage?.large || '',
+    format: m.format || '',
+    savedAt: Date.now()
+  };
+  if (ids.size > 1) {
+    record.hiddenScope = 'franchise';
+    record.familyIds = [...ids];
+  }
+  saveDismissed([record, ...entries]);
+}
+async function fetchMALAnimeFranchise(id) {
+  const cacheKey = `mal-franchise-v1:${Number(id)}`;
+  const cached = await malCacheGet('malCatalog', cacheKey);
+  if (cached?.complete && Array.isArray(cached.ids) && cached.ids.length) return cached;
+  const response = await fetch(`${MAL_PUBLIC_CATALOG_API}/anime/${encodeURIComponent(id)}/franchise`, {
+    cache: 'no-store', signal: AbortSignal.timeout(60000)
+  });
+  let payload = {};
+  try { payload = await response.json(); } catch {}
+  if (!response.ok || payload?.complete !== true || !Array.isArray(payload?.ids)) {
+    throw new Error(payload?.message || `MAL franchise lookup failed (HTTP ${response.status}).`);
+  }
+  payload.ids = [...new Set(payload.ids.map(Number).filter(value => Number.isSafeInteger(value) && value > 0))];
+  if (!payload.ids.includes(Number(id))) payload.ids.unshift(Number(id));
+  await malCachePut('malCatalog', cacheKey, payload);
+  // Every member can reuse the same graph if the user later hides another season.
+  for (const memberId of payload.ids) {
+    if (memberId !== Number(id)) await malCachePut('malCatalog', `mal-franchise-v1:${memberId}`, payload);
+  }
+  return payload;
+}
 function loadFilterStates() {
   const user = currentUser();
   let states = {};
@@ -1154,7 +1273,7 @@ async function loadNimbusModel(){
         fetch('/model/model-config.json',{cache:'no-store'}),
         fetch('/model/anime-mapping.json',{cache:'no-store'})
       ]);
-      if(!inferenceResponse.ok||!weightsResponse.ok||!configResponse.ok||!mappingResponse.ok)return null;
+      if(!inferenceResponse.ok||!weightsResponse.ok||!configResponse.ok||!mappingResponse.ok)throw new Error(`Nimbus model asset request failed (HTTP ${[inferenceResponse,weightsResponse,configResponse,mappingResponse].find(response=>!response.ok)?.status||'unknown'}).`);
       const contentType=String(inferenceResponse.headers.get('content-type')||'');
       if(contentType.includes('text/html'))return null;
       const [inference,weights,config,mapping]=await Promise.all([
@@ -1200,10 +1319,14 @@ async function fetchMALPageMetadata(id){
     pageScrapeFailures=0;
     return {...metadata,_malPageMetadataAttempted:true,_malPageMetadataUnavailable:false,_malPageMetadataRetryAt:0};
   }catch(error){
-    if(++pageScrapeFailures>=3){pageScrapeFailures=0;pageScrapePausedUntil=Date.now()+10*60*1000;console.info('MAL theme pages are not answering; pausing them for 10 minutes and using locally saved metadata.');}
+    // A request interrupted by a hidden/suspended browser tab is transient, not a
+    // missing MAL record. Do not poison the local cache for 24 hours in that case.
+    const transient=Boolean(['TimeoutError','AbortError','TypeError'].includes(error?.name)||document.hidden);
+    if(!transient&&++pageScrapeFailures>=3){pageScrapeFailures=0;pageScrapePausedUntil=Date.now()+10*60*1000;console.info('MAL theme pages are not answering; pausing them for 10 minutes and using locally saved metadata.');}
     return {...emptyPageMetadata(),_malPageMetadataAttempted:true,_malPageMetadataUnavailable:true,
+      _malPageMetadataTransient:transient,
       _malPageMetadataError:error?.message||'MAL page metadata unavailable',
-      _malPageMetadataRetryAt:Math.max(Date.now()+24*60*60*1000,pageScrapePausedUntil)};
+      _malPageMetadataRetryAt:transient?Date.now()+30000:Math.max(Date.now()+24*60*60*1000,pageScrapePausedUntil)};
   }
 }
 async function fetchMALAnimeDetail(id,{includeThemes=activeTagFilterCategories().length>0}={}){
@@ -1231,6 +1354,7 @@ async function fetchMALAnimeDetail(id,{includeThemes=activeTagFilterCategories()
         _malPageMetadataLoaded:Boolean(pageAttempted&&pageMetadata._malPageMetadataLoaded||cached._malPageMetadataLoaded),
         _malPageMetadataAttempted:Boolean(pageAttempted||tagAttempted||pagePaused),
         _malPageMetadataUnavailable:pageAttempted?Boolean(pageMetadata._malPageMetadataUnavailable||!pageMetadata._malPageMetadataLoaded):pagePaused?true:Boolean(cached._malPageMetadataUnavailable),
+        _malPageMetadataTransient:pageAttempted?Boolean(pageMetadata._malPageMetadataTransient):pagePaused?false:Boolean(cached._malPageMetadataTransient),
         _malPageMetadataRetryAt:Number(pageAttempted?pageMetadata._malPageMetadataRetryAt||0:pagePaused?pageScrapePausedUntil:cached._malPageMetadataRetryAt||0)
       };
       await malCachePut('malAnimeDetails',id,detail);
@@ -1257,6 +1381,7 @@ async function fetchMALAnimeDetail(id,{includeThemes=activeTagFilterCategories()
     if(!Array.isArray(detail.genres))throw new Error(`MyAnimeList did not return genres for anime ${id}.`);
     detail._malPageMetadataAttempted=Boolean(pageMetadata?._malPageMetadataAttempted||pagePausedForNewDetail);
     detail._malPageMetadataUnavailable=Boolean(pageMetadata?._malPageMetadataUnavailable||pagePausedForNewDetail);
+    detail._malPageMetadataTransient=Boolean(pageMetadata?._malPageMetadataTransient);
     detail._malPageMetadataRetryAt=Number(pageMetadata?._malPageMetadataRetryAt||(pagePausedForNewDetail?pageScrapePausedUntil:0));
     await malCachePut('malAnimeDetails',id,detail);
     return detail;
@@ -1728,23 +1853,20 @@ async function hydrateCandidateDetailsFromCache(){
 async function warmRecommendationMetadata(items=results,target=120){
   candidateWarmupItems=items;
   candidateWarmupTarget=Math.max(candidateWarmupTarget,Math.min(600,Number(target)||120));
-  if(candidateWarmupPromise){
-    if(candidateWarmupPromise.generation!==candidateWarmupGeneration)candidateWarmupRestartRequested=true;
-    return candidateWarmupPromise;
-  }
+  if(candidateWarmupPromise){candidateWarmupRestartRequested=true;return candidateWarmupPromise;}
   const generation=candidateWarmupGeneration;
   const run=(async()=>{
     const chunkSize=8;
     while(generation===candidateWarmupGeneration&&warmedRecommendationIds.size<candidateWarmupTarget&&(!cacheOnlyFilterRefresh||currentBatchIds.length<50)){
-      const candidates=[];
+      const candidates=[];const now=Date.now();
       for(const item of candidateWarmupItems){
         const id=Number(item?.m?.idMal);
         if(!Number.isSafeInteger(id)||id<=0||warmedRecommendationIds.has(id))continue;
+        if(Number(item?._warmupRetryAt||0)>now)continue;
         candidates.push(item);
         if(candidates.length>=chunkSize)break;
       }
       if(!candidates.length)break;
-      candidates.forEach(item=>warmedRecommendationIds.add(Number(item.m.idMal)));
       const needThemes=activeTagFilterCategories().length>0;
       const needRelations=Boolean(formatStates.sequel||formatStates.multiseason||formatStates.unwatchedsequel);
       await Promise.all(candidates.map(async item=>{
@@ -1753,11 +1875,23 @@ async function warmRecommendationMetadata(items=results,target=120){
           const detail=await fetchMALAnimeDetail(id,{includeThemes:needThemes});
           const source=item.recommendationSource||item.m._recommendationSource;
           item.m={...detail,_recommendationSource:source||detail._recommendationSource};
-          // Relation-heavy filters are also prepared in the background. The normal
-          // interactive refresh remains IndexedDB-only; this task is the sole place
-          // where missing relations may be fetched after the initial search.
-          if(needRelations)await ensureCandidateRelations(item,{allowRemote:true});
-        }catch(error){item._warmupError=error?.message||'Metadata unavailable';}
+          // Retry transient hidden-tab interruptions after returning to Safari. A timed-out
+          // MAL page must not be counted as successfully warmed just because core data loaded.
+          if(needThemes&&detail._malPageMetadataTransient){
+            item._warmupRetryAt=Number(detail._malPageMetadataRetryAt)||Date.now()+30000;
+            item._warmupError='Theme metadata request was interrupted';
+            return;
+          }
+          if(needRelations){
+            const relationsReady=await ensureCandidateRelations(item,{allowRemote:true});
+            if(!relationsReady){item._warmupRetryAt=Number(item._relationsRetryAt)||Date.now()+30000;item._warmupError='Anime relations are not ready';return;}
+          }
+          warmedRecommendationIds.add(id);
+          delete item._warmupError;delete item._warmupRetryAt;
+        }catch(error){
+          item._warmupRetryAt=Date.now()+15000;
+          item._warmupError=error?.message||'Metadata unavailable';
+        }
       }));
       if(generation!==candidateWarmupGeneration)break;
       if(cacheOnlyFilterRefresh){
@@ -1767,7 +1901,7 @@ async function warmRecommendationMetadata(items=results,target=120){
       }
       await backgroundSafeWait(0);
     }
-  })().catch(error=>console.warn('Background recommendation metadata warm-up stopped.',error))
+  })().catch(error=>console.warn('Background recommendation metadata warm-up stopped; it can resume when Nimbus is visible again.',error))
     .finally(()=>{
       candidateWarmupPromise=null;
       if(candidateWarmupRestartRequested){
@@ -1779,6 +1913,7 @@ async function warmRecommendationMetadata(items=results,target=120){
   candidateWarmupPromise=run;
   return run;
 }
+
 async function load(user,isRefresh=false){
   cacheOnlyFilterRefresh=false;
   candidateWarmupGeneration++;
@@ -2030,7 +2165,7 @@ function refreshCurrentBatchForFilters() {
   void warmRecommendationMetadata(results,600);
 }
 function render() {
-  // Hidden Anime is strictly a display suppression list for exact anime IDs.
+  // Hidden Anime suppresses an individual title or every MAL-linked title in its franchise.
   const hidden=dismissed(); const planned=new Set(planEntries().map(item=>Number(item.id)));
   const byId = new Map(results.map(item => [Number(item.m.idMal), item]));
   const show = currentBatchIds
@@ -2056,12 +2191,28 @@ function render() {
     const recommendation=document.createElement('div'); recommendation.className='recommendation-wrap';
     const card=document.createElement('article'); card.className='card';
     const dismissBtn=document.createElement('button'); dismissBtn.type='button'; dismissBtn.className='dismiss'; dismissBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>'; dismissBtn.title='Not Interested'; dismissBtn.setAttribute('aria-label','Not Interested');
-    dismissBtn.onclick=()=>{
-      const entries=dismissedEntries().filter(item=>Number(item.id)!==Number(m.idMal));
-      entries.unshift({id:Number(m.idMal),title:animeDisplayTitle(m),cover:m.coverImage?.large||'',format:m.format||'',savedAt:Date.now()});
-      // Hidden Anime is only a per-title visibility list. It must not change
-      // category/format filters, recommendation scores, or trigger filter refreshes.
-      saveDismissed(entries); render(); renderDrawer();
+    dismissBtn.onclick=async()=>{
+      if(dismissBtn.disabled)return;
+      const title=animeDisplayTitle(m);
+      dismissBtn.disabled=true;
+      dismissBtn.title='Finding related anime…';
+      $('#msg').textContent=`Hiding ${title} and finding related anime…`;
+      try {
+        const family=await fetchMALAnimeFranchise(Number(m.idMal));
+        saveHiddenAnime(m, family.ids);
+        render(); renderDrawer();
+        const count=family.ids.length;
+        $('#msg').textContent=count>1
+          ? `Hidden ${count} connected titles, including ${title}.`
+          : `Hidden ${title}. MAL has no linked anime for this title.`;
+      } catch(error) {
+        // Never pretend that the whole franchise was hidden if MAL did not
+        // provide the complete relation graph; retain the exact-title action.
+        saveHiddenAnime(m, [Number(m.idMal)]);
+        render(); renderDrawer();
+        $('#msg').textContent=`Hidden ${title} only. Could not load its related anime from MAL.`;
+        console.warn('Nimbus franchise hide could not load MAL relations:', error?.message || error);
+      }
     };
     const coverButton=document.createElement('button'); coverButton.type='button'; coverButton.className='cover-trigger';
     coverButton.setAttribute('aria-label',`Play trailer for ${animeDisplayTitle(m, 'anime')}`); coverButton.title='Play anime trailer';
@@ -2099,7 +2250,7 @@ function render() {
     watchBtn.onclick=()=>togglePlan(m,watchBtn);
     actions.append(malLink,detailBtn,watchBtn,dismissBtn);info.append(cardhead,genres,actions);card.append(coverButton,info);recommendation.append(card,desc);grid.append(recommendation);
   }
-  if(!recommendationScanInProgress && results.length && show.length && !$('#msg').textContent.startsWith('Showing ') && !$('#msg').textContent.startsWith('You have reached ') && !$('#msg').textContent.startsWith('No unseen ')) $('#msg').textContent='';
+  if(!recommendationScanInProgress && results.length && show.length && !$('#msg').textContent.startsWith('Showing ') && !$('#msg').textContent.startsWith('You have reached ') && !$('#msg').textContent.startsWith('No unseen ') && !$('#msg').textContent.startsWith('Hiding ')) $('#msg').textContent='';
 }
 function renderDrawer() {
   const planned=planEntries(), planList=$('#planList'); $('#planCount').textContent=String(planned.length); planList.replaceChildren();
@@ -2117,7 +2268,7 @@ function renderDrawer() {
     const remove=document.createElement('button');remove.type='button';remove.className='restore-one';remove.textContent='Remove';remove.onclick=()=>{savePlanEntries(planEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();};
     row.append(img,info,remove);planList.append(row);
   }
-  const entries=dismissedEntries(), list=$('#hiddenList'); $('#dismissedCount').textContent=String(entries.length); list.replaceChildren();
+  const entries=dismissedEntries(), list=$('#hiddenList'); $('#dismissedCount').textContent=String(dismissed().size); list.replaceChildren();
   if(!entries.length){const empty=document.createElement('div');empty.className='drawer-empty';empty.textContent='You have not dismissed any anime yet.';list.append(empty);$('#restoreAll').disabled=true;$('#restoreAll').style.opacity='.45';return;}
   $('#restoreAll').disabled=false;$('#restoreAll').style.opacity='1';
   for(const entry of entries){
@@ -2128,8 +2279,10 @@ function renderDrawer() {
     const img=new Image();img.className='hidden-cover';img.src=cover;img.alt='';
     const info=document.createElement('div');info.className='hidden-info';
     const name=document.createElement('div');name.className='hidden-title';name.textContent=title;
+    const familyCount=dismissedEntryIds(entry).length;
+    if(familyCount>1){const meta=document.createElement('div');meta.className='hidden-link';meta.textContent=`Series · ${familyCount} titles hidden`;info.append(name,meta);}
     const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';
-    info.append(name,link);
+    info.append(link);
     const restore=document.createElement('button');restore.type='button';restore.className='restore-one';restore.textContent='Restore';restore.onclick=()=>{saveDismissed(dismissedEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();};
     row.append(img,info,restore);list.append(row);
   }
@@ -2153,7 +2306,9 @@ function validateBackupSetting(key, value) {
   if (prefix === 'nimbus-discovery-dismissed:' || prefix === 'nimbus-anime-plan-to-watch:') {
     return Array.isArray(parsed) && parsed.length <= 10000 && parsed.every(item => {
       const id = Number(typeof item === 'number' ? item : item?.id);
-      return Number.isInteger(id) && id > 0;
+      const familyIds = typeof item === 'number' ? [] : item?.familyIds;
+      const validFamily = familyIds === undefined || (Array.isArray(familyIds) && familyIds.length <= 100 && familyIds.every(value => Number.isInteger(Number(value)) && Number(value) > 0));
+      return Number.isInteger(id) && id > 0 && validFamily;
     });
   }
   if (prefix === 'nimbus-anime-shown-recommendations:') {
@@ -2207,7 +2362,9 @@ $('#settingsBackupFile').addEventListener('change',async event=>{
   if(file.size>2_000_000){$('#settingsBackupStatus').textContent='Backup file is too large.';return;}
   try{await restoreSettingsBackup(file);}catch(error){$('#settingsBackupStatus').textContent=error.message||'Could not import this backup.';}
 });
-const run=(isRefresh=false)=>{const newUser=currentUser();const refreshButton=$('#refreshAnime');if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}categoryStates=loadFilterStates();formatStates=loadFormatStates(newUser);minReleaseYear=loadMinReleaseYear();syncReleaseYearControl();renderFilterChips();renderDrawer();$('#msg').textContent=isRefresh?'Refreshing recommendations…':'Starting…';$('#grid').replaceChildren();load($('#user').value.trim(), isRefresh).catch(e=>{$('#msg').textContent='Error: '+e.message;renderDrawer();}).finally(()=>{if(refreshButton){refreshButton.disabled=false;refreshButton.setAttribute('aria-busy','false');}});};
+let nimbusLastLoadError='';
+const run=(isRefresh=false)=>{const newUser=currentUser();const refreshButton=$('#refreshAnime');if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}categoryStates=loadFilterStates();formatStates=loadFormatStates(newUser);minReleaseYear=loadMinReleaseYear();syncReleaseYearControl();renderFilterChips();renderDrawer();nimbusLastLoadError='';$('#msg').textContent=isRefresh?'Refreshing recommendations…':'Starting…';$('#grid').replaceChildren();load($('#user').value.trim(), isRefresh).catch(e=>{nimbusLastLoadError=e?.message||'Nimbus loading failed';$('#msg').textContent='Error: '+nimbusLastLoadError;renderDrawer();}).finally(()=>{if(refreshButton){refreshButton.disabled=false;refreshButton.setAttribute('aria-busy','false');}});};
+window.__nimbusRun=run;
 $('#user').addEventListener('change',()=>{try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}});
 $('#form').onsubmit=e=>{e.preventDefault();run();};
 $('#refreshAnime').onclick=()=>run(true);
@@ -2220,7 +2377,7 @@ function requestPersistentStorageOnInteraction(){
 }
 document.addEventListener('pointerdown',requestPersistentStorageOnInteraction,{once:true,passive:true});
 document.addEventListener('keydown',requestPersistentStorageOnInteraction,{once:true});
-// Start the catalogue download as soon as the page opens, without waiting for a click.
+// Start the catalogue download as soon as the page opens. Interrupted work resumes from the local cache when Safari is active again.
 loadRecentMALCatalog().then(items=>console.info(`Nimbus catalogue ready: ${items.length.toLocaleString()} titles stored locally.`))
   .catch(error=>console.warn('Nimbus could not preload the MAL catalogue yet; it will retry when recommendations load.',error));
 // Download the trained model in the background too, so the first search does not have to wait for it.

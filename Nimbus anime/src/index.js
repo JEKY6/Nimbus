@@ -1,16 +1,16 @@
-// Nimbus Anime 68 — Cloudflare Worker.
+// Nimbus Anime 70 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-68';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-70';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const ALLOWED_ORIGIN = 'https://jolly-cloud-642c.lalikjakub613.workers.dev';
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/68.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/70.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -192,7 +192,7 @@ async function malApiFetch(path, params, env) {
     let response;
     try {
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/68.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/70.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -420,7 +420,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/68.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/70.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -471,6 +471,7 @@ function allowedCatalogPath(path) {
     || /^\/genre\/\d+$/.test(path)
     || /^\/anime\/\d+$/.test(path)
     || /^\/anime\/\d+\/relations$/.test(path)
+    || /^\/anime\/\d+\/franchise$/.test(path)
     || /^\/anime\/ranking$/.test(path)
     || /^\/anime\/season\/\d{4}\/(?:winter|spring|summer|fall)$/.test(path);
 }
@@ -494,6 +495,94 @@ async function handleMalCatalog(request, url, env) {
         title: String(entry?.node?.title || entry?.title || '')
       })).filter(item => Number.isSafeInteger(item.malId) && item.malId > 0);
       return json({ relations, source: 'official MyAnimeList API v2' }, 200, { 'Cache-Control': `public, max-age=${MAL_RELATIONS_TTL}` });
+    }
+    const franchiseMatch = path.match(/^\/anime\/(\d+)\/franchise$/);
+    if (franchiseMatch) {
+      const rootId = Number(franchiseMatch[1]);
+      const cacheKey = `mal-anime-franchise-v1-${rootId}`;
+      const cacheRequest = new Request(`https://nimbus-cache.invalid/${encodeURIComponent(cacheKey)}`);
+      let cache;
+      try { cache = globalThis.caches?.default; } catch {}
+      if (cache) {
+        try {
+          const cached = await cache.match(cacheRequest);
+          if (cached) return cached;
+        } catch {}
+      }
+
+      // Walk MAL's anime-to-anime relation graph. This catches multi-season series,
+      // side stories, spin-offs and alternate versions even when their titles differ.
+      const maxTitles = 60;
+      const maxDepth = 5;
+      const concurrency = 3;
+      const visited = new Set([rootId]);
+      const queue = [{ id: rootId, depth: 0 }];
+      const titles = new Map();
+      const relations = [];
+      let rootTitle = `Anime #${rootId}`;
+      let firstError = null;
+      let truncated = false;
+
+      while (queue.length) {
+        const depth = queue[0].depth;
+        const batch = [];
+        while (queue.length && queue[0].depth === depth && batch.length < concurrency) batch.push(queue.shift());
+        const fetched = await Promise.all(batch.map(async item => {
+          try {
+            const payload = await malApiJson(`/anime/${item.id}`, { fields: 'id,title,media_type,related_anime' }, env);
+            return { ...item, payload };
+          } catch (error) {
+            return { ...item, error };
+          }
+        }));
+
+        for (const result of fetched) {
+          if (result.error) {
+            firstError ||= result.error;
+            continue;
+          }
+          const nodeTitle = String(result.payload?.title || '').trim();
+          if (result.id === rootId && nodeTitle) rootTitle = nodeTitle;
+          const rows = Array.isArray(result.payload?.related_anime) ? result.payload.related_anime : [];
+          for (const entry of rows) {
+            const node = entry?.node || entry;
+            const relatedId = Number(node?.id || entry?.id);
+            if (!Number.isSafeInteger(relatedId) || relatedId <= 0 || relatedId === result.id) continue;
+            const title = String(node?.title || entry?.title || `Anime #${relatedId}`);
+            const relation = String(entry?.relation_type || entry?.relation || 'related');
+            if (relatedId !== rootId) titles.set(relatedId, title);
+            relations.push({ from: result.id, to: relatedId, relation });
+            if (!visited.has(relatedId)) {
+              if (visited.size >= maxTitles || result.depth >= maxDepth) {
+                truncated = true;
+                continue;
+              }
+              visited.add(relatedId);
+              queue.push({ id: relatedId, depth: result.depth + 1 });
+            }
+          }
+        }
+      }
+
+      if (firstError || truncated) {
+        return json({
+          message: firstError?.message || 'The MyAnimeList relation graph exceeded Nimbus limits.',
+          rootId, rootTitle, ids: [rootId, ...titles.keys()], count: visited.size,
+          complete: false, truncated, source: 'official MyAnimeList API v2'
+        }, 502);
+      }
+      const payload = {
+        rootId, rootTitle,
+        ids: [rootId, ...titles.keys()],
+        titles: [...titles].map(([id, title]) => ({ id, title })),
+        relations, count: visited.size, complete: true,
+        source: 'official MyAnimeList API v2'
+      };
+      const response = json(payload, 200, { 'Cache-Control': `public, max-age=${MAL_RELATIONS_TTL}` });
+      if (cache) {
+        try { await cache.put(cacheRequest, response.clone()); } catch {}
+      }
+      return response;
     }
     const params = {};
     const allowedParams = new Set(['limit', 'offset', 'fields', 'sort', 'ranking_type', 'nsfw']);
@@ -562,7 +651,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 68,
+        version: 70,
         recommendationProvider: 'Nimbus trained collaborative model + recent MAL catalogue content ranking',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',
