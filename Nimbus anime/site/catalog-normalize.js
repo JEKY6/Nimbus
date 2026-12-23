@@ -40,7 +40,8 @@
         malId: id,
         type: String(entry?.type || 'anime').toLowerCase(),
         mediaType: normalizeMALFormat(node?.media_type || node?.mediaType || entry?.media_type || entry?.mediaType || ''),
-        title: String(node?.title || entry?.title || entry?.name || '')
+        title: String(node?.title || entry?.title || entry?.name || ''),
+        ...(Number.isFinite(Number(entry?.formatCheckedAt))&&Number(entry.formatCheckedAt)>0?{formatCheckedAt:Number(entry.formatCheckedAt)}:{})
       });
     };
     for (const relation of input) {
@@ -167,6 +168,13 @@
     };
   }
 
+  // A future sequel with an unannounced medium is a verified non-match for
+  // 2+ TV Seasons. Recheck it periodically, as MAL may announce TV later.
+  function isUnannouncedSequel(row, now = Date.now()) {
+    return String(row?.relation || '').toLowerCase() === 'sequel'
+      && normalizeMALFormat(row?.mediaType) === 'UNANNOUNCED'
+      && Number(row?.formatCheckedAt) > now - 7 * 24 * 60 * 60 * 1000;
+  }
   function relationFormatMatches(m) {
     const relations = [...(m?.relations || []), ...(m?._mainPrequelRelations || [])];
     const animeRelations = relations.filter(relation => String(relation?.type || 'anime').toLowerCase() === 'anime');
@@ -182,7 +190,7 @@
         .map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
     const isKnownRelationFormat = item => ['TV','TV_SHORT','MOVIE','OVA','ONA','SPECIAL','MUSIC'].includes(normalizeMALFormat(item?.mediaType));
     const unknownTvPrequelTypeCount = prequelRows.filter(item => !isKnownRelationFormat(item)).length;
-    const unknownTvSequelTypeCount = sequelRows.filter(item => !isKnownRelationFormat(item)).length;
+    const unknownTvSequelTypeCount = sequelRows.filter(item => !isKnownRelationFormat(item)&&!isUnannouncedSequel(item)).length;
     const isFullTvSeason = m?.format === 'TV';
     // 2+ Seasons represents only the first full TV season in a series. A later
     // season has a full-TV prequel and is therefore never a first-season result.
@@ -358,6 +366,7 @@
     matchingFormatKeys,
     categoryMatches,
     isOfficialCategory,
+    isUnannouncedSequel,
     matchesSelectedCategories,
     categoryTaxonomyOptions,
     buildRecommendationTiers,

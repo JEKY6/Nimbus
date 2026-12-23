@@ -15,6 +15,10 @@
       {
         "name": "NIMBUS_CATALOG",
         "class_name": "NimbusCatalogStore"
+      },
+      {
+        "name": "NIMBUS_LIST_SYNC",
+        "class_name": "NimbusListSyncStore"
       }
     ]
   },
@@ -24,11 +28,15 @@
       "new_sqlite_classes": [
         "NimbusCatalogStore"
       ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "NimbusListSyncStore"
+      ]
     }
   ],
   "triggers": {
-    "crons": [
-      
-    ]
+    "crons": []
   }
 }

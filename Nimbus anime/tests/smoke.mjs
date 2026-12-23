@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import worker, { NimbusCatalogStore } from '../src/index.js';
+import worker, { NimbusCatalogStore, NimbusListSyncStore } from '../src/index.js';
+import '../site/profile-sync.js';
 import { DatabaseSync } from 'node:sqlite';
 
 const html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
@@ -43,7 +44,7 @@ assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!document\.hidden&&!nimbusRun
 assert.doesNotMatch(html, /window\.__nimbusRun\(true\)/, 'resume and BFCache handlers never auto-run recommendations');
 assert.match(html, /load\(\$\('#user'\)\.value\.trim\(\),isRefresh,runToken\)/, 'run generation tokens prevent old requests from overwriting a resumed page');
 assert.match(html, /Cloud catalogue: not checked yet/, 'diagnostic panel always shows a cloud status placeholder');
-assert.match(html, /border-top:\s*8px solid #44454c/, 'release-year callout is a filled marker connected to the range thumb');
+assert.match(html, /border-top:\s*8px solid #53644e/, 'release-year callout is a filled marker connected to the range thumb');
 assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,var\(--blue\) var\(--year-progress\)/, 'release-year range track has no unexpected gradient');
 assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
@@ -144,7 +145,7 @@ assert.match(html, /PRIMARY_RECOMMENDATION_POOL_LIMIT=500/, 'top 500 existing mo
 assert.match(html, /buildRecommendationTiers\(fullRankedPool,PRIMARY_RECOMMENDATION_POOL_LIMIT\)/, 'the complete remaining catalogue is appended as a filter fallback');
 assert.match(html, /fallbackChecked/);
 assert.match(html, /fallbackMatched/);
-assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',symbol:'\+'/ , 'fallback cards show a small supplementary-source marker without a separate section');
+assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',label:/ , 'fallback cards show a small supplementary-source marker without a separate section');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
 assert.match(localFilterFn, /loadMALGenreMembership/);
 assert.match(html, /genre-membership-v6:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
@@ -430,6 +431,12 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
 
 
 assert.equal(catalog.normalizeMALFormat('tv_special'),'SPECIAL','official MAL TV-special format is recognized');
+const futureSequel={format:'TV',_relationsLoaded:true,relations:[{relation:'sequel',malId:63120,mediaType:'UNANNOUNCED',formatCheckedAt:Date.now()}]};
+assert.equal(catalog.formatMatches(futureSequel,{tv:'include',multiseason:'include'},[],[]),false,'a verified unannounced sequel does not prove a second full TV season');
+assert.equal(catalog.isUnannouncedSequel(futureSequel.relations[0]),true);
+assert.equal(catalog.isUnannouncedSequel(futureSequel.relations[0],Date.now()+8*86400000),false,'unknown sequel format is periodically rechecked');
+assert.equal(catalog.malRelations({relations:futureSequel.relations})[0].formatCheckedAt,futureSequel.relations[0].formatCheckedAt);
+
 const recapBridge={format:'TV',_relationsLoaded:true,relations:[{relation:'prequel',malId:29413,mediaType:'SPECIAL'}],_prequelBridgesLoaded:true,_mainPrequelRelations:[{relation:'prequel',malId:10155,mediaType:'TV'},{relation:'prequel',malId:11783,mediaType:'TV'}]};
 assert.equal(catalog.formatMatches(recapBridge,{tv:'include'},[],[]),false,'a recap connecting to unfinished seasons cannot unlock a later TV season');
 assert.equal(catalog.formatMatches(recapBridge,{tv:'include'},[10155,11783],[10155,11783]),true,'the later TV season unlocks once both seasons in the recap are completed');
@@ -549,12 +556,12 @@ const cardPillRender = html.match(/const genres=document\.createElement\('div'\)
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
 assert.ok(cardPillRender.indexOf('genres.append(sourcePill)') > cardPillRender.indexOf('allPills'), 'recommendation source marker is placed beside the genre and theme pills');
-assert.match(html, /\.genre-pill\s*\{[^}]*border:\s*0;\s*background:\s*transparent/s, 'genre metadata has no decorative outline or fill');
-assert.match(html, /\.genre-pill\.format-match-pill,\s*\.genre-pill\.year-pill\s*\{[^}]*font-weight:\s*640/s, 'format and year have restrained typographic emphasis');
+assert.match(html, /\.genre-pill,\.recommendation-source-pill\s*\{[^}]*height:24px;[^}]*border:1px solid/s, 'genre and source pills share dimensions and subtle outlines');
+assert.match(html, /\.genre-pill\.format-match-pill,\.genre-pill\.year-pill,\.recommendation-source-pill\s*\{[^}]*background:#4b5d46/s, 'format, year and source pills share a solid muted surface');
 assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
-assert.match(html, /sourceInfo=\{kind:'neural',symbol:'N'/, 'card source marker identifies neural recommendations');
-assert.match(html, /sourceInfo=\{kind:'algorithm',symbol:'A'/, 'card source marker identifies algorithm recommendations');
-assert.match(html, /kind:'supplement',symbol:'\+'/ , 'card source marker identifies supplementary recommendations');
+assert.match(html, /sourceInfo=\{kind:'neural',label:/, 'card source marker identifies neural recommendations');
+assert.match(html, /sourceInfo=\{kind:'algorithm',label:/, 'card source marker identifies algorithm recommendations');
+assert.match(html, /kind:'supplement',label:/ , 'card source marker identifies supplementary recommendations');
 assert.match(html, /--year-thumb-centre/, 'release-year callout follows the slider thumb position in pixels');
 assert.doesNotMatch(html, /\.genre-pill\s*\{[^}]*background:\s*linear-gradient/s, 'genre and theme chips do not use gradients');
 assert.match(html, /#grid\s*\{[^}]*align-items:\s*stretch/, 'desktop grid rows stretch siblings to equal height');
@@ -1043,9 +1050,9 @@ assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /Supplementary recommendation/);
 assert.match(htmlSource, /source-\$\{sourceInfo.kind\}/);
 assert.match(htmlSource, /year-range-wrap/);
-assert.match(htmlSource, /\.genre-pill:not\(:first-child\)::before/);
+assert.match(htmlSource, /\.recommendation-source-pill svg/);
 
-assert.match(html, /\.np\.is-complete \.np-track\s*\{\s*display:\s*none/, 'completed state replaces the progress track with a confirmation');
+assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#8bad78/, 'completed state displays a filled green progress bar with confirmation');
 assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finished recommendation process enters the completed state');
 {
   const progressCode=html.slice(html.indexOf('const NP='),html.indexOf('// A Worker timer avoids',html.indexOf('const NP=')));
@@ -1071,7 +1078,7 @@ assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finish
     active:{done:false,label:'99 %',role:'progressbar'},
     retry:{done:false,label:'Paused',role:'progressbar'},
     done:{done:true,label:'Done',role:'status'}
-  },'100% is reserved for an actually completed search, with a separate confirmation presentation');
+  },'100% is reserved for an actually completed search, with a clear confirmation presentation');
 }
 
 assert.match(html, /existingById=new Map\(\[\.\.\.grid\.querySelectorAll\(/, 'render reuses keyed recommendation card nodes');
@@ -1080,7 +1087,66 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 104 smoke tests passed.');
+
+assert.equal(wranglerConfig.durable_objects.bindings[1].name,'NIMBUS_LIST_SYNC');
+assert.deepEqual(wranglerConfig.migrations[1].new_sqlite_classes,['NimbusListSyncStore']);
+assert.match(html,/sourcePill.innerHTML=.*recommendationSourceIcons/, 'source badges use custom icons with their existing accessible labels');
+assert.match(html,/watchBtn.innerHTML='<svg class="action-icon"/, 'bookmark uses the common stroke and saved fill styling');
+assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/, 'descriptions load on demand using official MAL synopsis');
+{
+  const stores=new Map();
+  const ns={idFromName:name=>name,get(name){
+    if(!stores.has(name)){
+      const memory=new Map();
+      const storage={transaction:async fn=>fn({get:async key=>structuredClone(memory.get(key)),put:async(key,value)=>memory.set(key,structuredClone(value))})};
+      stores.set(name,new NimbusListSyncStore({storage}));
+    }
+    return {fetch:(url,init)=>stores.get(name).fetch(new Request(url,init))};
+  }};
+  const env={NIMBUS_LIST_SYNC:ns};
+  const fetchWorker=(path,init)=>worker.fetch(new Request('https://nimbus.workers.dev'+path,init),env);
+  const localStorage=()=>{const map=new Map();return {getItem:key=>map.get(key)||null,setItem:(key,value)=>map.set(key,String(value)),removeItem:key=>map.delete(key)};};
+  function browser(lists){
+    const state={lists:structuredClone(lists),drop:false};
+    state.client=new globalThis.NimbusProfileListSync({
+      storage:localStorage(),readLists:()=>state.lists,writeLists:(_user,next)=>{state.lists=next;},
+      onUpdate(){},onStatus(){},
+      fetcher:async(path,init)=>{const result=await fetchWorker(path,init);if(state.drop){state.drop=false;throw Error('Connection interrupted after save');}return result;}
+    });
+    return state;
+  }
+  const pc=browser({plan:[{id:101,title:'Saved on PC'}],hidden:[{id:202,familyIds:[202,203]}]});
+  const mobile=browser({plan:[{id:303,title:'Saved on mobile'}],hidden:[]});
+  assert.equal(await pc.client.setup('jeky06','',true),true);
+  const pairing=pc.client.pairingCode('jeky06');
+  assert.match(pairing,/^NIMBUS-/);
+  assert.equal(await mobile.client.setup('jeky06',pairing,false),true);
+  assert.equal(await pc.client.sync('jeky06'),true);
+  assert.deepEqual(new Set(pc.lists.plan.map(x=>x.id)),new Set([101,303]));
+  assert.deepEqual(mobile.lists.hidden[0].familyIds,[202,203]);
+  // Restore/removal and offline edits from separate devices merge without erasing each other's additions.
+  pc.lists.plan=pc.lists.plan.filter(x=>x.id!==101);
+  mobile.lists.plan.push({id:404,title:'Mobile addition'});
+  assert.equal(await pc.client.sync('jeky06'),true);
+  assert.equal(await mobile.client.sync('jeky06'),true);
+  await pc.client.sync('jeky06');
+  assert.deepEqual(new Set(pc.lists.plan.map(x=>x.id)),new Set([303,404]));
+  mobile.lists.hidden=[];await mobile.client.sync('jeky06');await pc.client.sync('jeky06');
+  assert.equal(pc.lists.hidden.length,0);
+  // A replay after a lost response must not resurrect a title the other device removed.
+  pc.lists.plan.push({id:505,title:'Retry me'});pc.drop=true;
+  assert.equal(await pc.client.sync('jeky06'),false);
+  await mobile.client.sync('jeky06');mobile.lists.plan=mobile.lists.plan.filter(x=>x.id!==505);
+  await mobile.client.sync('jeky06');await pc.client.sync('jeky06');
+  assert.ok(!pc.lists.plan.some(x=>x.id===505));
+  const other=browser({plan:[],hidden:[]});
+  assert.equal(await other.client.setup('otheruser',pairing,false),false,'pairing code is scoped to the MAL username');
+  assert.equal(other.client.get('otheruser'),null);
+  const unauthenticated=await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',body:'{}'});
+  assert.equal(unauthenticated.status,401);
+  assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
+}
+console.log('Nimbus 105 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
