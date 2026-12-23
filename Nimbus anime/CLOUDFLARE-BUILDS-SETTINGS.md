@@ -1,15 +1,9 @@
-# Cloudflare Workers Builds settings — Nimbus 70
+# Cloudflare Builds settings — Nimbus Anime 73
 
 - Production branch: `main`
-- Root directory: the folder that directly contains `wrangler.jsonc`, `package.json`, `src/` and `site/`
+- Root directory: the Nimbus project folder containing `wrangler.jsonc`
 - Build command: leave empty
 - Deploy command: `npm run deploy`
-
-The public MAL Client ID is included as a fallback constant in `src/index.js`, so it does not depend on a Cloudflare dashboard secret/variable surviving a build deploy. A dashboard `MAL_CLIENT_ID` or `MAL_API_CLIENT_ID` may override it, but is not required. The Worker name remains `jolly-cloud-642c`, preserving the existing `jolly-cloud-642c.lalikjakub613.workers.dev` address.
-
-## Cache durations
-
-- Browser catalogue: append-only IndexedDB records; monthly update on the next site visit. Nimbus requests persistent browser storage when supported; browser policy still governs local retention.
-- Recent catalogue Worker response cache: 27 days.
-- MAL API feeds: 24 hours.
-- Anime detail pages, taxonomy and genre pages: 30 days at the edge; resolved anime details are retained in browser IndexedDB.
+- The Wrangler config creates the SQLite-backed `NimbusCatalogStore` Durable Object through migration `v1` and enables a one-minute Cron Trigger. No R2 bucket, KV namespace, or dashboard MAL secret is required.
+- The public MAL Client ID fallback is included in `src/index.js`.
+- Production workers.dev address remains `https://jolly-cloud-642c.lalikjakub613.workers.dev`.

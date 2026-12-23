@@ -1,16 +1,16 @@
-// Nimbus Anime 70 — Cloudflare Worker.
+// Nimbus Anime 73 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-70';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-73';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const ALLOWED_ORIGIN = 'https://jolly-cloud-642c.lalikjakub613.workers.dev';
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/70.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/73.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -192,7 +192,7 @@ async function malApiFetch(path, params, env) {
     let response;
     try {
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/70.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/73.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -420,7 +420,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/70.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/73.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -616,6 +616,240 @@ async function handleMalCatalog(request, url, env) {
     return json({ message: error?.message || 'Official MyAnimeList API request failed.' }, error?.status || 502);
   }
 }
+
+// Persistent server-side anime index. A SQLite Durable Object survives browser closures,
+// builds the model candidate catalogue in small Cron batches, and serves local snapshots.
+const NIMBUS_CATALOG_OBJECT_NAME = 'global-anime-catalog';
+const CATALOG_SEED_PAGE_SIZE = 500;
+const CATALOG_SEED_PAGES_PER_TICK = 4;
+const CATALOG_SEED_RETRY_MS = 5 * 60 * 1000;
+const CATALOG_MONTHLY_REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+const CATALOG_MONTHLY_LIMIT = 1500;
+
+function parseNextOffset(payload, currentOffset, pageSize) {
+  const next = payload?.paging?.next;
+  if (next) {
+    try {
+      const offset = Number(new URL(next, MAL_API_ORIGIN).searchParams.get('offset'));
+      if (Number.isSafeInteger(offset) && offset > currentOffset) return offset;
+    } catch {}
+  }
+  return Array.isArray(payload?.data) && payload.data.length >= pageSize ? currentOffset + pageSize : null;
+}
+
+export class NimbusCatalogStore {
+  constructor(ctx, env) {
+    this.ctx = ctx;
+    this.env = env;
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS catalog_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS model_targets (mal_id INTEGER PRIMARY KEY)`);
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS anime_catalog (
+      mal_id INTEGER PRIMARY KEY,
+      mean REAL NOT NULL,
+      release_date TEXT,
+      payload TEXT NOT NULL,
+      added_at INTEGER NOT NULL
+    )`);
+  }
+
+  getMeta(key, fallback = '') {
+    const row = this.sql.exec('SELECT value FROM catalog_meta WHERE key = ?', key).toArray()[0];
+    return row ? row.value : fallback;
+  }
+
+  setMeta(key, value) {
+    this.sql.exec(
+      'INSERT INTO catalog_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value',
+      key, String(value)
+    );
+  }
+
+  readStatus() {
+    const row = this.sql.exec('SELECT COUNT(*) AS count, COALESCE(MAX(added_at), 0) AS updated_at FROM anime_catalog').toArray()[0] || {};
+    const seedStatus = this.getMeta('seedStatus', 'queued');
+    return {
+      ready: seedStatus === 'ready',
+      seedStatus,
+      seedOffset: Number(this.getMeta('seedOffset', 0)) || 0,
+      seedScanned: Number(this.getMeta('seedScanned', 0)) || 0,
+      targetCount: Number(this.getMeta('targetCount', 0)) || 0,
+      catalogCount: Number(row.count) || 0,
+      lastUpdatedAt: Number(row.updated_at) || 0,
+      lastMonthlySyncAt: Number(this.getMeta('lastMonthlySyncAt', 0)) || 0,
+      lastError: this.getMeta('lastError', '') || null,
+      retryAt: Number(this.getMeta('retryAt', 0)) || 0,
+      minimumMean: 6,
+      source: 'official MyAnimeList API v2'
+    };
+  }
+
+  async initializeTargets() {
+    if (this.getMeta('targetsInitialized', '0') === '1') return;
+    if (!this.env?.ASSETS?.fetch) throw new Error('Nimbus model mapping asset is unavailable to the background catalogue job.');
+    const response = await this.env.ASSETS.fetch(new Request('https://nimbus-assets.local/model/anime-mapping.json'));
+    if (!response.ok) throw new Error(`Nimbus model mapping returned HTTP ${response.status}.`);
+    const mapping = await response.json();
+    const ids = [...new Set((Array.isArray(mapping?.index_to_mal_id) ? mapping.index_to_mal_id : [])
+      .map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
+    if (!ids.length) throw new Error('Nimbus model mapping did not contain valid MAL anime IDs.');
+    for (let start = 0; start < ids.length; start += 80) {
+      const batch = ids.slice(start, start + 80);
+      this.sql.exec(`INSERT OR IGNORE INTO model_targets (mal_id) VALUES ${batch.map(() => '(?)').join(',')}`, ...batch);
+    }
+    this.setMeta('targetsInitialized', '1');
+    this.setMeta('seedStatus', 'building');
+    this.setMeta('seedOffset', '0');
+    this.setMeta('seedScanned', '0');
+    this.setMeta('targetCount', ids.length);
+    this.setMeta('seedStartedAt', Date.now());
+  }
+
+  addAnime(node, addedAt = Date.now()) {
+    const id = Number(node?.id);
+    const mean = Number(node?.mean);
+    if (!Number.isSafeInteger(id) || id <= 0 || !Number.isFinite(mean) || mean < 6) return false;
+    const releaseDate = String(node?.start_date || '');
+    const payload = JSON.stringify({ ...node, _catalogStartDate: releaseDate });
+    this.sql.exec(
+      'INSERT OR IGNORE INTO anime_catalog (mal_id, mean, release_date, payload, added_at) VALUES (?, ?, ?, ?, ?)',
+      id, mean, releaseDate, payload, addedAt
+    );
+    const changed = this.sql.exec('SELECT changes() AS changed').toArray()[0];
+    return Number(changed?.changed) > 0;
+  }
+
+  async seedStep() {
+    await this.initializeTargets();
+    const retryAt = Number(this.getMeta('retryAt', 0)) || 0;
+    if (Date.now() < retryAt) return this.readStatus();
+    const targetRows = this.sql.exec('SELECT mal_id FROM model_targets').toArray();
+    const targets = new Set(targetRows.map(row => Number(row.mal_id)));
+    let offset = Number(this.getMeta('seedOffset', 0)) || 0;
+    let scanned = Number(this.getMeta('seedScanned', 0)) || 0;
+    for (let page = 0; page < CATALOG_SEED_PAGES_PER_TICK; page++) {
+      let payload;
+      try {
+        payload = await malApiJson('/anime/ranking', {
+          ranking_type: 'favorite', limit: CATALOG_SEED_PAGE_SIZE, offset, fields: MAL_API_FIELDS
+        }, this.env);
+      } catch (error) {
+        this.setMeta('lastError', error?.message || 'MAL ranking request failed.');
+        this.setMeta('retryAt', Date.now() + CATALOG_SEED_RETRY_MS);
+        return this.readStatus();
+      }
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      const now = Date.now();
+      for (const row of rows) {
+        const node = row?.node || row;
+        if (targets.has(Number(node?.id))) this.addAnime(node, now);
+      }
+      scanned += rows.length;
+      const next = parseNextOffset(payload, offset, CATALOG_SEED_PAGE_SIZE);
+      if (next === null || rows.length === 0) {
+        this.setMeta('seedScanned', scanned);
+        this.setMeta('seedStatus', 'initial_recent');
+        this.setMeta('seedCompletedAt', now);
+        this.setMeta('lastMonthlySyncAt', 0);
+        this.setMeta('lastError', '');
+        this.setMeta('retryAt', 0);
+        return this.readStatus();
+      }
+      offset = next;
+      this.setMeta('seedOffset', offset);
+      this.setMeta('seedScanned', scanned);
+      // Respect MAL API throttling while keeping each Cron invocation short.
+      if (page + 1 < CATALOG_SEED_PAGES_PER_TICK) await delay(1000);
+    }
+    this.setMeta('lastError', '');
+    this.setMeta('retryAt', 0);
+    return this.readStatus();
+  }
+
+  async syncMonthlyAdditions() {
+    const now = Date.now();
+    const response = await handleRecentCatalog(
+      new URL(`https://nimbus.internal/api/mal-catalog/recent?limit=${CATALOG_MONTHLY_LIMIT}`),
+      this.env
+    );
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(payload?.data)) {
+      throw new Error(payload?.message || `Monthly MAL catalogue sync failed (HTTP ${response.status}).`);
+    }
+    let added = 0;
+    for (const node of payload.data) {
+      if (Number(node?.mean) < 6) continue;
+      const releasedAt = startDateValue(node);
+      if (!releasedAt || releasedAt > now) continue;
+      if (this.addAnime(node, now)) added++;
+    }
+    this.setMeta('lastMonthlySyncAt', now);
+    this.setMeta('lastMonthlyAddedCount', added);
+    this.setMeta('lastError', '');
+    this.setMeta('retryAt', 0);
+    return this.readStatus();
+  }
+
+  async tick() {
+    try {
+      const seedStatus = this.getMeta('seedStatus', 'queued');
+      const retryAt = Number(this.getMeta('retryAt', 0)) || 0;
+      if (Date.now() < retryAt) return this.readStatus();
+      if (seedStatus === 'initial_recent') {
+        try {
+          await this.syncMonthlyAdditions();
+          this.setMeta('seedStatus', 'ready');
+          return this.readStatus();
+        } catch (error) {
+          this.setMeta('lastError', error?.message || 'Initial recent-title sync failed.');
+          this.setMeta('retryAt', Date.now() + 6 * 60 * 60 * 1000);
+          return this.readStatus();
+        }
+      }
+      if (seedStatus !== 'ready') return await this.seedStep();
+      const lastMonthly = Number(this.getMeta('lastMonthlySyncAt', 0)) || 0;
+      if (!lastMonthly || Date.now() - lastMonthly >= CATALOG_MONTHLY_REFRESH_MS) {
+        try { return await this.syncMonthlyAdditions(); }
+        catch (error) {
+          this.setMeta('lastError', error?.message || 'Monthly MAL catalogue sync failed.');
+          this.setMeta('retryAt', Date.now() + 6 * 60 * 60 * 1000);
+        }
+      }
+      return this.readStatus();
+    } catch (error) {
+      this.setMeta('lastError', error?.message || 'Background catalogue job failed.');
+      this.setMeta('retryAt', Date.now() + CATALOG_SEED_RETRY_MS);
+      return this.readStatus();
+    }
+  }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/tick' && request.method === 'POST') return json(await this.tick());
+    if (url.pathname === '/status' && request.method === 'GET') return json(this.readStatus(), 200, { 'Cache-Control': 'no-store' });
+    if (url.pathname === '/catalog' && request.method === 'GET') {
+      const status = this.readStatus();
+      if (!status.ready) return json({ ...status, data: [], ready: false }, 202, { 'Cache-Control': 'no-store' });
+      const limit = Math.max(1, Math.min(500, Number(url.searchParams.get('limit')) || 500));
+      const offset = Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0));
+      const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
+      const countRow = since
+        ? this.sql.exec('SELECT COUNT(*) AS count FROM anime_catalog WHERE added_at > ?', since).toArray()[0]
+        : this.sql.exec('SELECT COUNT(*) AS count FROM anime_catalog').toArray()[0];
+      const query = since
+        ? this.sql.exec('SELECT payload FROM anime_catalog WHERE added_at > ? ORDER BY added_at ASC, mal_id ASC LIMIT ? OFFSET ?', since, limit + 1, offset).toArray()
+        : this.sql.exec('SELECT payload FROM anime_catalog ORDER BY release_date DESC, mal_id DESC LIMIT ? OFFSET ?', limit + 1, offset).toArray();
+      const hasMore = query.length > limit;
+      const rows = query.slice(0, limit).map(row => { try { return JSON.parse(row.payload); } catch { return null; } }).filter(Boolean);
+      return json({
+        ready: true, data: rows, hasMore, nextOffset: hasMore ? offset + rows.length : null,
+        meta: { ...status, filteredCount: Number(countRow?.count) || 0, minimumMean: 6 }
+      }, 200, { 'Cache-Control': 'public, max-age=300' });
+    }
+    return json({ message: 'Unknown internal catalogue route.' }, 404);
+  }
+}
+
 function applyCors(request, response) {
   const origin = request.headers.get('Origin');
   const headers = new Headers(response.headers);
@@ -647,12 +881,22 @@ export default {
       }));
     }
     let response;
-    if (url.pathname === '/api/health' && request.method === 'GET') {
+    if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
+      if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 73 package.' }, 503);
+      else {
+        const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
+        const internalPath = url.pathname.endsWith('/status') ? '/status' : `/catalog${url.search}`;
+        response = await stub.fetch(`https://catalog.internal${internalPath}`, { method: 'GET' });
+      }
+    } else if (url.pathname === '/api/health' && request.method === 'GET') {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 70,
-        recommendationProvider: 'Nimbus trained collaborative model + recent MAL catalogue content ranking',
+        version: 73,
+        recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
+        catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
+        catalogueMinimumMean: 6,
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',
         malApiConfigured: Boolean(String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || BUILT_IN_MAL_CLIENT_ID).trim()),
@@ -673,5 +917,12 @@ export default {
       response = json({ message: 'Nimbus API route not found.' }, 404);
     }
     return applyCors(request, response);
+  },
+  async scheduled(controller, env, ctx) {
+    if (!env?.NIMBUS_CATALOG) { console.error('Nimbus catalogue Durable Object binding is missing.'); return; }
+    const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
+    ctx.waitUntil(stub.fetch('https://catalog.internal/tick', { method: 'POST' }).then(async response => {
+      if (!response.ok) console.error('Nimbus background catalogue tick failed:', response.status, await response.text());
+    }).catch(error => console.error('Nimbus background catalogue tick failed:', error)));
   }
 };

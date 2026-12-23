@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import worker from '../src/index.js';
+import worker, { NimbusCatalogStore } from '../src/index.js';
+import { DatabaseSync } from 'node:sqlite';
 
 const html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
 const catalogSource = await readFile(new URL('../site/catalog-normalize.js', import.meta.url), 'utf8');
@@ -14,8 +15,10 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 70/);
-assert.match(html, /MAL_RECENT_CATALOG_LIMIT=1500/);
+assert.match(html, /Number\(payload\?\.version\) !== 73/);
+assert.match(html, /requestNimbusCatalog/);
+assert.match(html, /Building Nimbus database on Cloudflare/);
+assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /if\(Number\(m\.averageScore\|\|0\)<MAL_RECENT_MIN_SCORE\)/);
 assert.match(html, /MAL_PERMANENT_CATALOG_REFRESH_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
@@ -53,7 +56,9 @@ assert.match(html, /showTrailerSearchFallback/, 'a YouTube search fallback remai
 assert.doesNotMatch(html, /MAL API Client ID|malClientId|malClientForm/i);
 assert.match(readme, /official MyAnimeList API v2/i);
 assert.match(readme, /MAL_CLIENT_ID/);
-assert.match(readme, /1,500 newest released anime/i);
+assert.match(readme, /Cloudflare Cron/i);
+assert.match(readme, /MAL mean \*\*6\.0 or higher\*\*/i);
+assert.match(readme, /only unseen anime rated 6\.0 or higher/i);
 assert.match(readme, /Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback/i);
 assert.match(readme, /Tenrai is not used for catalogue, profile, filtering or recommendation data/i);
 assert.match(html, /const MAL_CACHE_TTL_MS = Number.MAX_SAFE_INTEGER/);
@@ -65,13 +70,28 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '70.0.0');
+assert.equal(packageJson.version, '73.0.0');
 assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
 assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
 assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
+assert.match(workerSource, /export class NimbusCatalogStore/);
+assert.match(workerSource, /ranking_type: 'favorite'/);
+assert.match(workerSource, /mean < 6/);
+assert.match(workerSource, /async scheduled\(controller, env, ctx\)/);
+assert.deepEqual(wranglerConfig.triggers.crons, ['* * * * *']);
+assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore');
+assert.equal(wranglerConfig.migrations[0].new_sqlite_classes[0], 'NimbusCatalogStore');
 assert.match(workerSource, /franchiseMatch = path\.match/, 'Worker exposes complete MAL franchise relation graphs');
 assert.match(html, /async function fetchMALAnimeFranchise/, 'the browser loads and caches franchise graph data');
 assert.match(html, /familyIds/, 'hidden preferences store related franchise IDs');
+// Hamburger diagnostics must display actual data from IndexedDB, Cloudflare and the trained model.
+for (const id of ['diagnosticsPanel','refreshDiagnostics','diagLocalCatalog','diagCloudCatalog','diagMalDetails','diagMalRelations','diagModelState','diagModelPicks','diagLastSync','diagStorage','diagTasks','diagFoot']) assert.match(html,new RegExp(`id=\"${id}\"`),`diagnostics panel is missing ${id}`);
+assert.match(html, /async function readNimbusCacheDiagnostics\(\)/, 'cache counts are read from IndexedDB');
+assert.match(html, /tx\.objectStore\(name\)\.count\(\)/, 'local diagnostic counts are actual object-store counts');
+assert.match(html, /requestNimbusCatalog\('\/status'/, 'Cloudflare catalogue status is read from the Worker');
+assert.match(html, /nimbusModelDiagnostics=\{state:'ready',itemCount:Number\(config\?\.num_items\)/, 'neural model coverage comes from the model config');
+assert.match(html, /navigator\.storage\.estimate/, 'browser storage usage is reported when supported');
+assert.match(html, /void refreshNimbusDiagnostics\(\)/, 'diagnostics refresh automatically when the hamburger menu opens');
 
 // Normalizer exports and official MAL API v2 object shapes.
 await import('../site/catalog-normalize.js');
@@ -135,7 +155,21 @@ assert.equal(catalog.relationFormatMatches({ format: 'TV', relations }).hasMulti
 const multiSeason = catalog.normalizeMALAnime({ id: 779, title: 'Second', media_type: 'tv', related_anime: [
   { relation_type: 'prequel', node: { id: 700, title: 'First', media_type: 'tv' } }
 ] }, { isDetail: true });
-assert.equal(catalog.formatMatches({ ...multiSeason, relations }, { multiseason: true }, [], []), true);
+assert.equal(catalog.formatMatches({ ...multiSeason, relations }, { tv: true, multiseason: true }, [], []), true);
+assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: true }, [], []), true, 'TV Series is enabled when its filter is checked');
+assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: false }, [], []), false, 'TV Series is excluded when its filter is unchecked');
+assert.equal(catalog.formatMatches({ format: 'MOVIE' }, { tv: true }, [], []), false, 'Movies are excluded by default');
+assert.equal(catalog.formatMatches({ format: 'OVA' }, { tv: true }, [], []), false, 'OVA/ONA/Specials are excluded by default');
+assert.equal(catalog.formatMatches({ format: 'MUSIC' }, { tv: true }, [], []), false, 'Music videos are excluded by default');
+assert.ok(html.includes("const DEFAULT_EXCLUDED_CATEGORY_KEYS = ['horror','romance','scifi','sports','mecha','music','bl','gore','idol','band','mechtheme','gag','childcare'];"), 'all requested genres and themes plus existing exclusions are excluded by default');
+assert.match(html, /\{key:'tv',label:'TV Series'\}/, 'TV Series is the first format filter');
+assert.match(html, /year-pill/, 'release year uses its own pill before genres');
+const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
+assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
+assert.match(html, /#grid\{align-items:stretch\}/, 'desktop grid rows stretch siblings to equal height');
+assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
+assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:true,movie:false,extra:false,music:false\}\)/, 'TV Series is enabled and movie/extra/music formats are disabled by default');
+assert.match(html, /@media\(max-width:520px\)\{#grid\{align-items:stretch\}\.recommendation-wrap>\.card\{flex:0 0 auto\}\}/, 'mobile card heights remain content-sized');
 
 const taxonomy = catalog.categoryTaxonomyOptions({ key: 'isekai', values: ['Isekai'], kind: 'tag' }, [
   { id: 62, malId: 62, name: 'Isekai', type: 'genres' }
@@ -224,7 +258,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 70);
+  assert.equal(payload.version, 73);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -310,6 +344,101 @@ try {
   globalThis.fetch = originalFetch;
 }
 
+// Durable Object catalogue bootstrap: only mapped MAL IDs with mean >= 6 are persisted.
+{
+  const database = new DatabaseSync(':memory:');
+  const sql = {
+    exec(query, ...bindings) {
+      const statement = database.prepare(query);
+      if (/^\s*SELECT\b/i.test(query)) return { toArray: () => statement.all(...bindings) };
+      return statement.run(...bindings);
+    }
+  };
+  const ctx = { storage: { sql } };
+  const env = {
+    ASSETS: {
+      async fetch() {
+        return new Response(JSON.stringify({ index_to_mal_id: [101, 102, 103, 103, null] }), { status: 200 });
+      }
+    }
+  };
+  const savedFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (input, init = {}) => {
+      const url = new URL(input);
+      assert.equal(url.hostname, 'api.myanimelist.net');
+      assert.equal(new Headers(init.headers).get('X-MAL-CLIENT-ID'), '10c609b1753f0054bf6892bac79c864b');
+      if (url.pathname === '/v2/anime/ranking' && url.searchParams.get('ranking_type') === 'favorite') {
+        assert.equal(url.searchParams.get('limit'), '500');
+        return new Response(JSON.stringify({ data: [
+          { node: { id: 101, title: 'Qualified Anime', mean: 8.2, media_type: 'tv', start_date: '2020-01-01', genres: [{ id: 1, name: 'Action' }] } },
+          { node: { id: 102, title: 'Below Minimum', mean: 5.99, media_type: 'tv', start_date: '2020-01-01', genres: [] } },
+          { node: { id: 103, title: 'Unscored', mean: null, media_type: 'tv', genres: [] } },
+          { node: { id: 999, title: 'Not In Nimbus Mapping', mean: 9.1, media_type: 'tv', genres: [] } }
+        ], paging: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (/^\/v2\/anime\/season\//.test(url.pathname) || (url.pathname === '/v2/anime/ranking' && ['upcoming', 'airing'].includes(url.searchParams.get('ranking_type')))) {
+        return new Response(JSON.stringify({ data: [
+          { node: { id: 101, title: 'Changed Existing Score', mean: 9.9, media_type: 'tv', start_date: '2020-01-01', genres: [] } },
+          { node: { id: 104, title: 'New Monthly Anime', mean: 7.3, media_type: 'tv', start_date: '2026-11-01', genres: [{ id: 1, name: 'Action' }] } },
+          { node: { id: 105, title: 'New Low Score', mean: 5.8, media_type: 'tv', start_date: '2026-11-02', genres: [] } },
+          { node: { id: 106, title: 'Future Anime', mean: 8.0, media_type: 'tv', start_date: '2027-01-01', genres: [] } }
+        ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      throw new Error(`Unexpected catalogue API request: ${url.href}`);
+    };
+    const store = new NimbusCatalogStore(ctx, env);
+    let response = await store.fetch(new Request('https://catalog.internal/tick', { method: 'POST' }));
+    let status = await response.json();
+    assert.equal(status.seedStatus, 'initial_recent');
+    assert.equal(status.targetCount, 3);
+    assert.equal(status.catalogCount, 1, 'only a model-mapped record with MAL mean >= 6 is inserted');
+    assert.equal(status.ready, false, 'the database is not marked ready until the initial recent-release pass completes');
+    response = await store.fetch(new Request('https://catalog.internal/catalog'));
+    assert.equal(response.status, 202, 'a partial catalogue is never presented as complete');
+    response = await store.fetch(new Request('https://catalog.internal/tick', { method: 'POST' }));
+    status = await response.json();
+    assert.equal(status.seedStatus, 'ready', 'the initial recent-title pass completes before the catalogue is published');
+    assert.equal(status.catalogCount, 2, 'monthly import adds only one new score-qualified title');
+    response = await store.fetch(new Request('https://catalog.internal/catalog?limit=10'));
+    assert.equal(response.status, 200);
+    const snapshot = await response.json();
+    assert.equal(snapshot.data.length, 2);
+    assert.deepEqual(snapshot.data.map(item => item.id).sort((a,b)=>a-b), [101,104]);
+    assert.equal(snapshot.data.find(item => item.id === 101).title, 'Qualified Anime', 'existing anime are never replaced when their score changes');
+    assert.equal(snapshot.data.find(item => item.id === 104).title, 'New Monthly Anime');
+    assert.equal(snapshot.meta.minimumMean, 6);
+  } finally {
+    globalThis.fetch = savedFetch;
+    database.close();
+  }
+}
+
+// Public catalogue status is served from the durable store; Cron invokes the same global instance.
+{
+  let tickCalled = false;
+  const fakeNamespace = {
+    idFromName(name) { assert.equal(name, 'global-anime-catalog'); return 'global'; },
+    get(id) {
+      assert.equal(id, 'global');
+      return { async fetch(input) {
+        const url = new URL(input);
+        if (url.pathname === '/status') return new Response(JSON.stringify({ ready: true, catalogCount: 123, minimumMean: 6 }));
+        if (url.pathname === '/tick') { tickCalled = true; return new Response('ok'); }
+        return new Response('not found', { status: 404 });
+      } };
+    }
+  };
+  const env = { NIMBUS_CATALOG: fakeNamespace };
+  const response = await worker.fetch(new Request('https://nimbus.workers.dev/api/catalog/status'), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).catalogCount, 123);
+  let pending;
+  await worker.scheduled({}, env, { waitUntil(promise) { pending = promise; } });
+  await pending;
+  assert.equal(tickCalled, true);
+}
+
 
 // Hybrid scorer: trained model + content bridge for titles outside the 6,000-title catalogue.
 {
@@ -349,4 +478,4 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 70 smoke tests passed.');
+console.log('Nimbus 73 smoke tests passed.');

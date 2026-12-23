@@ -211,12 +211,14 @@
   }
 
   function formatMatches(m, states, seenIds, completedIds) {
+    const hasTv = Boolean(states?.tv);
     const hasMovie = Boolean(states?.movie);
     const hasExtra = Boolean(states?.extra);
     const hasMusic = Boolean(states?.music);
     const hasSequel = Boolean(states?.sequel);
     const hasMultiSeason = Boolean(states?.multiseason);
     const hasUnwatchedSequels = Boolean(states?.unwatchedsequel);
+    if (['TV', 'TV_SHORT'].includes(m?.format) && !hasTv) return false;
     if (m?.format === 'MOVIE' && !hasMovie) return false;
     if (['OVA', 'ONA', 'SPECIAL'].includes(m?.format) && !hasExtra) return false;
     if (m?.format === 'MUSIC' && !hasMusic) return false;
