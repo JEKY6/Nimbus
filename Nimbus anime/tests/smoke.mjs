@@ -369,14 +369,14 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
     const results=Array.from({length:80},(_,i)=>({m:{idMal:i+1,format:'TV',genres:i<70?['Fantasy']:['Action'],_serverMatchedCategories:['isekai'],_serverResolvedCategories:['isekai'],_relationsLoaded:i<20,relations:[]},recommendationTier:i<10?'ranked':'fallback'}));
     const resultsOrderById=new Map(results.map((item,i)=>[item.m.idMal,i]));
     let currentBatchIds=[],batchFillCursor=0,batchFillGeneration=1,batchFillPendingIds=new Map(),batchFillScannedIds=new Set(),batchFillStats={checked:0,filtered:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
-    let candidateWarmupItems=[],candidateWarmupTarget=0,candidateWarmupCursor=0,candidateWarmupGeneration=1,candidateWarmupPromise=null,candidateWarmupRestartRequested=false,candidateWarmupRetryTimer=0,candidateWarmupAttemptedIds=new Set(),candidateWarmupAttemptsById=new Map(),warmedRecommendationIds=new Set();
+    let candidateWarmupItems=[],candidateWarmupTarget=0,candidateWarmupCursor=0,candidateWarmupGeneration=1,candidateWarmupPromise=null,candidateWarmupRestartRequested=false,candidateWarmupRetryTimer=0,candidateWarmupNextRetryAt=0,candidateWarmupAttemptedIds=new Set(),candidateWarmupAttemptsById=new Map(),warmedRecommendationIds=new Set();
     let batchFillRequested=false,batchFillPromise=true,cacheOnlyFilterRefresh=true;
     const RECOMMENDATION_METADATA_WARMUP_BATCH=120;
     const $=()=>({}),render=()=>{},dismissed=()=>new Set(),yieldToBrowser=async()=>{},recordNimbusDiagnostic=()=>{};
     const isFilterActive=state=>state==='include'||state==='exclude';
     const hasCoreCandidateMetadata=()=>true,hasRequiredCandidateMetadata=()=>true,isEligibleCatalogAnime=()=>true,releaseYearMatches=()=>true;
     const isPageBackedTagCategory=category=>category.kind==='tag',activeTagFilterCategories=()=>[allCategories[1]],loadFilterMatchedMALCandidates=async()=>true;
-    const hasUnresolvedSeasonRelationTypes=()=>false;
+    const hasUnresolvedSeasonRelationTypes=()=>false,hasUnverifiedPrequelBridges=()=>false;
     const matchesSelectedCategories=m=>catalog.matchesSelectedCategories(m,allCategories,categoryStates);
     const formatMatches=m=>catalog.formatMatches(m,formatStates,seen,completed,completedTv);
     const ensureCandidateDetails=async()=>true;
@@ -396,9 +396,47 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
   const result=await runDeferredFill(catalog);
   assert.equal(result.first,20);
   assert.equal(result.ids.length,50,'the actual refill loops reach 50 when metadata becomes available');
+  const mergeCode=html.slice(html.indexOf('function mergeCandidateMetadata('),html.indexOf('function hasCoreCandidateMetadata('));
+  const merge=new Function('nimbusCatalogById',mergeCode+';return mergeCandidateMetadata');
+  const current={idMal:777,format:'TV',startDate:{year:2026},averageScore:81,genres:['Fantasy','Isekai'],mal:{mean:8.1,status:'Finished Airing'},_officialMALCategories:['Fantasy','Isekai'],_communityTags:['Isekai'],_relationsLoaded:true,relations:[]};
+  const cached={idMal:777,format:'UNKNOWN',averageScore:0,genres:['Fantasy'],mal:{mean:0,status:'Currently Airing'},_relationsLoaded:false,relations:[]};
+  const restored=merge(new Map([[777,current]]))({m:current},cached);
+  assert.equal(restored.mal.status,'Finished Airing','stale browser details cannot undo a catalogue-confirmed finished title');
+  assert.equal(restored.averageScore,81);
+  assert.equal(restored.format,'TV');
+  assert.deepEqual(restored._officialMALCategories,['Fantasy','Isekai']);
+  assert.equal(restored._relationsLoaded,true);
+  assert.match(html,/const working=count<50&&\(candidateWarmupPromise\|\|batchFillPromise\)/,'a scheduled retry does not pretend network work is ongoing');
+  assert.match(html,/retry scheduled at/,'retry cooldown is explicitly shown');
+  assert.match(html,/Unverified MAL #/,'diagnostics show the IDs and errors for unresolved candidates');
   assert.ok(result.ids.every(id=>id<=70&&(id<=20||id>35)),'refills exclude wrong genres and unwatched sequels');
 }
 
+
+assert.equal(catalog.normalizeMALFormat('tv_special'),'SPECIAL','official MAL TV-special format is recognized');
+const recapBridge={format:'TV',_relationsLoaded:true,relations:[{relation:'prequel',malId:29413,mediaType:'SPECIAL'}],_prequelBridgesLoaded:true,_mainPrequelRelations:[{relation:'prequel',malId:10155,mediaType:'TV'},{relation:'prequel',malId:11783,mediaType:'TV'}]};
+assert.equal(catalog.formatMatches(recapBridge,{tv:'include'},[],[]),false,'a recap connecting to unfinished seasons cannot unlock a later TV season');
+assert.equal(catalog.formatMatches(recapBridge,{tv:'include'},[10155,11783],[10155,11783]),true,'the later TV season unlocks once both seasons in the recap are completed');
+{
+  const bridgeCode=html.slice(html.indexOf('const knownRelationFormats='),html.indexOf('async function resolveSeasonRelationTypes('));
+  const resolve=new Function('catalog', `return (async()=>{
+    const window={NimbusCatalog:catalog};
+    const nimbusCatalogById=new Map([[10155,{format:'TV'}],[11783,{format:'TV'}]]);
+    const malCacheGet=async()=>undefined;
+    const loadMALRelationRows=async id=>id===29413?[
+      {relation:'full_story',malId:10155,mediaType:'UNKNOWN',type:'anime'},
+      {relation:'full_story',malId:11783,mediaType:'UNKNOWN',type:'anime'},
+      {relation:'sequel',malId:16385,mediaType:'TV',type:'anime'}
+    ]:null;
+    ${bridgeCode}
+    const item={m:{idMal:16385,format:'TV',_relationsLoaded:true,relations:[{relation:'prequel',malId:29413,mediaType:'TV_SPECIAL'}]}};
+    if(!await resolvePrequelBridges(item,{allowRemote:false}))throw Error('recap verification failed');
+    return item.m;
+  })()`);
+  const resolved=await resolve(catalog);
+  assert.deepEqual(resolved._mainPrequelRelations.map(row=>row.malId),[10155,11783]);
+  assert.equal(catalog.formatMatches(resolved,{tv:'include'},[],[]),false);
+}
 
 const relations = catalog.malRelations({ related_anime: [
   { relation_type: 'prequel', node: { id: 700, title: 'First Season', media_type: 'tv' } },
@@ -1000,7 +1038,7 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 100 smoke tests passed.');
+console.log('Nimbus 101 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

@@ -12,7 +12,7 @@
   function normalizeMALFormat(type) {
     const value = String(type || '').trim().toUpperCase().replace(/\s+/g, ' ');
     if (value === 'TV SHORT') return 'TV_SHORT';
-    if (value === 'TV SPECIAL') return 'SPECIAL';
+    if (value === 'TV SPECIAL' || value === 'TV_SPECIAL') return 'SPECIAL';
     if (value === 'TV') return 'TV';
     if (value === 'MOVIE') return 'MOVIE';
     if (value === 'OVA') return 'OVA';
@@ -168,7 +168,7 @@
   }
 
   function relationFormatMatches(m) {
-    const relations = Array.isArray(m?.relations) ? m.relations : [];
+    const relations = [...(m?.relations || []), ...(m?._mainPrequelRelations || [])];
     const animeRelations = relations.filter(relation => String(relation?.type || 'anime').toLowerCase() === 'anime');
     const prequelRows = animeRelations.filter(relation => /prequel/i.test(String(relation?.relation || '')));
     const sequelRows = animeRelations.filter(relation => /sequel/i.test(String(relation?.relation || '')));
@@ -337,7 +337,7 @@
       // Do not guess whether an unresolved MAL prequel is a full TV season.
       // This prevents a later season slipping through when relation type lookup failed.
       if (unknownTvPrequelTypeCount > 0) return false;
-      const mainPrequelIds = (m.relations || []).filter(row =>
+      const mainPrequelIds = [...(m.relations || []), ...(m._mainPrequelRelations || [])].filter(row =>
         String(row.type || 'anime').toLowerCase() === 'anime'
         && /^prequel$/i.test(row.relation)
         && ['TV','TV_SHORT','ONA'].includes(normalizeMALFormat(row.mediaType))
