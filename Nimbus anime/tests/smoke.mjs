@@ -5,6 +5,11 @@ import worker, { NimbusCatalogStore } from '../src/index.js';
 import { DatabaseSync } from 'node:sqlite';
 
 const html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+assert.match(html, /MAX_RELEASE_YEAR = Math\.max\(2027, CURRENT_YEAR \+ 1\)/, 'the release-year slider includes the upcoming year');
+assert.match(html, /id=\"releaseYear\"[^>]*max=\"2027\"/, 'the initial release-year control includes 2027 before hydration');
+assert.match(html, /Math\.min\(MAX_RELEASE_YEAR, saved\)/, 'saved release-year settings accept the upcoming year');
+assert.match(html, /slider\.max = String\(MAX_RELEASE_YEAR\)/, 'the slider runtime maximum advances with the calendar year');
+assert.match(html, /Number\(value\) <= MAX_RELEASE_YEAR/, 'settings backups accept the upcoming release year');
 const catalogSource = await readFile(new URL('../site/catalog-normalize.js', import.meta.url), 'utf8');
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 const workerSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
@@ -15,14 +20,18 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 89/);
+assert.match(html, /Number\(payload\?\.version\) !== 93/);
 assert.match(html, /requestNimbusCatalog/);
+assert.match(html, /NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY/);
+assert.match(html, /nimbusNextUtcQuotaReset/);
+assert.match(html, /isNimbusDoFreeTierRowLimit/);
+assert.match(html, /Cloudflare's daily Durable Object row quota was reached/);
 assert.match(html, /recommendationStarted:false/, 'recommendation progress state is tracked across idle gaps');
 assert.match(html, /Recommendations ready/, 'the home progress area stays visible and reports a ready state after completion');
 assert.match(html, /change a filter to update recommendations/, 'idle progress explains that recommendations are ready');
 assert.match(html, /margin-bottom:13px/, 'the progress heading has additional spacing above the track');
 assert.match(html, /if\(key==='search'\|\|key==='fill'\)this\.recommendationStarted=true/, 'the progress area becomes persistent on the first recommendation task');
-assert.match(html, /let cursor=0;/, 'candidate fill uses a single-pass cursor');
+assert.match(html, /let batchFillCursor = 0;/, 'candidate fill uses a persistent single-pass cursor');
 assert.match(html, /if\(stats.checked===1\|\|stats.checked%48===0\|\|performance\.now\(\)-lastProgressAt>=220\)\{[\s\S]*?await yieldToBrowser\(\);/, 'candidate fill yields to Safari even when no candidates pass the filters');
 assert.match(html, /await yieldToBrowser\(\)/, 'recommendation scans give Safari time to process UI interactions');
 assert.match(html, /resultsById = new Map\(\)/, 'card rendering uses an ID index instead of rebuilding a full candidate map repeatedly');
@@ -31,7 +40,7 @@ assert.doesNotMatch(html, /results\.find\(candidate=>/, 'candidate fill no longe
 assert.match(html, /Building Nimbus database on Cloudflare/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
-assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\)/, 'all visible recommendations must be finished and score at least 6.0');
+assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\|\|!matchesSelectedCategories\(m\)\|\|!formatMatches\(m\)\|\|!releaseYearMatches\(m\)\)/, 'all visible recommendations must pass eligibility and every active filter');
 assert.match(html, /MAL_PERMANENT_CATALOG_REFRESH_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(html, /loadRecentMALCatalog\(\)\.then/);
 assert.match(html, /currentBatchIds\.length<50/);
@@ -71,16 +80,16 @@ assert.match(html, /if\(!remoteAllowed&&item\._relationsCacheChecked\)return fal
 assert.match(html, /item\._themeCacheCheckedForKey===cacheCheckedKey/, 'a missing theme cache entry is not queried on every filter scan');
 assert.match(html, /!\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/, 'both season filters resolve unknown MAL relation media types');
 assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'relation metadata is warmed in the background');
-assert.match(html, /if\(needsOptionalMetadata&&currentBatchIds.length<50&&candidateWarmupTarget<candidateWarmupItems.length\)/, 'metadata warm-up expands on initial load and filter refresh until 50 matches are found');
-assert.match(html, /if\(needsOptionalMetadata&&currentBatchIds.length<50\)\{\s*batchFillRequested=true;/, 'each completed metadata slice triggers another recommendation pass even on the first load');
+assert.match(html, /if\(currentBatchIds.length<50&&candidateWarmupCursor<candidateWarmupItems.length\)/, 'metadata warm-up expands in bounded slices until 50 matches are found');
+assert.match(html, /syncBatchPendingCounters\(batchFillStats\);\s*batchFillRequested=true;\s*if\(!batchFillPromise\)void scheduleVisibleBatchFill\(\);/, 'each completed metadata slice triggers another recommendation pass even on the first load');
 assert.match(html, /if\(stats.checked===1\|\|stats.checked%48===0\|\|performance\.now\(\)-lastProgressAt>=220\)\{[\s\S]*?await yieldToBrowser\(\);/, 'candidate scan yields to the browser even when there are no matches');
 assert.match(html, /if\(batchFillRequested&&currentBatchIds.length<50&&!document.hidden\)/, 'a refill requested while the previous fill is cleaning up is not lost');
 assert.match(html, /extendModelAsync\|\|modelBundle\.algo\.extendModel/, 'the bridge model is extended in chunks to keep Safari responsive');
 assert.match(html, /const attemptLimit=Math.min\(candidateWarmupTarget,candidateWarmupItems.length\)/, 'each bounded metadata slice respects its target');
 assert.doesNotMatch(html, /Math\.min\(600,Number\(target\)\|\|120\)/, 'metadata hydration can extend past the old 600-candidate ceiling');
 assert.match(html, /item\._noMetadata=false;\s*item\._metadataRetryAt=0;\s*return true;/, 'successful cached metadata clears stale transient failure flags');
-assert.match(html, /stats\.metadataMissing\+\+;stats\.relationMetadataMissing\+\+/, 'missing MAL relation data remains pending rather than being counted as a definite filter rejection');
-assert.match(html, /\/\/ Publish live counters immediately for the diagnostic panel\.\s*batchFillStats=stats;/, 'diagnostics receive live candidate counters while fill is running');
+assert.match(html, /stats\.metadataMissing=pending\.length;[\s\S]*?stats\.relationMetadataMissing=pending\.filter\(entry=>entry\.reason==='relations'\)\.length;/, 'missing MAL metadata and relation data remain pending rather than being counted as definite filter rejections');
+assert.match(html, /batchFillStats=stats;\s*syncBatchPendingCounters\(stats\);\s*reportScan\(\);/, 'diagnostics receive live candidate counters while fill is running');
 assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
 assert.match(html, /const needsRelations=\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/);
 assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+10\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retry after a ten-minute cooldown');
@@ -93,13 +102,13 @@ assert.ok(loadFunction.indexOf('await scheduleVisibleBatchFill(isRefresh)') >= 0
 assert.doesNotMatch(loadFunction, /warmRecommendationMetadata\(results,results\.length\)/, 'initial load does not hydrate the entire catalogue');
 assert.match(html, /mal-relations:/);
 assert.match(html, /if\(hasRequiredCandidateMetadata\(item\)\)\{\s*item\._noMetadata=false;\s*item\._metadataRetryAt=0;\s*return true;/, 'complete candidate metadata clears stale transient errors');
-assert.match(html, /const candidateIsReady=item=>hasRequiredCandidateMetadata\(item\)&&\(!needRelations\|\|Boolean\(item\?\.m\?\._relationsLoaded&&!hasUnresolvedSeasonRelationTypes\(item\)\)\)/, 'warm-up marks a title ready only when the active relation metadata is loaded');
-assert.match(html, /if\(needsOptionalMetadata&&currentBatchIds\.length<50\)\{\s*batchFillRequested=true;/, 'each metadata slice triggers another recommendation fill pass');
+assert.match(html, /function candidateFilterReadiness\(item\)\{[\s\S]*?if\(needsRelations&&\(!item\?\.m\?\._relationsLoaded\|\|hasUnresolvedSeasonRelationTypes\(item\)\)\)return 'relations';/, 'warm-up marks a title ready only when the active relation metadata is loaded');
+assert.match(html, /batchFillRequested=true;/, 'each metadata slice triggers another recommendation fill pass');
 assert.match(html, /if\(cacheOnlyFilterRefresh&&!allowRemote\)/, 'initial warm-up can fetch missing core details even when the visible fill is cache-only');
 assert.match(html, /cacheOnlyFilterRefresh=needsOptionalMetadata;[\s\S]*?warmRecommendationMetadata\(results,[\s\S]*?await scheduleVisibleBatchFill\(isRefresh\)/, 'optional metadata warming starts before initial filter matching so results appear without toggling filters');
 assert.doesNotMatch(html.match(/function hasRequiredCandidateMetadata\(item\)\{([\s\S]*?)\n\}/)?.[1]||'', /_malPageMetadataAttempted\|\|m\._malPageMetadataUnavailable/, 'failed or attempted MAL theme pages must remain unknown, not become negative filter matches');
 assert.match(html, /Number\(cached\?\._malPageMetadataSchema\|\|0\)<2&&!hasVerifiedThemes/, 'legacy theme cache entries are rechecked when needed');
-assert.match(html, /This is incomplete metadata, not proof that no Fantasy \+ Isekai titles match/, 'the UI explains that unavailable theme metadata is not a genuine zero-result search');
+assert.match(html, /MyAnimeList theme metadata is incomplete\. Nimbus cannot conclude that there are no matches yet/, 'the UI explains that unavailable theme metadata is not a genuine zero-result search');
 assert.doesNotMatch(html, /slice\(0,300\)/, 'all locally stored catalogue titles remain available to filters');
 assert.match(html, /Core MAL details are stored independently from optional Themes\/Demographics/i);
 assert.match(html, /parseMALPageMetadata/);
@@ -108,10 +117,30 @@ assert.match(html, /PRIMARY_RECOMMENDATION_POOL_LIMIT=500/, 'top 500 existing mo
 assert.match(html, /buildRecommendationTiers\(fullRankedPool,PRIMARY_RECOMMENDATION_POOL_LIMIT\)/, 'the complete remaining catalogue is appended as a filter fallback');
 assert.match(html, /fallbackChecked/);
 assert.match(html, /fallbackMatched/);
-assert.match(html, /recommendationTier!=='fallback'/, 'fallback cards have no visible NEW badge or visual separator');
+assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',symbol:'\+'/ , 'fallback cards show a small supplementary-source marker without a separate section');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
-assert.match(localFilterFn, /Remote taxonomy scans are deliberately disabled/);
-assert.doesNotMatch(localFilterFn, /requestMALCatalog|fetch\(/, 'filter refresh must not make MAL network requests');
+assert.match(localFilterFn, /loadMALGenreMembership/);
+assert.match(html, /genre-membership-v3:/, 'old v2 membership indexes are discarded because the previous Worker clamped pages at 20');
+assert.match(html, /MAX_CATEGORY_PAGES=150/, 'the cached category index covers at least the full 6k candidate pool and stops at a hard cap');
+assert.match(workerSource, /Math\.min\(150, Number\(url\.searchParams\.get\('page'\)\) \|\| 1\)/, 'the Worker page limit matches the frontend category index limit');
+// The Worker must preserve page numbers above the old page-20 clamp.
+{
+  const originalFetch = globalThis.fetch;
+  let requestedGenrePage = null;
+  globalThis.fetch = async (input) => {
+    const upstreamUrl = new URL(input);
+    requestedGenrePage = Number(upstreamUrl.searchParams.get('page'));
+    return new Response('<a href="/anime/12345/example-title">Example title</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+  };
+  try {
+    const response = await worker.fetch(new Request('https://nimbus.workers.dev/api/mal-catalog/genre/23?name=Isekai&page=21'), {});
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.page, 21);
+    assert.equal(requestedGenrePage, 21, 'MAL genre page 21 must not be clamped back to page 20');
+  } finally { globalThis.fetch = originalFetch; }
+}
+assert.match(html, /if\(page===MAX_CATEGORY_PAGES\)\{[\s\S]*?capped=true/, 'the category index has an explicit terminal cap and cannot loop forever');
 assert.match(html, /\/api\/mal-page\//);
 assert.doesNotMatch(html, /jikan\.lucashdo|Jikan Edge|AniList|Sprout/i);
 assert.match(html, /fetch\(`\/api\/trailer\//, 'the player loads trailers through the dedicated Worker route');
@@ -138,7 +167,7 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '89.0.0');
+assert.equal(packageJson.version, '93.0.0');
 assert.equal(wranglerConfig.name, 'nimbus', 'match the Cloudflare Workers Builds target name and workers.dev hostname');
 assert.equal(wranglerConfig.durable_objects.bindings[0].name, 'NIMBUS_CATALOG', 'keep the production catalogue binding');
 assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore', 'keep the existing SQLite Durable Object class');
@@ -151,7 +180,7 @@ assert.match(workerSource, /malApiJson\(`\/anime\/\$\{id\}`/);
 assert.match(workerSource, /CREATE TABLE IF NOT EXISTS model_target_status/);
 assert.match(workerSource, /CATALOG_MAX_TARGET_ATTEMPTS = 3/);
 assert.match(workerSource, /CATALOG_DETAIL_INTERVAL_MS = 1050/);
-assert.match(workerSource, /malApiJson\(`\/anime\/\$\{id\}`, \{ fields: MAL_API_FIELDS \}, this\.env, \(\) => this\.recordApiAttempt\(\), 1\)/, 'each per-ID logical attempt performs exactly one network fetch before its bounded retry is considered');
+assert.match(workerSource, /malApiJson\(`\/anime\/\$\{id\}`, \{ fields: MAL_API_FIELDS \}, this\.env, \(\) => noteApiAttempt\(id\), 1\)/, 'each per-ID logical attempt performs exactly one network fetch before its bounded retry is considered');
 assert.match(workerSource, /apiRequestCountBuild/);
 assert.match(workerSource, /mean < 6/);
 assert.match(workerSource, /async scheduled\(controller, env, ctx\)/);
@@ -161,7 +190,7 @@ assert.equal(wranglerConfig.migrations[0].new_sqlite_classes[0], 'NimbusCatalogS
 assert.match(workerSource, /franchiseMatch = path\.match/, 'Worker exposes complete MAL franchise relation graphs');
 assert.match(html, /async function fetchMALAnimeFranchise/, 'the browser loads and caches franchise graph data');
 assert.match(html, /const parents=completedAnimeRows\.filter\(row=>row\.mediaType==='TV'/, "sequel discovery starts only from the user Completed full TV seasons");
-assert.match(html, /if\(formatStates\.sequel==='include'\) await discoverCompletedSequelCandidates\(\)/, 'the sequel filter has a model-independent direct MAL discovery path');
+assert.match(html, /if\(formatStates\.sequel==='include'\)await discoverCompletedSequelCandidates\(\)/, 'the sequel filter has a model-independent direct MAL discovery path');
 assert.match(html, /detail\?\.format!=='TV'\|\|!isEligibleCatalogAnime\(detail\)/, 'direct sequel discovery includes only eligible full TV seasons');
 
 assert.match(html, /familyIds/, 'hidden preferences store related franchise IDs');
@@ -342,16 +371,23 @@ assert.equal(catalog.formatMatches(laterSeason, { multiseason: 'include' }, [700
 assert.deepEqual(catalog.matchingFormatKeys(tvSequel, [700]), ['tv','sequel'], 'card metadata exposes only the qualifying next-season facet');
 assert.deepEqual(catalog.matchingFormatKeys(firstSeason, []), ['tv','multiseason'], 'card metadata exposes the first-season multi-season facet');
 assert.ok(html.includes("const DEFAULT_EXCLUDED_CATEGORY_KEYS = ['horror','romance','scifi','sports','mecha','music','bl','gore','idol','band','mechtheme','gag','childcare'];"), 'all requested genres and themes plus existing exclusions are excluded by default');
-assert.match(html, /\{key:'tv',label:'TV Series'\}/, 'TV Series is the first format filter');
-assert.match(html, /\{key:'ova',label:'OVAs'\}/, 'OVA has its own format filter');
-assert.match(html, /\{key:'ona',label:'ONAs'\}/, 'ONA has its own format filter');
-assert.match(html, /\{key:'special',label:'Specials'\}/, 'Specials has its own format filter');
+assert.match(html, /\{key:'tv',label:'TV Series',description:/, 'TV Series is the first format filter and has a tooltip');
+assert.match(html, /\{key:'ova',label:'OVAs',description:/, 'OVA has its own format filter and tooltip');
+assert.match(html, /\{key:'ona',label:'ONAs',description:/, 'ONA has its own format filter and tooltip');
+assert.match(html, /\{key:'special',label:'Specials',description:/, 'Specials has its own format filter and tooltip');
 assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
-assert.match(html, /\.genre-pill,\s*\.format-match-pill\s*\{[^}]*background:var\(--hot\)/s, 'card metadata uses one solid progress-bar accent color');
-assert.doesNotMatch(html, /\.genre-pill,\s*\.format-match-pill\s*\{[^}]*background:linear-gradient/s, 'card metadata does not use a gradient');
+assert.match(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)\s*\{[^}]*background:transparent/s, 'genre and theme pills use outline-only styling');
+assert.match(html, /\.genre-pill\.format-match-pill\s*\{[^}]*background:#88b9d0/s, 'format pills use the Nimbus blue accent');
+assert.match(html, /\.genre-pill\.year-pill\s*\{[^}]*background:#d8b979/s, 'year pills use the Nimbus gold accent');
+assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
+assert.match(html, /sourceInfo=\{kind:'neural',symbol:'N'/, 'card source marker identifies neural recommendations');
+assert.match(html, /sourceInfo=\{kind:'algorithm',symbol:'A'/, 'card source marker identifies algorithm recommendations');
+assert.match(html, /kind:'supplement',symbol:'\+'/ , 'card source marker identifies supplementary recommendations');
+assert.match(html, /year-range-wrap.*--year-progress/s, 'release-year callout follows the slider thumb position');
+assert.doesNotMatch(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)\s*\{[^}]*background:linear-gradient/s, 'genre and theme chips do not use gradients');
 assert.match(html, /#grid\{align-items:stretch\}/, 'desktop grid rows stretch siblings to equal height');
 assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
 assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:'include',movie:'exclude',ova:'exclude',ona:'exclude',special:'exclude',music:'exclude',sequel:'none',multiseason:'none'\}\)/, 'season filters are reduced to Sequels & Later Seasons and 2+ Seasons');
@@ -449,7 +485,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 89);
+  assert.equal(payload.version, 93);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -753,15 +789,17 @@ try {
 // SQLite exceptions thrown inside the Durable Object return a structured error body.
 {
   const database = new DatabaseSync(':memory:');
+  let failStatusRead = false;
   const sql = {
     exec(query, ...bindings) {
-      if (/SELECT COUNT\(\*\) AS count.*FROM anime_catalog/i.test(query)) throw new Error('test sqlite read failure');
+      if (failStatusRead && /FROM model_target_status WHERE state='ERROR'/i.test(query)) throw new Error('test sqlite read failure');
       const statement = database.prepare(query);
       if (/^\s*SELECT\b/i.test(query)) return { toArray: () => statement.all(...bindings) };
       return statement.run(...bindings);
     }
   };
   const store = new NimbusCatalogStore({ storage: { sql } }, {});
+  failStatusRead = true;
   const originalError = console.error;
   try {
     console.error = () => {};
@@ -825,4 +863,13 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 89 smoke tests passed.');
+console.log('Nimbus 93 smoke tests passed.');
+
+const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
+assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '93\.0\.0'/);
+assert.match(htmlSource, /version\) !== 93/);
+assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
+assert.match(htmlSource, /Supplementary recommendation/);
+assert.match(htmlSource, /source-neural/);
+assert.match(htmlSource, /year-range-wrap/);
+assert.match(htmlSource, /genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)/);

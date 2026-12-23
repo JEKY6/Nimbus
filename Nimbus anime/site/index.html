@@ -443,6 +443,96 @@ body::before{
   box-shadow:0 2px 6px #0002;
 }
 .format-match-pill {font-weight:760;letter-spacing:.01em}
+
+
+/* Filter drawer hierarchy, slider callout and centered accordion controls. */
+.drawer-filter-section{margin:0 0 25px}
+.drawer-filter-heading{
+  margin:2px 1px 19px!important;padding:0 0 2px;color:#edf2f6!important;
+  font-size:17px!important;font-weight:820!important;letter-spacing:.02em!important;
+  text-transform:none!important;line-height:1.25;
+}
+.drawer-filter-heading>span:first-child{font-size:17px;font-weight:820}
+.drawer-filter-heading .count{min-width:28px;height:24px;padding:0 7px;font-size:12px;border-radius:8px}
+.year-filter{margin:0 0 13px;padding:0 2px 19px}
+.year-filter-top{margin:0 0 1px;min-height:20px}
+.year-filter-top label{font-size:14px;font-weight:720;letter-spacing:.01em}
+.year-range-wrap{position:relative;padding-top:25px;--year-progress:50%}
+.year-range-wrap>#releaseYearValue{
+  position:absolute;top:0;left:clamp(36px,var(--year-progress),calc(100% - 36px));
+  z-index:2;transform:translateX(-50%);min-width:72px;padding:5px 10px;
+  border:1px solid #7565a8;border-radius:9px;background:#342e48;color:#e8e0ff;
+  font-size:12px;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap;
+  box-shadow:0 3px 10px #0003;
+}
+.year-range-wrap>#releaseYearValue::after{
+  content:"";position:absolute;left:50%;bottom:-9px;width:2px;height:9px;
+  transform:translateX(-50%);background:var(--hot);border-radius:2px;
+}
+.year-range{height:27px;margin:0}
+.year-range::-webkit-slider-runnable-track{
+  height:6px;border-radius:999px;
+  background:linear-gradient(to right,var(--hot) 0%,var(--blue) var(--year-progress),#3c4855 var(--year-progress),#3c4855 100%);
+}
+.year-range::-moz-range-track{
+  height:6px;border-radius:999px;
+  background:linear-gradient(to right,var(--hot) 0%,var(--blue) var(--year-progress),#3c4855 var(--year-progress),#3c4855 100%);
+}
+.year-range::-webkit-slider-thumb{width:21px;height:21px;margin-top:-7.5px;border:2px solid #e4dcfa;border-radius:50%;background:#9887d5;box-shadow:0 2px 7px #0007;-webkit-appearance:none;appearance:none}
+.year-range::-moz-range-thumb{width:19px;height:19px;border:2px solid #e4dcfa;border-radius:50%;background:#9887d5;box-shadow:0 2px 7px #0007}
+.year-range-scale{margin-top:3px;font-size:12px;color:#9eabb7}
+.filter-disclosure{overflow:visible}
+.filter-disclosure summary{
+  position:relative;display:flex;align-items:center;justify-content:flex-start;gap:12px;
+  box-sizing:border-box;width:100%;height:56px;min-height:56px;padding:0 34px 0 3px;
+  font-size:14px;font-weight:720;line-height:1.2;
+}
+.filter-disclosure summary:hover{padding-left:9px;padding-right:34px}
+.filter-disclosure summary::after{
+  position:absolute;right:5px;top:50%;display:grid;place-items:center;
+  width:22px;height:22px;margin:0;transform:translateY(-50%);
+  font-size:17px;line-height:1;transition:transform .15s;
+}
+.filter-disclosure[open] summary::after{transform:translateY(-50%) rotate(180deg)}
+.filter-count{margin-left:auto;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap}
+.filter-disclosure .chips{padding-top:16px}
+.drawer-filter-help,.drawer-filter-note{font-size:11.5px;line-height:1.55}
+
+/* Metadata chips use three visibly distinct Nimbus palette roles. */
+.genre-pill:not(.format-match-pill):not(.year-pill){
+  border:1px solid #a18ce6;background:transparent;color:#d8cdf8;
+  box-shadow:none;font-weight:590;
+}
+.genre-pill.format-match-pill{
+  border:1px solid #88b9d0;background:#88b9d0;color:#12202a;
+  box-shadow:0 2px 6px #0002;font-weight:760;
+}
+.genre-pill.year-pill{
+  border:1px solid #d8b979;background:#d8b979;color:#211b0d;
+  box-shadow:0 2px 6px #0002;font-weight:780;
+}
+
+/* Tiny, colour-coded source marker: N = neural, A = algorithm, + = supplement. */
+.cardhead h2{flex:1;min-width:0}
+.recommendation-source-pill{
+  display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;
+  flex:0 0 auto;min-width:20px;height:20px;margin-top:1px;padding:0 4px;
+  border-radius:7px;border:1px solid transparent;font-size:10px;font-weight:850;
+  letter-spacing:-.02em;line-height:1;white-space:nowrap;cursor:help;
+}
+.recommendation-source-pill.source-neural{background:#332c4b;border-color:#8572c1;color:#d8ccff}
+.recommendation-source-pill.source-algorithm{background:#233b47;border-color:#5e91a8;color:#bfe4f2}
+.recommendation-source-pill.source-hybrid{min-width:31px;background:#35334b;border-color:#8b83c6;color:#e0d9ff;font-size:9px}
+.recommendation-source-pill.source-supplement{background:#403822;border-color:#9c8750;color:#f1d99b;font-size:13px}
+@media(max-width:520px){
+  .drawer-filter-heading,.drawer-filter-heading>span:first-child{font-size:16px!important}
+  .filter-disclosure summary{height:54px;min-height:54px;font-size:14px}
+  .filter-count{font-size:11.5px}
+  .year-range-scale{font-size:11.5px}
+  .recommendation-source-pill{min-width:18px;height:18px;font-size:9px}
+  .recommendation-source-pill.source-hybrid{min-width:28px;font-size:8px}
+}
+
 </style>
 </head>
 <body>
@@ -468,15 +558,18 @@ body::before{
     </section>
     <hr class="drawer-divider">
     <section class="drawer-filter-section" aria-label="Recommendation filters">
-      <div class="drawer-section-title"><span>Filters</span><span id="activeFilterCount" class="count">0</span></div>
+      <div class="drawer-section-title drawer-filter-heading"><span>Filters</span><span id="activeFilterCount" class="count" title="Total active filters">0</span></div>
       <div class="year-filter">
-        <div class="year-filter-top"><label for="releaseYear">Release year</label><output id="releaseYearValue" for="releaseYear">2011+</output></div>
-        <input id="releaseYear" class="year-range" type="range" min="1917" max="2026" value="2011" step="1" aria-label="Earliest release year">
-        <div class="year-range-scale"><span>1917</span><span id="releaseYearMax">2026</span></div>
+        <div class="year-filter-top"><label for="releaseYear" title="Earliest release year to include.">Release year</label></div>
+        <div class="year-range-wrap" id="yearRangeWrap">
+          <output id="releaseYearValue" for="releaseYear">2011+</output>
+          <input id="releaseYear" class="year-range" type="range" min="1917" max="2027" value="2011" step="1" aria-label="Earliest release year">
+        </div>
+        <div class="year-range-scale"><span>1917</span><span id="releaseYearMax">2027</span></div>
       </div>
-      <details class="filter-disclosure"><summary>Genres <span id="genreCount" class="filter-count">0 active</span></summary><div id="genreChips" class="chips"></div></details>
-      <details class="filter-disclosure"><summary>Themes <span id="themeCount" class="filter-count">0 active</span></summary><div id="themeChips" class="chips"></div></details>
-      <details class="filter-disclosure"><summary>Formats & Seasons <span id="formatCount" class="filter-count">0 active</span></summary><div id="formatChips" class="chips"></div></details>
+      <details class="filter-disclosure"><summary title="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" title="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
+      <details class="filter-disclosure"><summary title="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" title="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
+      <details class="filter-disclosure"><summary title="Filter by anime format and season relationships.">Formats & Seasons <span id="formatCount" class="filter-count" title="Active format and season filters">0 active</span></summary><div id="formatChips" class="chips"></div></details>
     </section>
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span>Plan to Watch</span><span id="planCount" class="count">0</span></div>
@@ -523,7 +616,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '89.0.0';
+const NIMBUS_BUILD_VERSION = '93.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -652,13 +745,14 @@ function requestNimbusResume(reason='visible'){
       // Recover only a small window of interrupted records on resume. Walking the
       // entire catalogue with IndexedDB reads here could freeze Safari on focus.
       let recovered=0;
-      for(const item of candidateWarmupItems){
+      const recoverableItems=[...batchFillPendingIds.values()].map(entry=>entry.item);
+      for(const item of recoverableItems){
         const id=Number(item?.m?.idMal);if(!Number.isSafeInteger(id)||id<=0)continue;
         const transientPage=Boolean(item?.m?._malPageMetadataTransient||item?._warmupError);
         const relationFailed=Boolean(item?._relationsError);
         const detailFailed=Boolean(item?._noMetadata||item?._warmupError);
         if(!(transientPage||relationFailed||detailFailed))continue;
-        warmedRecommendationIds.delete(id);
+        warmedRecommendationIds.delete(id);candidateWarmupAttemptedIds.delete(id);
         item._warmupRetryAt=0;item._metadataRetryAt=0;
         if(relationFailed)item._relationsRetryAt=0;
         if(item.m?._malPageMetadataTransient){
@@ -759,6 +853,8 @@ function restoreMissingSettingsFromMirror() {
 }
 const OLDEST_ANIME_YEAR = 1917;
 const CURRENT_YEAR = new Date().getFullYear();
+// Keep next year selectable for announced / upcoming anime releases.
+const MAX_RELEASE_YEAR = Math.max(2027, CURRENT_YEAR + 1);
 const DEFAULT_MIN_RELEASE_YEAR = 2011;
 // A same-origin mirror can recover settings if a future app build accidentally drops a key.
 restoreMissingSettingsFromMirror();
@@ -828,19 +924,86 @@ const CATEGORY_GROUPS = {
   ]
 };
 const FORMATS = [
-  {key:'tv',label:'TV Series'},
-  {key:'movie',label:'Movies'},
-  {key:'ova',label:'OVAs'},
-  {key:'ona',label:'ONAs'},
-  {key:'special',label:'Specials'},
-  {key:'music',label:'Music Videos'},
-  {key:'sequel',label:'Sequels & Later Seasons'},
-  {key:'multiseason',label:'2+ Seasons'},
+  {key:'tv',label:'TV Series',description:'Standard multi-episode anime series released for TV or streaming.'},
+  {key:'movie',label:'Movies',description:'Feature-length anime films.'},
+  {key:'ova',label:'OVAs',description:'Original video animations released directly on home video.'},
+  {key:'ona',label:'ONAs',description:'Original net animations released online.'},
+  {key:'special',label:'Specials',description:'Bonus episodes and side stories outside a main season.'},
+  {key:'music',label:'Music Videos',description:'Animated videos created for songs or music performances.'},
+  {key:'sequel',label:'Sequels & Later Seasons',description:'The next unseen TV season connected to an anime in your Completed list.'},
+  {key:'multiseason',label:'2+ Seasons',description:'Only the first full TV season of a story with at least two TV seasons.'},
   ];
-let results = []; let resultsById = new Map();
+const CATEGORY_DESCRIPTIONS = {
+  action:'Fast-paced fights, battles and physical conflict.',
+  adventure:'Journeys, exploration and quests.',
+  comedy:'Humorous stories, jokes and situations.',
+  drama:'Character-focused emotional stories and conflict.',
+  fantasy:'Magic, mythical worlds and supernatural elements.',
+  horror:'Fear, dread and frightening themes.',
+  mystery:'Secrets, unanswered questions and investigations.',
+  romance:'Love stories and romantic relationships.',
+  scifi:'Science, technology and futuristic ideas.',
+  slice:'Everyday routines and ordinary life.',
+  sports:'Competitive sports, teams and athletic training.',
+  supernatural:'Ghosts, spirits and unexplained phenomena.',
+  thriller:'Suspense, danger and tension.',
+  ecchi:'Suggestive fan service and sexual humour.',
+  mecha:'Stories featuring giant robots or piloted machines.',
+  psychological:'Mind games, mental conflict and perception.',
+  music:'Music-centred stories, bands or performances.',
+  magicalgirl:'Girls who transform or use magical powers.',
+  bl:'Romantic or intimate relationships between male characters.',
+  shounenaI:'A softer, usually less explicit romance between male characters.',
+  gl:'Romantic or intimate relationships between female characters.',
+  shoujoai:'A softer, usually less explicit romance between female characters.',
+  harem:'One main character has multiple romantic interests.',
+  reverseharem:'A female lead has multiple male romantic interests.',
+  isekai:'A character is transported or reborn in another world.',
+  school:'Stories centred on school life and student relationships.',
+  psychologicaltheme:'Mind games, mental conflict and perception.',
+  gore:'Graphic violence and blood.',
+  violence:'Stories with prominent physical conflict or violent action.',
+  survival:'Characters struggle to stay alive in hostile conditions.',
+  military:'Armed forces, military operations and warfare.',
+  historical:'Stories set in a real or fictionalised historical period.',
+  cyberpunk:'High technology, urban decay and powerful corporations.',
+  postapocalyptic:'Life after a large-scale disaster or societal collapse.',
+  vampire:'Stories featuring vampires and vampire mythology.',
+  martialarts:'Fighting styles, training and martial arts combat.',
+  detective:'Crime-solving, investigations and detective work.',
+  timetravel:'Characters travel through time or alter timelines.',
+  reincarnation:'A character is reborn into a new life or body.',
+  villainess:'A female lead takes the role of a villain or antagonist.',
+  idol:'Idol groups, performers, fans and the entertainment industry.',
+  band:'Bands, musicians and making music together.',
+  iyashikei:'Calm, soothing stories designed to feel relaxing.',
+  mechtheme:'Robots, mechanical suits and futuristic machines.',
+  genderbender:'A character changes or experiences a shift in gender.',
+  crossdressing:'Characters wear clothing traditionally associated with another gender.',
+  adultcast:'Stories focused on adult characters rather than students.',
+  delinquents:'School delinquents, gangs and rebellious youth.',
+  organizedcrime:'Crime syndicates, gangs and underground organisations.',
+  racing:'Competitive racing and high-speed contests.',
+  childcare:'Caring for children, parenting and family life.',
+  parody:'Humorous imitation of other works or genres.',
+  gag:'Short-form jokes, absurd situations and visual comedy.',
+  foundfamily:'Unrelated characters form a close, family-like bond.',
+  cultivation:'Training to gain power through cultivation or spiritual practice.',
+  dungeon:'Stories involving dungeons, exploration and dungeon-like challenges.'
+};
+const CATEGORY_DESCRIPTION_BY_LABEL = new Map();
+for(const category of [...CATEGORY_GROUPS.genre,...CATEGORY_GROUPS.theme]){
+  const description=CATEGORY_DESCRIPTIONS[category.key]||`${category.label} stories and themes.`;
+  for(const label of [category.label,...(category.values||[])])CATEGORY_DESCRIPTION_BY_LABEL.set(String(label).toLowerCase(),description);
+}
+function categoryTooltip(label){
+  const normalized=String(label||'').trim().toLowerCase();
+  return CATEGORY_DESCRIPTION_BY_LABEL.get(normalized)||`${String(label||'Category')} — MyAnimeList genre or theme classification.`;
+}
+let results = []; let resultsById = new Map(); let resultsOrderById = new Map();
 function rebuildResultsIndex(){
-  resultsById = new Map();
-  for(const item of results){const id=Number(item?.m?.idMal);if(Number.isSafeInteger(id)&&id>0&&!resultsById.has(id))resultsById.set(id,item);}
+  resultsById = new Map(); resultsOrderById = new Map();
+  results.forEach((item,index)=>{const id=Number(item?.m?.idMal);if(Number.isSafeInteger(id)&&id>0&&!resultsById.has(id)){resultsById.set(id,item);resultsOrderById.set(id,index);}});
 }
 let seen = new Set(); let completed = new Set(); let completedTv = new Set(); let completedAnimeRows = [];
 const MAL_LIST_PAGE_SIZE = 300;
@@ -850,11 +1013,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 89) {
-    throw new Error('Nimbus 89 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 93) {
+    throw new Error('Nimbus 93 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 89 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 93 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1124,18 +1287,29 @@ const currentUser = () => ($('#user').value.trim() || 'JEKY06').toLowerCase();
 function loadMinReleaseYear() {
   try {
     const saved = Number.parseInt(localStorage.getItem(releaseYearKey(currentUser())), 10);
-    if (Number.isInteger(saved)) return Math.max(OLDEST_ANIME_YEAR, Math.min(CURRENT_YEAR, saved));
+    if (Number.isInteger(saved)) return Math.max(OLDEST_ANIME_YEAR, Math.min(MAX_RELEASE_YEAR, saved));
   } catch {}
   return DEFAULT_MIN_RELEASE_YEAR;
 }
 let minReleaseYear = loadMinReleaseYear();
+function updateReleaseYearMarker(value=minReleaseYear){
+  const slider=$('#releaseYear');
+  const wrap=$('#yearRangeWrap');
+  const min=Number(slider.min)||OLDEST_ANIME_YEAR;
+  const max=Number(slider.max)||MAX_RELEASE_YEAR;
+  const current=Math.max(min,Math.min(max,Number(value)||min));
+  const percent=max>min?((current-min)/(max-min))*100:0;
+  wrap?.style.setProperty('--year-progress',`${percent}%`);
+  $('#releaseYearValue').textContent=`${current}+`;
+  $('#releaseYearValue').title=`Include anime released in ${current} or later.`;
+}
 function syncReleaseYearControl() {
   const slider = $('#releaseYear');
   slider.min = String(OLDEST_ANIME_YEAR);
-  slider.max = String(CURRENT_YEAR);
+  slider.max = String(MAX_RELEASE_YEAR);
   slider.value = String(minReleaseYear);
-  $('#releaseYearValue').textContent = `${minReleaseYear}+`;
-  $('#releaseYearMax').textContent = String(CURRENT_YEAR);
+  $('#releaseYearMax').textContent = String(MAX_RELEASE_YEAR);
+  updateReleaseYearMarker(minReleaseYear);
 }
 function planEntries() {
   try {
@@ -1323,7 +1497,9 @@ function renderFilterChips() {
       const state = categoryStates[item.key] || 'none';
       const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip';
       button.dataset.key = item.key; button.dataset.state = state; button.setAttribute('aria-pressed', String(state !== 'none'));
-      button.title = state === 'include' ? 'Include this category' : state === 'exclude' ? 'Exclude this category' : 'No filter';
+      const stateLabel=state==='include'?'Include':state==='exclude'?'Exclude':'No filter';
+      button.title = `${stateLabel} · ${categoryTooltip(item.label)}`;
+      button.setAttribute('aria-label',`${item.label}: ${button.title}`);
       const icon = document.createElement('span'); icon.className = 'state-icon'; icon.textContent = state === 'include' ? '✓' : state === 'exclude' ? '×' : '·';
       const label = document.createElement('span'); label.textContent = item.label; button.append(icon,label); el.append(button);
     }
@@ -1333,7 +1509,9 @@ function renderFilterChips() {
   for (const item of FORMATS) {
     const state = formatStates[item.key] || 'none';
     const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip format-chip'; button.dataset.format = item.key; button.dataset.state = state; button.setAttribute('aria-pressed', String(state !== 'none'));
-    button.title = state === 'include' ? 'Include this format or season type' : state === 'exclude' ? 'Exclude this format or season type' : 'No filter';
+    const stateLabel=state==='include'?'Include':state==='exclude'?'Exclude':'No filter';
+    button.title = `${stateLabel} · ${item.description}`;
+    button.setAttribute('aria-label',`${item.label}: ${button.title}`);
     const icon = document.createElement('span'); icon.className = 'state-icon'; icon.textContent = state === 'include' ? '✓' : state === 'exclude' ? '×' : '·';
     const label = document.createElement('span'); label.textContent = item.label; button.append(icon,label); formats.append(button);
   }
@@ -1343,9 +1521,9 @@ function updateFilterCounts() {
   const countFor = entries => entries.filter(item => (categoryStates[item.key] || 'none') !== 'none').length;
   const genreCount = countFor(CATEGORY_GROUPS.genre), themeCount = countFor(CATEGORY_GROUPS.theme);
   const formatCount = FORMATS.filter(item => isFilterActive(formatStates[item.key])).length;
-  $('#genreCount').textContent = `${genreCount} active`;
-  $('#themeCount').textContent = `${themeCount} active`;
-  $('#formatCount').textContent = `${formatCount} active`;
+  $('#genreCount').textContent = `${genreCount} active`; $('#genreCount').title=`${genreCount} active genre filters`;
+  $('#themeCount').textContent = `${themeCount} active`; $('#themeCount').title=`${themeCount} active theme filters`;
+  $('#formatCount').textContent = `${formatCount} active`; $('#formatCount').title=`${formatCount} active format and season filters`;
   $('#activeFilterCount').textContent = String(genreCount + themeCount + formatCount + (minReleaseYear > OLDEST_ANIME_YEAR ? 1 : 0));
 }
 $('#genreChips').addEventListener('click', e => {
@@ -1367,10 +1545,10 @@ $('#formatChips').addEventListener('click', e => {
   saveFilterStates(); renderFilterChips(); queueFilterRefresh();
 });
 $('#releaseYear').addEventListener('input', e => {
-  $('#releaseYearValue').textContent = `${e.target.value}+`;
+  updateReleaseYearMarker(e.target.value);
 });
 $('#releaseYear').addEventListener('change', e => {
-  minReleaseYear = Math.max(OLDEST_ANIME_YEAR, Math.min(CURRENT_YEAR, Number(e.target.value) || DEFAULT_MIN_RELEASE_YEAR));
+  minReleaseYear = Math.max(OLDEST_ANIME_YEAR, Math.min(MAX_RELEASE_YEAR, Number(e.target.value) || DEFAULT_MIN_RELEASE_YEAR));
   try { localStorage.setItem(releaseYearKey(currentUser()), String(minReleaseYear)); saveLocalSettingsMirror(); } catch {}
   updateFilterCounts();
   queueFilterRefresh();
@@ -1383,6 +1561,15 @@ let batchFillStats = {checked:0, metadataMissing:0, filtered:0, previouslyShown:
 let batchFillPromise = null;
 let batchFillRequested = false;
 let batchFillGeneration = 0;
+let batchFillCursor = 0;
+let batchFillScannedIds = new Set();
+let batchFillPendingIds = new Map();
+function resetBatchFillTracking(preservedIds=[]){
+  batchFillCursor=0;
+  batchFillScannedIds=new Set((preservedIds||[]).map(Number).filter(id=>Number.isSafeInteger(id)&&id>0));
+  batchFillPendingIds=new Map();
+  batchFillStats={checked:batchFillScannedIds.size,metadataMissing:0,themeMetadataMissing:0,relationMetadataMissing:0,filtered:0,previouslyShown:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
+}
 
 function extractMALNames(items){
   return malNames(items);
@@ -1454,15 +1641,43 @@ async function requestMALCatalog(path,{retries=2}={}){
   }
   throw lastError||new Error('The MyAnimeList catalogue is temporarily unavailable.');
 }
+const NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY='nimbus-catalog-free-tier-reset-at-v1';
+function nimbusCatalogQuotaCooldownUntil(){
+  try{
+    const until=Number(localStorage.getItem(NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY)||0);
+    if(until>Date.now())return until;
+    if(until)localStorage.removeItem(NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY);
+  }catch{}
+  return 0;
+}
+function nimbusNextUtcQuotaReset(){
+  const now=new Date();
+  return Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,1,0,0);
+}
+function isNimbusDoFreeTierRowLimit(payload){
+  const detail=String(payload?.detail||payload?.message||payload?.upstreamMessage||'');
+  return payload?.code==='NIMBUS_CATALOG_DO_EXCEPTION'&&/Exceeded allowed rows read or written in Durable Objects free tier/i.test(detail);
+}
 async function requestNimbusCatalog(path,{timeout=30000}={}){
   const started=performance.now(),endpoint=`/api/catalog${String(path).split('?')[0]}`;
+  const cooldownUntil=nimbusCatalogQuotaCooldownUntil();
+  if(cooldownUntil){
+    const message=`Cloudflare's daily Durable Object row quota was reached. Nimbus is using the local IndexedDB catalogue; cloud sync will retry after ${new Date(cooldownUntil).toISOString()}.`;
+    recordNimbusApiCall('Cloud catalogue',endpoint,503,0,message);
+    throw new Error(message);
+  }
   let response;
   try{response=await fetch(`/api/catalog${path}`,{headers:{Accept:'application/json'},cache:'no-store',signal:AbortSignal.timeout(timeout)});}
   catch(error){const message=error?.name==='TimeoutError'?'Nimbus cloud catalogue took too long to respond.':'Could not reach the Nimbus cloud catalogue.';recordNimbusApiCall('Cloud catalogue',endpoint,0,performance.now()-started,message);throw new Error(message);}
   let payload={};try{payload=await response.json();}catch{}
   if((response.ok||response.status===202)&&payload&&typeof payload==='object'&&!payload.error){recordNimbusApiCall('Cloud catalogue',endpoint,response.status,performance.now()-started);return payload;}
   const diagnosticDetail=payload?.detail||payload?.upstreamMessage||'';
-  const message=`${payload?.message||`Nimbus cloud catalogue returned HTTP ${response.status}.`}${payload?.code?` [${payload.code}]`:''}${diagnosticDetail?` ${diagnosticDetail}`:''}`;
+  let message=`${payload?.message||`Nimbus cloud catalogue returned HTTP ${response.status}.`}${payload?.code?` [${payload.code}]`:''}${diagnosticDetail?` ${diagnosticDetail}`:''}`;
+  if(isNimbusDoFreeTierRowLimit(payload)){
+    const until=nimbusNextUtcQuotaReset();
+    try{localStorage.setItem(NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY,String(until));}catch{}
+    message=`Cloudflare's daily Durable Object row quota was reached. Nimbus is using the local IndexedDB catalogue and will retry cloud sync after ${new Date(until).toISOString()}.`;
+  }
   recordNimbusApiCall('Cloud catalogue',endpoint,response.status,performance.now()-started,message);
   throw new Error(message);
 }
@@ -1482,11 +1697,17 @@ let metadataBatchIndex=0;
 let nimbusTrainedIds=new Set();
 let activeTasteVector={vector:new Map(),profileTitles:0};
 let filterCatalogKey='';
+let filterCatalogResolvedKey='';
+let filterCatalogRetryAt=0;
 let filterCatalogPromise=null;
 let cacheOnlyFilterRefresh=false;
 let candidateWarmupPromise=null;
 let candidateWarmupGeneration=0;
 let candidateWarmupTarget=0;
+let candidateWarmupCursor=0;
+let candidateWarmupAttemptedIds=new Set();
+let candidateWarmupAttemptsById=new Map();
+let candidateWarmupRetryTimer=0;
 const RECOMMENDATION_METADATA_WARMUP_BATCH=96;
 let candidateWarmupItems=[];
 let candidateWarmupRestartRequested=false;
@@ -1969,6 +2190,19 @@ function activeTagFilterCategories(){
     return needsPage&&(categoryStates[category.key]||'none')!=='none';
   });
 }
+function currentCategoryFilterKey(){
+  return JSON.stringify(activeTagFilterCategories()
+    .map(category=>[category.key,categoryStates[category.key]||'none'])
+    .sort((a,b)=>a[0].localeCompare(b[0])));
+}
+function clearServerFilterMatches(){
+  for(const item of results){
+    if(!item?.m)continue;
+    delete item.m._serverMatchedCategories;
+    delete item.m._serverExcludedCategories;
+    delete item.m._serverResolvedCategories;
+  }
+}
 function hasCoreCandidateMetadata(item){
   const m=item?.m;
   return Boolean(Number.isSafeInteger(Number(m?.idMal))&&Number(m.idMal)>0
@@ -2072,26 +2306,115 @@ async function loadMALGenreTaxonomy(){
   await malCachePut('malCatalog','taxonomy-mal-site-v3',rows);
   return rows;
 }
-function clearServerFilterMatches(){
-  for(const item of results){
-    item._filterServerMatched=false;
-    if(item.m&&Array.isArray(item.m._serverMatchedCategories))delete item.m._serverMatchedCategories;
-    if(item.m&&Array.isArray(item.m._serverExcludedCategories))delete item.m._serverExcludedCategories;
-    if(item.m&&Array.isArray(item.m._serverResolvedCategories))delete item.m._serverResolvedCategories;
+async function loadMALGenreMembership(option){
+  const id=Number(option?.id);
+  if(!Number.isSafeInteger(id)||id<=0)throw new Error('The selected MAL category has no valid taxonomy ID.');
+  // v2 could loop forever: the Worker silently clamped page >20 to page 20.
+  // v3 starts clean, resumes partial downloads and has a hard candidate-pool ceiling.
+  const cacheKey=`genre-membership-v3:${id}`;
+  const cached=await malCacheGet('malCatalog',cacheKey);
+  if(cached?.version===3&&Array.isArray(cached.ids)&&(cached.complete||cached.capped))return cached;
+  const ids=new Set((Array.isArray(cached?.ids)?cached.ids:[]).map(Number).filter(value=>Number.isSafeInteger(value)&&value>0));
+  let complete=false,capped=false,pages=Number(cached?.pages)||0;
+  const MAX_CATEGORY_PAGES=150; // Up to 7,500 MAL category entries, exceeding Nimbus' current candidate pool.
+  const persist=async()=>malCachePut('malCatalog',cacheKey,{version:3,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped});
+  NP.update('taxonomy','Indexing MAL filter matches',Math.min(0.99,pages/MAX_CATEGORY_PAGES),`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`);
+  try{
+    for(let page=pages+1;page<=MAX_CATEGORY_PAGES;page++){
+      const payload=await requestMALCatalog(`/genre/${id}?name=${encodeURIComponent(option.value||'Anime')}&page=${page}`,{retries:1});
+      const rows=collectMALAnimeRows(payload);
+      for(const row of rows){const animeId=Number(row?.id??row?.mal_id??row?.node?.id);if(Number.isSafeInteger(animeId)&&animeId>0)ids.add(animeId);}
+      pages=page;
+      if(rows.length<45){complete=true;await persist();break;}
+      if(page%5===0){await persist();NP.update('taxonomy','Indexing MAL filter matches',Math.min(0.99,pages/MAX_CATEGORY_PAGES),`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`);await yieldToBrowser();}
+      if(page===MAX_CATEGORY_PAGES){
+        // The cap covers more IDs than the current 6k candidate pool. Stop explicitly
+        // instead of retrying the same exhausted range forever; report the bounded index.
+        capped=true;await persist();
+      }
+    }
+  }catch(error){
+    // Save progress so a temporary MAL error resumes at the next page, not page one.
+    await persist().catch(()=>{});
+    throw error;
   }
+  const result={version:3,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped};
+  await malCachePut('malCatalog',cacheKey,result);
+  NP.update('taxonomy','MAL filter index ready',1,`${ids.size.toLocaleString()} titles indexed${capped?' · maximum page range reached':''}`);
+  return result;
 }
-function currentCategoryFilterKey(){
-  return allCategories.filter(category=>(categoryStates[category.key]||'none')!=='none')
-    .map(category=>`${category.key}:${categoryStates[category.key]}:${category.values.join('|')}`).sort().join(';');
+
+function addServerCategoryResult(item,categoryKey,matched,resolved){
+  if(!item?.m)return;
+  const currentMatched=new Set(item.m._serverMatchedCategories||[]);
+  const currentExcluded=new Set(item.m._serverExcludedCategories||[]);
+  const currentResolved=new Set(item.m._serverResolvedCategories||[]);
+  if(matched){currentMatched.add(categoryKey);currentExcluded.delete(categoryKey);}
+  if(resolved)currentResolved.add(categoryKey);
+  item.m._serverMatchedCategories=[...currentMatched];
+  item.m._serverExcludedCategories=[...currentExcluded];
+  item.m._serverResolvedCategories=[...currentResolved];
 }
 async function loadFilterMatchedMALCandidates(){
-  // Category matching now uses details already held in memory or IndexedDB.
-  // The old implementation queried MAL taxonomy pages every time a tag filter changed,
-  // then walked up to ten remote pages per category. That made filter changes network-bound.
-  // Remote taxonomy scans are deliberately disabled in the interactive search path.
   const key=currentCategoryFilterKey();
-  if(key!==filterCatalogKey){clearServerFilterMatches();filterCatalogKey=key;}
+  if(key!==filterCatalogKey){
+    clearServerFilterMatches();
+    filterCatalogKey=key;
+    filterCatalogResolvedKey='';
+    filterCatalogRetryAt=0;
+    filterCatalogPromise=null;
+  }
+  if(filterCatalogResolvedKey===key)return true;
+  if(filterCatalogPromise)return filterCatalogPromise;
+  const active=activeTagFilterCategories();
+  if(!active.length){filterCatalogResolvedKey=key;return true;}
+  if(filterCatalogRetryAt>Date.now())return false;
+  const task=(async()=>{
+    NP.update('taxonomy','Loading MAL filter taxonomy',0,'Reading the cached category list');
+    let allComplete=true;
+    const taxonomy=await loadMALGenreTaxonomy();
+    for(const category of active){
+      const options=categoryTaxonomyOptions(category,taxonomy);
+      if(!options.length){
+        allComplete=false;
+        recordNimbusDiagnostic('mal-taxonomy-unresolved',`MAL taxonomy has no exact entry for ${category.label}; per-title fallback remains enabled.`);
+        continue;
+      }
+      const ids=new Set();let categoryComplete=true;
+      for(const option of options){
+        const membership=await loadMALGenreMembership(option);
+        for(const id of membership.ids)ids.add(Number(id));
+        categoryComplete=categoryComplete&&Boolean(membership.complete||membership.capped);
+        if(membership.capped)recordNimbusDiagnostic('mal-category-index-capped',`${category.label}: index capped at ${membership.pages} pages / ${ids.size.toLocaleString()} MAL IDs; the cap exceeds the current candidate pool.`);
+      }
+      allComplete=allComplete&&categoryComplete;
+      for(const item of results){
+        const id=Number(item?.m?.idMal);
+        if(!Number.isSafeInteger(id)||id<=0)continue;
+        const matched=ids.has(id);
+        // A complete index or the bounded 7,500-title pool resolves this candidate.
+        addServerCategoryResult(item,category.key,matched,matched||categoryComplete);
+      }
+      recordNimbusDiagnostic('mal-category-index',`${category.label}: ${ids.size.toLocaleString()} MAL IDs indexed across ${options.length} taxonomy option(s); ${categoryComplete?'resolved for Nimbus candidate pool':'partial'}.`);
+    }
+    return allComplete;
+  })().then(complete=>{
+    if(complete)filterCatalogResolvedKey=key;
+    else filterCatalogRetryAt=Date.now()+5*60*1000;
+    NP.finish('taxonomy');
+    return Boolean(complete);
+  }).catch(error=>{
+    // Do not abort the recommendation scan if MAL's category index is unavailable.
+    // Unknown memberships stay pending and can use the normal per-title metadata path.
+    recordNimbusDiagnostic('mal-category-index-error',error?.message||error);
+    NP.fail('taxonomy',error);
+    filterCatalogRetryAt=Date.now()+5*60*1000;
+    return false;
+  }).finally(()=>{if(filterCatalogPromise===task)filterCatalogPromise=null;});
+  filterCatalogPromise=task;
+  return task;
 }
+
 
 let fillProgressToken=0;
 const yieldToBrowser=()=>new Promise(resolve=>{
@@ -2109,77 +2432,118 @@ async function fillVisibleBatch(options={}){
   catch(error){NP.fail('fill',error);throw error;}
   finally{if(token===fillProgressToken)NP.finish('fill');}
 }
+function candidateFilterReadiness(item){
+  if(!hasRequiredCandidateMetadata(item))return 'theme';
+  const needsRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
+  if(needsRelations&&(!item?.m?._relationsLoaded||hasUnresolvedSeasonRelationTypes(item)))return 'relations';
+  return 'ready';
+}
+function syncBatchPendingCounters(stats){
+  const pending=[...batchFillPendingIds.values()];
+  stats.metadataMissing=pending.length;
+  stats.themeMetadataMissing=pending.filter(entry=>entry.reason==='theme').length;
+  stats.relationMetadataMissing=pending.filter(entry=>entry.reason==='relations').length;
+}
+function addRecommendationCandidate(item,currentIds,stats){
+  const id=Number(item?.m?.idMal);
+  if(!Number.isSafeInteger(id)||id<=0||currentIds.has(id))return;
+  currentIds.add(id);
+  currentBatchIds.push(id);
+  currentBatchIds.sort((a,b)=>(resultsOrderById.get(a)??Number.MAX_SAFE_INTEGER)-(resultsOrderById.get(b)??Number.MAX_SAFE_INTEGER));
+  if(currentBatchIds.length>50){const removed=currentBatchIds.pop();currentIds.delete(removed);}
+  if(item.recommendationTier==='fallback')stats.fallbackMatched++;
+}
+function evaluateReadyCandidate(item,currentIds,stats){
+  const id=Number(item?.m?.idMal);
+  if(!Number.isSafeInteger(id)||id<=0)return false;
+  const m=item.m;
+  if(!isEligibleCatalogAnime(m)||!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){
+    stats.filtered++;return false;
+  }
+  addRecommendationCandidate(item,currentIds,stats);
+  return true;
+}
 async function fillVisibleBatchInner({nextBatch=false}={}){
-  if(nextBatch) currentBatchIds=[];
-  if(formatStates.sequel==='include') await discoverCompletedSequelCandidates();
-  await loadFilterMatchedMALCandidates();
+  if(nextBatch){currentBatchIds=[];resetBatchFillTracking([]);}
+  if(formatStates.sequel==='include')await discoverCompletedSequelCandidates();
+  if(activeTagFilterCategories().length){
+    if(filterCatalogResolvedKey!==currentCategoryFilterKey()&&!filterCatalogPromise)void loadFilterMatchedMALCandidates().then(()=>{batchFillRequested=true;if(!batchFillPromise)void scheduleVisibleBatchFill();});
+  }else{
+    await loadFilterMatchedMALCandidates();
+  }
   const generation=batchFillGeneration;
-  const attempted=new Set(); const currentIds=new Set(currentBatchIds.map(Number)); const hidden=dismissed();
-  const stats={checked:0,metadataMissing:0,themeMetadataMissing:0,relationMetadataMissing:0,filtered:0,previouslyShown:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
-  // Publish live counters immediately for the diagnostic panel.
-  batchFillStats=stats;
-  const scanTotal=results.reduce((total,candidate)=>{const id=Number(candidate.m?.idMal);return total+(id>0&&!hidden.has(id)&&!currentIds.has(id)?1:0);},0);
-  const reportScan=()=>NP.update('fill','Finding recommendations',Math.max(currentBatchIds.length/50,scanTotal?stats.checked/scanTotal:0),
-    `${currentBatchIds.length} of 50 found · ${stats.checked.toLocaleString()} of ${scanTotal.toLocaleString()} candidates checked`);
-  reportScan();
-  let cursor=0;
+  const currentIds=new Set(currentBatchIds.map(Number));
+  const hidden=dismissed();
+  const stats=batchFillStats;
+  const scanTotal=results.reduce((total,candidate)=>{const id=Number(candidate.m?.idMal);return total+(id>0&&!hidden.has(id)?1:0);},0);
+  const reportScan=()=>{
+    syncBatchPendingCounters(stats);
+    const fraction=scanTotal?Math.min(1,stats.checked/scanTotal):1;
+    NP.update('fill','Finding recommendations',Math.max(currentBatchIds.length/50,fraction),
+      `${currentBatchIds.length} of 50 found · ${stats.checked.toLocaleString()} of ${scanTotal.toLocaleString()} unique candidates checked · ${batchFillPendingIds.size.toLocaleString()} waiting for metadata`);
+  };
+  // Revisit only candidates deferred for metadata. Their source IDs were already
+  // counted by the persistent cursor, so a warm-up slice never restarts the scan.
+  const pendingReady=[...batchFillPendingIds.entries()].sort((a,b)=>(resultsOrderById.get(a[0])??Number.MAX_SAFE_INTEGER)-(resultsOrderById.get(b[0])??Number.MAX_SAFE_INTEGER));
+  for(const [id,entry] of pendingReady){
+    if(generation!==batchFillGeneration)return;
+    const item=entry.item;
+    if(hidden.has(id)){batchFillPendingIds.delete(id);stats.dismissed++;continue;}
+    if(candidateFilterReadiness(item)!=='ready')continue;
+    batchFillPendingIds.delete(id);
+    evaluateReadyCandidate(item,currentIds,stats);
+  }
   let lastProgressAt=performance.now();
-  while(currentBatchIds.length<50&&generation===batchFillGeneration){
-    let item=null;
-    while(cursor<results.length){
-      const candidate=results[cursor++];
-      const id=Number(candidate?.m?.idMal);
-      if(!Number.isSafeInteger(id)||id<=0||attempted.has(id)||currentIds.has(id))continue;
-      if(hidden.has(id)){stats.dismissed++;continue;}
-      item=candidate;break;
-    }
-    if(!item)break;
-    const id=Number(item.m.idMal);attempted.add(id);stats.checked++;
+  reportScan();
+  while(currentBatchIds.length<50&&batchFillCursor<results.length&&generation===batchFillGeneration){
+    const item=results[batchFillCursor++];
+    const id=Number(item?.m?.idMal);
+    if(!Number.isSafeInteger(id)||id<=0||batchFillScannedIds.has(id)||currentIds.has(id))continue;
+    batchFillScannedIds.add(id);
+    if(hidden.has(id)){stats.dismissed++;continue;}
+    stats.checked++;
     if(item.recommendationTier==='fallback')stats.fallbackChecked++;else stats.primaryChecked++;
     if(stats.checked===1||stats.checked%48===0||performance.now()-lastProgressAt>=220){
       $('#msg').textContent=`Checking recommendations… ${stats.checked.toLocaleString()} checked · ${currentBatchIds.length} matched`;
-      reportScan();
-      lastProgressAt=performance.now();
-      // Yield after a modest slice and throttle DOM progress writes. This keeps menus,
-      // buttons, animation frames and Safari's event loop responsive on large catalogues.
-      await yieldToBrowser();
+      reportScan();lastProgressAt=performance.now();await yieldToBrowser();
     }
-    if(!await ensureCandidateDetails(item)){stats.metadataMissing++;if(activeTagFilterCategories().length)stats.themeMetadataMissing++;continue;}
+    if(generation!==batchFillGeneration)return;
+    let detailsReady=false;
+    try{detailsReady=await ensureCandidateDetails(item,{allowRemote:!cacheOnlyFilterRefresh});}
+    catch(error){recordNimbusDiagnostic('candidate-core-metadata-error',`${id}: ${error?.message||error}`);}
+    if(!detailsReady){batchFillPendingIds.set(id,{item,reason:'theme'});continue;}
     if(generation!==batchFillGeneration)return;
     const needsRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
-    if(needsRelations){const ok=await ensureCandidateRelations(item);if(!ok){stats.metadataMissing++;stats.relationMetadataMissing++;continue;}}
-    if(generation!==batchFillGeneration)return;
-    const m=item.m;
-    if(activeTagFilterCategories().length&&(m._malPageMetadataUnavailable||!m._malPageMetadataLoaded)){stats.metadataMissing++;stats.themeMetadataMissing++;continue;}
-    if(needsRelations&&!m._relationsLoaded){stats.metadataMissing++;stats.relationMetadataMissing++;continue;}
-    if(!isEligibleCatalogAnime(m)){stats.filtered++;continue;}
-    if(!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){stats.filtered++;continue;}
-    currentBatchIds.push(id);currentIds.add(id);
-    if(item.recommendationTier==='fallback')stats.fallbackMatched++;
-    // Render the first card immediately, then update in small groups rather than
-    // rebuilding the full recommendation grid for every single match.
+    if(needsRelations){
+      let relationReady=false;
+      try{relationReady=await ensureCandidateRelations(item,{allowRemote:false});}catch{}
+      if(!relationReady){batchFillPendingIds.set(id,{item,reason:'relations'});continue;}
+    }
+    if(candidateFilterReadiness(item)!=='ready'){
+      batchFillPendingIds.set(id,{item,reason:activeTagFilterCategories().length?'theme':'relations'});continue;
+    }
+    evaluateReadyCandidate(item,currentIds,stats);
     if(currentBatchIds.length===1||currentBatchIds.length%16===0)render();
   }
-  if(generation!==batchFillGeneration) return;
+  if(generation!==batchFillGeneration)return;
   batchFillStats=stats;
+  syncBatchPendingCounters(stats);
+  reportScan();
   render();
-  if(currentBatchIds.length) $('#msg').textContent=stats.themeMetadataMissing>0
-    ? `Showing ${currentBatchIds.length} matches. Theme metadata is still missing for ${stats.themeMetadataMissing.toLocaleString()} other candidates; Nimbus will retry it.`
-    : cacheOnlyFilterRefresh&&stats.metadataMissing>0
-      ? `Showing ${currentBatchIds.length} matches. Nimbus is filling the local metadata cache in the background; more matches will appear as it finishes.`
+  const remaining=batchFillCursor<results.length;
+  if(currentBatchIds.length)$('#msg').textContent=batchFillPendingIds.size
+    ? `Showing ${currentBatchIds.length} matches. ${batchFillPendingIds.size.toLocaleString()} candidates are waiting for missing metadata; Nimbus will retry them without rescanning the catalogue.`
+    : remaining
+      ? `Showing ${currentBatchIds.length} recommendations. Nimbus is continuing through the remaining catalogue.`
       : `Showing ${currentBatchIds.length} recommendations from your saved MyAnimeList catalogue and Nimbus recommendations.`;
-  else if(stats.themeMetadataMissing>0) $('#msg').textContent=`Nimbus could not verify MAL Themes for ${stats.themeMetadataMissing.toLocaleString()} of ${stats.checked.toLocaleString()} candidates. This is incomplete metadata, not proof that no Fantasy + Isekai titles match. Nimbus will retry the missing theme data.`;
-  else if(stats.metadataMissing>0) $('#msg').textContent=candidateWarmupPromise
-    ? `Nimbus is still loading metadata for ${stats.metadataMissing.toLocaleString()} candidates. These are pending, not filter failures; results will update as metadata becomes available.`
-    : `Nimbus could not verify metadata for ${stats.metadataMissing.toLocaleString()} candidates. They were not counted as filter failures; Nimbus will retry unavailable data after its cooldown.`;
-  else if(stats.checked===0 && stats.dismissed) $('#msg').textContent='All available recommendations are currently hidden. Restore a title or series from Hidden Anime.';
-  else if(stats.checked>0 && stats.metadataMissing===stats.checked) $('#msg').textContent=`Nimbus ranked ${results.length.toLocaleString()} titles, but MyAnimeList did not return details for the ${stats.checked} candidates checked.`;
-  else if(stats.checked>0 && stats.filtered+stats.metadataMissing===stats.checked) $('#msg').textContent=`None of the ${stats.checked.toLocaleString()} checked titles passed the current filters. Clear filters or lower the release-year limit.`;
-  else if(results.length) $('#msg').textContent='No unseen anime are available in this batch. Press Refresh Anime for more recommendations.';
-  else $('#msg').textContent='No unseen anime matched the current filters. Try removing a filter or lowering the release-year limit.';
+  else if(batchFillPendingIds.size)$('#msg').textContent=`No results yet. ${batchFillPendingIds.size.toLocaleString()} candidates are waiting for metadata; the scan has checked ${stats.checked.toLocaleString()} unique titles and will resume when they are ready.`;
+  else if(stats.checked===0&&stats.dismissed)$('#msg').textContent='All available recommendations are currently hidden. Restore a title or series from Hidden Anime.';
+  else if(stats.checked>0&&stats.filtered===stats.checked)$('#msg').textContent=`None of the ${stats.checked.toLocaleString()} checked titles passed the current filters. Clear filters or lower the release-year limit.`;
+  else if(results.length)$('#msg').textContent='No more anime passed the current filters in the available catalogue. Press Refresh Anime to recalculate recommendations.';
+  else $('#msg').textContent='No unseen anime are available in the current catalogue.';
 }
 function scheduleVisibleBatchFill(nextBatch=false){
-  if(nextBatch){batchFillGeneration++;currentBatchIds=[];batchFillLastError=null;}
+  if(nextBatch){batchFillGeneration++;currentBatchIds=[];batchFillLastError=null;resetBatchFillTracking([]);}
   if(batchFillPromise){batchFillRequested=true;return batchFillPromise;}
   const run=async()=>{
     do{batchFillRequested=false;await fillVisibleBatch();}
@@ -2246,34 +2610,31 @@ async function hydrateCandidateDetailsFromCache(items=results.slice(0,RECOMMENDA
   });
 }
 async function warmRecommendationMetadata(items=results,target=120){
-  candidateWarmupItems=items;
+  if(candidateWarmupItems!==items){candidateWarmupItems=items;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();candidateWarmupAttemptsById=new Map();warmedRecommendationIds=new Set();}
   const available=Math.max(0,Array.isArray(items)?items.length:0);
   const requested=Math.min(available,Math.max(1,Number(target)||available));
   candidateWarmupTarget=Math.max(Math.min(candidateWarmupTarget,available),requested);
   if(candidateWarmupPromise){candidateWarmupRestartRequested=true;return candidateWarmupPromise;}
   const generation=candidateWarmupGeneration;
   const run=(async()=>{
-    const chunkSize=8;
-    let attemptedThisRun=0,cursor=0;
+    const chunkSize=6;
     const needThemes=activeTagFilterCategories().length>0;
     const needRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
-    const needsOptionalMetadata=needThemes||needRelations;
     const attemptLimit=Math.min(candidateWarmupTarget,candidateWarmupItems.length);
-    const candidateIsReady=item=>hasRequiredCandidateMetadata(item)&&(!needRelations||Boolean(item?.m?._relationsLoaded&&!hasUnresolvedSeasonRelationTypes(item)));
-    while(generation===candidateWarmupGeneration&&warmedRecommendationIds.size<candidateWarmupTarget&&attemptedThisRun<attemptLimit&&currentBatchIds.length<50){
+    const candidateIsReady=item=>candidateFilterReadiness(item)==='ready';
+    while(generation===candidateWarmupGeneration&&candidateWarmupCursor<attemptLimit&&currentBatchIds.length<50&&!document.hidden){
       const candidates=[];const now=Date.now();
-      while(cursor<candidateWarmupItems.length&&candidates.length<chunkSize){
-        const item=candidateWarmupItems[cursor++];
+      while(candidateWarmupCursor<attemptLimit&&candidates.length<chunkSize){
+        const item=candidateWarmupItems[candidateWarmupCursor++];
         const id=Number(item?.m?.idMal);
-        if(!Number.isSafeInteger(id)||id<=0||warmedRecommendationIds.has(id))continue;
-        if(Number(item?._warmupRetryAt||0)>now)continue;
-        if(candidateIsReady(item)){
-          item._noMetadata=false;item._metadataRetryAt=0;warmedRecommendationIds.add(id);continue;
-        }
+        if(!Number.isSafeInteger(id)||id<=0||candidateWarmupAttemptedIds.has(id))continue;
+        if(Number(item?._warmupRetryAt||0)>now){candidateWarmupAttemptedIds.add(id);continue;}
+        candidateWarmupAttemptedIds.add(id);
+        candidateWarmupAttemptsById.set(id,(candidateWarmupAttemptsById.get(id)||0)+1);
+        if(candidateIsReady(item)){item._noMetadata=false;item._metadataRetryAt=0;warmedRecommendationIds.add(id);batchFillPendingIds.delete(id);continue;}
         candidates.push(item);
       }
-      if(!candidates.length)break;
-      attemptedThisRun+=candidates.length;
+      if(!candidates.length){await yieldToBrowser();continue;}
       await Promise.all(candidates.map(async item=>{
         const id=Number(item.m.idMal);
         try{
@@ -2281,7 +2642,7 @@ async function warmRecommendationMetadata(items=results,target=120){
             const coreReady=await ensureCandidateDetails(item,{allowRemote:true});
             if(!coreReady){item._warmupRetryAt=Number(item._metadataRetryAt)||Date.now()+30000;return;}
           }
-          if(needThemes){
+          if(needThemes&&!hasRequiredCandidateMetadata(item)){
             const themesReady=await ensureCandidateThemes(item,{allowRemote:true});
             if(!themesReady){item._warmupRetryAt=Number(item.m?._malPageMetadataRetryAt)||Date.now()+60000;return;}
           }
@@ -2291,32 +2652,38 @@ async function warmRecommendationMetadata(items=results,target=120){
           }
           if(!candidateIsReady(item))return;
           item._noMetadata=false;item._metadataRetryAt=0;item._metadataLoading=false;
-          warmedRecommendationIds.add(id);delete item._warmupError;delete item._warmupRetryAt;
-        }catch(error){item._warmupRetryAt=Date.now()+15000;item._warmupError=error?.message||'Metadata unavailable';}
+          warmedRecommendationIds.add(id);batchFillPendingIds.delete(id);delete item._warmupError;delete item._warmupRetryAt;
+        }catch(error){item._warmupRetryAt=Date.now()+30000;item._warmupError=error?.message||'Metadata unavailable';}
       }));
       if(generation!==candidateWarmupGeneration)break;
-      // Every newly completed metadata slice gets another local recommendation pass.
-      // This is required on the first load too; previously it only happened after a filter change.
-      if(needsOptionalMetadata&&currentBatchIds.length<50){
-        batchFillRequested=true;
-        if(!batchFillPromise)void scheduleVisibleBatchFill();
-      }
+      syncBatchPendingCounters(batchFillStats);
+      batchFillRequested=true;
+      if(!batchFillPromise)void scheduleVisibleBatchFill();
       await yieldToBrowser();
     }
   })().catch(error=>console.warn('Background recommendation metadata warm-up stopped; it can resume when Nimbus is visible again.',error))
     .finally(()=>{
       candidateWarmupPromise=null;
       if(candidateWarmupRestartRequested){candidateWarmupRestartRequested=false;void warmRecommendationMetadata(candidateWarmupItems,candidateWarmupTarget);return;}
-      const needsOptionalMetadata=activeTagFilterCategories().length>0||['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
-      // Expand progressively on both first load and filter refresh until the grid is full
-      // or every available candidate has been checked. Never prefetch all metadata eagerly.
-      if(needsOptionalMetadata&&currentBatchIds.length<50&&candidateWarmupTarget<candidateWarmupItems.length){
-        const nextTarget=Math.min(candidateWarmupItems.length,candidateWarmupTarget+RECOMMENDATION_METADATA_WARMUP_BATCH);
-        void warmRecommendationMetadata(candidateWarmupItems,nextTarget);
-      }else if(needsOptionalMetadata&&currentBatchIds.length<50&&warmedRecommendationIds.size){
-        // Retry one more local pass after all metadata currently available has settled.
-        batchFillRequested=true;
-        if(!batchFillPromise)void scheduleVisibleBatchFill();
+      if(currentBatchIds.length<50&&candidateWarmupCursor<candidateWarmupItems.length){
+        const nextTarget=Math.min(candidateWarmupItems.length,Math.max(candidateWarmupTarget,candidateWarmupCursor)+RECOMMENDATION_METADATA_WARMUP_BATCH);
+        if(nextTarget>candidateWarmupTarget)void warmRecommendationMetadata(candidateWarmupItems,nextTarget);
+      }else if(currentBatchIds.length<50&&batchFillPendingIds.size&&candidateWarmupCursor>=candidateWarmupItems.length){
+        const retryable=[...batchFillPendingIds.values()].map(entry=>entry.item).filter(item=>{
+          const id=Number(item?.m?.idMal);
+          return id>0&&(candidateWarmupAttemptsById.get(id)||0)<3;
+        });
+        if(retryable.length&&!candidateWarmupRetryTimer){
+          candidateWarmupRetryTimer=setTimeout(()=>{
+            candidateWarmupRetryTimer=0;
+            if(document.hidden||currentBatchIds.length>=50)return;
+            candidateWarmupItems=retryable;
+            candidateWarmupCursor=0;
+            candidateWarmupAttemptedIds=new Set();
+            candidateWarmupTarget=retryable.length;
+            void warmRecommendationMetadata(retryable,retryable.length);
+          },60000);
+        }
       }
     });
   run.generation=generation;candidateWarmupPromise=run;return run;
@@ -2325,11 +2692,13 @@ async function load(user,isRefresh=false){
   clearLegacyShownHistory(user);
   cacheOnlyFilterRefresh=false;
   candidateWarmupGeneration++;
-  candidateWarmupTarget=120;
+  candidateWarmupTarget=120;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();
   candidateWarmupItems=[];
+  if(candidateWarmupRetryTimer){clearTimeout(candidateWarmupRetryTimer);candidateWarmupRetryTimer=0;}
+  candidateWarmupAttemptsById=new Map();
   warmedRecommendationIds=new Set();
-  results=[];resultsById.clear();currentBatchIds=[];seen=new Set();completed=new Set();completedTv=new Set();completedAnimeRows=[];completedSequelDiscoveryPromise=null;completedSequelDiscoveryUser='';batchFillGeneration++;
-  metadataBatchIndex=0;filterCatalogKey='';filterCatalogPromise=null;nimbusTrainedIds=new Set();activeTasteVector={vector:new Map(),profileTitles:0};batchFillLastError=null;batchFillStats={checked:0,metadataMissing:0,themeMetadataMissing:0,relationMetadataMissing:0,filtered:0,previouslyShown:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
+  results=[];resultsById.clear();resultsOrderById.clear();currentBatchIds=[];resetBatchFillTracking([]);seen=new Set();completed=new Set();completedTv=new Set();completedAnimeRows=[];completedSequelDiscoveryPromise=null;completedSequelDiscoveryUser='';batchFillGeneration++;
+  metadataBatchIndex=0;filterCatalogKey='';filterCatalogResolvedKey='';filterCatalogRetryAt=0;filterCatalogPromise=null;nimbusTrainedIds=new Set();activeTasteVector={vector:new Map(),profileTitles:0};batchFillLastError=null;batchFillStats={checked:0,metadataMissing:0,themeMetadataMissing:0,relationMetadataMissing:0,filtered:0,previouslyShown:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
   renderDrawer();
   const username=String(user||'').trim();
   if(!/^[A-Za-z0-9_-]{1,32}$/.test(username)) throw new Error('Enter a valid public MyAnimeList username.');
@@ -2356,11 +2725,25 @@ async function load(user,isRefresh=false){
     recommendationScanStats.processed=sources.length;
     recommendationScanInProgress=false;
     const needsOptionalMetadata=activeTagFilterCategories().length>0||['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
-    // For theme/season filters, let the bounded metadata queue enrich candidates in
-    // the background while the first fill uses only cached data. This prevents a
-    // slow MAL page from serially blocking the first recommendations.
     cacheOnlyFilterRefresh=needsOptionalMetadata;
-    if(needsOptionalMetadata)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+    // Resolve selected themes from cached MAL taxonomy/category indexes before scanning.
+    // This avoids requesting the individual MAL page for every one of ~6,000 candidates.
+    const needsThemeIndex=activeTagFilterCategories().length>0;
+    const needsRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
+    let themeIndexTask=null;
+    if(needsThemeIndex){
+      // Let the first local pass run immediately. A full MAL category membership
+      // index is assembled in the background, then pending IDs are re-evaluated once.
+      themeIndexTask=loadFilterMatchedMALCandidates();
+      themeIndexTask.then(complete=>{
+        if(!complete)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+        if(needsRelations)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+        batchFillRequested=true;
+        if(!batchFillPromise)void scheduleVisibleBatchFill();
+      }).catch(error=>recordNimbusDiagnostic('mal-category-index-error',error?.message||error));
+    }else if(needsRelations){
+      void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+    }
     await scheduleVisibleBatchFill(isRefresh);
     renderDrawer();
     if(ranked.total && currentBatchIds.length && !batchFillLastError){
@@ -2660,37 +3043,42 @@ function queueFilterRefresh(){
   if(filterRefreshTimer)clearTimeout(filterRefreshTimer);
   filterRefreshTimer=setTimeout(()=>{filterRefreshTimer=0;refreshCurrentBatchForFilters();},140);
 }
-function refreshCurrentBatchForFilters() {
+async function refreshCurrentBatchForFilters(){
   cacheOnlyFilterRefresh=true;
-  // Revisit the ranked pool for the newly selected metadata requirements. Existing
-  // IndexedDB records are reused; missing themes/relations are hydrated by the expanding
-  // background queue until 50 matches are found or the eligible candidate pool is exhausted.
-  candidateWarmupGeneration++;
-  candidateWarmupTarget=0;
+  candidateWarmupGeneration++;candidateWarmupTarget=0;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();
   warmedRecommendationIds=new Set();
   if(candidateWarmupPromise)candidateWarmupRestartRequested=true;
   const activeFilterKey=currentCategoryFilterKey();
-  if(activeFilterKey!==filterCatalogKey)clearServerFilterMatches();
+  if(activeFilterKey!==filterCatalogKey){clearServerFilterMatches();filterCatalogResolvedKey='';filterCatalogRetryAt=0;}
   batchFillLastError=null;
-  batchFillStats={checked:0,metadataMissing:0,themeMetadataMissing:0,relationMetadataMissing:0,filtered:0,previouslyShown:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
-  const hidden = dismissed();
-  const byId = new Map(results.map(item => [Number(item.m.idMal), item]));
-  const retained = currentBatchIds.filter(id => {
-    const item = byId.get(Number(id));
-    if (!item || hidden.has(Number(id)) || !hasCoreCandidateMetadata(item)) return false;
+  const hidden=dismissed();
+  const byId=new Map(results.map(item=>[Number(item.m.idMal),item]));
+  const retained=currentBatchIds.filter(id=>{
+    const item=byId.get(Number(id));
+    if(!item||hidden.has(Number(id))||!hasCoreCandidateMetadata(item))return false;
     if(!hasRequiredCandidateMetadata(item))return false;
     if(['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]))&&!item.m._relationsLoaded)return false;
-    return matchesSelectedCategories(item.m) && formatMatches(item.m) && releaseYearMatches(item.m);
+    return matchesSelectedCategories(item.m)&&formatMatches(item.m)&&releaseYearMatches(item.m);
   });
-  currentBatchIds = retained;
+  currentBatchIds=retained;
   batchFillGeneration++;
+  resetBatchFillTracking(retained);
   render();
-  if (recommendationScanInProgress) updateRecommendationProgress('Applying filters');
-  scheduleVisibleBatchFill();
-  // Basic genres/formats/year are already present in the permanent catalogue.
-  // Only theme or relation filters need a bounded background metadata warm-up.
-  if(activeTagFilterCategories().length||['sequel','multiseason'].some(key=>isFilterActive(formatStates[key])))
-    void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+  if(recommendationScanInProgress)updateRecommendationProgress('Applying filters');
+  const needsThemeIndex=activeTagFilterCategories().length>0;
+  const needsRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
+  if(needsThemeIndex){
+    const indexTask=loadFilterMatchedMALCandidates();
+    void indexTask.then(complete=>{
+      if(!complete||needsRelations)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+      batchFillRequested=true;
+      if(!batchFillPromise)void scheduleVisibleBatchFill();
+    });
+    scheduleVisibleBatchFill();
+  }else{
+    scheduleVisibleBatchFill();
+    if(needsRelations)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+  }
 }
 function render() {
   // Hidden Anime suppresses an individual title or every MAL-linked title in its franchise.
@@ -2751,20 +3139,32 @@ function render() {
     const rating=document.createElement('div'); rating.className='rating'; const score=m.averageScore?(m.averageScore/10).toFixed(1):null;
     if(score){const star=document.createElement('span');star.className='rating-star';star.textContent='★';const value=document.createElement('span');value.className='rating-value';value.textContent=score;const outof=document.createElement('span');outof.className='rating-outof';outof.textContent='/10';rating.append(star,value,outof);}else rating.textContent='Not rated';
     cardhead.append(h);
-    if(m._recommendationSource==='new-mal-catalogue' && item.recommendationTier!=='fallback'){
-      const sourcePill=document.createElement('span');sourcePill.className='recommendation-source-pill';sourcePill.textContent='NEW';sourcePill.title='Recent or upcoming MyAnimeList title outside the trained model catalogue';cardhead.append(sourcePill);
+    const recommendationSource=String(item.recommendationSource||m._recommendationSource||'');
+    let sourceInfo;
+    if(item.recommendationTier==='fallback'){
+      sourceInfo={kind:'supplement',symbol:'+',label:'Supplementary system',title:'Supplementary recommendation — added to complete the list. It still matches your active filters.'};
+    }else if(recommendationSource==='trained-model'){
+      sourceInfo={kind:'neural',symbol:'N',label:'Neural network',title:'Neural recommendation — ranked by the trained Nimbus model.'};
+    }else if(recommendationSource==='new-mal-hybrid'){
+      sourceInfo={kind:'hybrid',symbol:'N+A',label:'Neural + algorithm',title:'Hybrid recommendation — ranked by the trained neural model and Nimbus content algorithm.'};
+    }else if(recommendationSource==='completed-sequel-discovery'){
+      sourceInfo={kind:'algorithm',symbol:'A',label:'Recommendation algorithm',title:'Algorithm recommendation — discovered from your completed anime and linked MAL seasons.'};
+    }else{
+      sourceInfo={kind:'algorithm',symbol:'A',label:'Recommendation algorithm',title:'Algorithm recommendation — ranked using your MAL profile, genres, themes, studio and catalogue quality data.'};
     }
+    const sourcePill=document.createElement('span');sourcePill.className=`recommendation-source-pill source-${sourceInfo.kind}`;
+    sourcePill.textContent=sourceInfo.symbol;sourcePill.title=sourceInfo.title;sourcePill.setAttribute('role','img');sourcePill.setAttribute('aria-label',sourceInfo.label);cardhead.append(sourcePill);
     cardhead.append(rating);
     const genres=document.createElement('div');genres.className='genres';
     const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
     const matchedFormatLabels=window.NimbusCatalog.matchingFormatKeys(m,completedTv)
       .filter(key=>formatStates[key]==='include')
       .map(key=>FORMATS.find(item=>item.key===key)?.label).filter(Boolean);
-    for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;pill.title=`Matches ${label} filter`;genres.append(pill);}
+    for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;genres.append(pill);}
     const releaseYear=Number(m.startDate?.year);
-    if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title='Release year';genres.append(yearPill);}
+    if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;genres.append(yearPill);}
     const allPills=[...(m.genres||[]),...(m.tags||[]),...(m.demographics||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
-    if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;genres.append(pill);}}
+    if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);genres.append(pill);}}
     else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';genres.append(pill);}
     const actions=document.createElement('div');actions.className='actions';
     const detailBtn=document.createElement('button');detailBtn.type='button';detailBtn.className='detail-btn';detailBtn.title='Show description';detailBtn.setAttribute('aria-label','Show description');detailBtn.setAttribute('aria-expanded','false');
@@ -2905,6 +3305,7 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `MAL Client ID configured: ${health?String(Boolean(health.malApiConfigured)):'unknown'}`,
     `Catalogue provider: ${health?.catalogueProvider||'unknown'}`,
     `Cloud catalogue storage binding: ${health?String(Boolean(health.catalogueStoreConfigured)):'unknown'}`,
+    `Cloud catalogue free-tier cooldown: ${nimbusCatalogQuotaCooldownUntil()?new Date(nimbusCatalogQuotaCooldownUntil()).toISOString():'inactive'}`,
     `Worker marker: ${health?.workerMarker||'unknown'}`,
     `Recommendation provider: ${health?.recommendationProvider||'unknown'}`,
     `Metadata provider: ${health?.metadataProvider||'unknown'}`,
@@ -2979,6 +3380,13 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `Primary model/content shortlist: ${diagNumber(recommendationScanStats.primaryCandidates)} (limit ${PRIMARY_RECOMMENDATION_POOL_LIMIT})`,
     `Fallback catalogue candidates: ${diagNumber(recommendationScanStats.fallbackCandidates)}`,
     `Fallback candidates checked in current batch: ${diagNumber(batchFillStats.fallbackChecked)}`,
+    `Persistent fill cursor: ${diagNumber(batchFillCursor)} / ${diagNumber(results.length)}`,
+    `Unique candidate IDs scanned this filter generation: ${diagNumber(batchFillScannedIds.size)}`,
+    `Candidates deferred for metadata: ${diagNumber(batchFillPendingIds.size)}`,
+    `Candidate metadata warm-up cursor: ${diagNumber(candidateWarmupCursor)} / ${diagNumber(candidateWarmupItems.length)}`,
+    `Candidate metadata warm-up attempted IDs: ${diagNumber(candidateWarmupAttemptedIds.size)}`,
+    `MAL category membership index key: ${filterCatalogKey||'none'}`,
+    `MAL category membership task: ${filterCatalogPromise?'RUNNING':filterCatalogResolvedKey===filterCatalogKey&&filterCatalogKey?'COMPLETE':'idle'}`, 
     `Metadata warm-up progress: ${diagNumber(warmedRecommendationIds.size)} / ${diagNumber(candidateWarmupTarget)} candidates ready`,
     `Fallback titles included in current batch: ${diagNumber(batchFillStats.fallbackMatched)}`,
     `Candidates with unresolved metadata: ${diagNumber(batchFillStats.metadataMissing)}`,
@@ -3084,7 +3492,7 @@ function validateBackupSetting(key, value) {
   const prefix = SETTINGS_KEY_PREFIXES.find(item => key.startsWith(item));
   if (!prefix || key.length <= prefix.length) return false;
   if (prefix === 'nimbus-anime-default-exclusions-v1:' || prefix === 'nimbus-anime-format-defaults-v1:') return Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
-  if (prefix === 'nimbus-anime-min-release-year:') return Number.isInteger(Number(value)) && Number(value) >= OLDEST_ANIME_YEAR && Number(value) <= CURRENT_YEAR;
+  if (prefix === 'nimbus-anime-min-release-year:') return Number.isInteger(Number(value)) && Number(value) >= OLDEST_ANIME_YEAR && Number(value) <= MAX_RELEASE_YEAR;
   let parsed;
   try { parsed = JSON.parse(value); } catch { return false; }
   if (prefix === 'nimbus-discovery-dismissed:' || prefix === 'nimbus-anime-plan-to-watch:') {

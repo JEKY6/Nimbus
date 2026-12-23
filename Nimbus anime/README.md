@@ -1,6 +1,6 @@
-# Nimbus Anime 89
+# Nimbus Anime 93
 
-Nimbus 89 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
+Nimbus 92 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
 Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudflare SQLite catalogue stores only anime with MAL mean **6.0 or higher** and MAL status **Finished Airing**. The first build uses the trained model mapping and monthly refresh adds up to **10,000** newly discovered, finished titles that meet the score threshold. Existing saved titles are not rescored. The expanded v5 feed is refreshed once after upgrading from the previous 5,500-title catalogue. A one-time migration removes older non-finished catalogue entries.
 
@@ -112,3 +112,15 @@ The Wrangler Worker name is set to `nimbus`, matching the Cloudflare Workers Bui
 ## Nimbus 89 catalogue recovery
 
 If the Cloudflare Durable Object catalogue is temporarily unavailable, Nimbus continues recommendations from the permanent local IndexedDB catalogue already saved on the device. It records the cloud error in Diagnostics and automatically retries cloud synchronization on a later page load/refresh. The Worker now returns structured errors for Durable Object initialization failures and SQLite exceptions instead of an opaque HTTP 500. The frontend and Worker version checks are aligned at 89.
+
+
+## Nimbus 92 MAL category scan and quota handling
+
+The Isekai / Genre membership scan previously asked the Worker for pages up to 120, while the Worker silently clamped every page above 20 back to page 20. This caused the browser to read the same final page repeatedly and the category index never completed. The Worker now accepts pages 1–150, matching the browser's hard cap of 150 pages (up to 7,500 category entries). The browser uses a new `genre-membership-v3` IndexedDB key, so incomplete v2 indexes from the old clamp are not reused. Partial v3 indexes are saved every five pages and resume after temporary errors. Reaching the 150-page ceiling is recorded as a capped terminal result instead of looping.
+
+The browser also detects the Durable Objects free-tier row-limit error and pauses cloud catalogue requests until the next UTC daily reset. Existing IndexedDB catalogue data remains available and recommendation scans continue locally during that cooldown. This avoids repeated failing status requests; it does not increase Cloudflare's free-tier quota. Cloudflare's scheduled task and the existing Durable Object binding / SQLite migration are unchanged.
+
+
+## Release-year filter — upcoming year support
+
+The Release year slider includes the upcoming calendar year as a selectable minimum. In 2026, the slider reaches 2027; in later years it rolls forward to include the next calendar year automatically. Saved settings and imported backups accept that next-year value. This only changes the filter range; it does not make unreleased or currently airing titles eligible, because the catalogue still requires MAL status Finished Airing.

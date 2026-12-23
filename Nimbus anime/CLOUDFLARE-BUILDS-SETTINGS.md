@@ -1,4 +1,4 @@
-# Cloudflare Builds settings — Nimbus Anime 89
+# Cloudflare Builds settings — Nimbus Anime 93
 
 - Production branch: `main`
 - Root directory: the Nimbus project folder containing `wrangler.jsonc`
@@ -36,7 +36,7 @@ No Worker schema or Cloudflare binding changes are required. The model bridge ex
 
 
 ## Nimbus 87
-Deploy the complete `nimbus88` folder with `npm run deploy`. The Worker name matches the Workers Builds target `nimbus`. The `NIMBUS_CATALOG` binding, `NimbusCatalogStore` SQLite Durable Object class, and existing `v1` migration are unchanged. No new Cloudflare secret is required. The Worker now verifies the request's own origin rather than a hard-coded workers.dev hostname.
+Deploy from the project folder containing `wrangler.jsonc` with `npm run deploy`. The Worker name matches the Workers Builds target `nimbus`. The `NIMBUS_CATALOG` binding, `NimbusCatalogStore` SQLite Durable Object class, and existing `v1` migration are unchanged. No new Cloudflare secret is required. The Worker now verifies the request's own origin rather than a hard-coded workers.dev hostname.
 
 
 ## v87 in-memory performance limits
@@ -55,3 +55,15 @@ Deploy the complete `nimbus88` folder with `npm run deploy`. The Worker name mat
 ## Nimbus 89 catalogue error reporting
 
 The Worker wraps Durable Object invocation and SQLite request handling in structured error responses. If the cloud catalogue fails, the browser continues using a previously saved IndexedDB catalogue and reports the cloud error in System Diagnostics. No Durable Object binding, class, migration, or Cron Trigger changes are introduced.
+
+
+## Nimbus 92 category scan repair
+
+No Cloudflare binding or migration changes are required. The Worker now accepts MyAnimeList genre pages through page 150, matching the browser's bounded category index. The frontend cache namespace is `genre-membership-v3`; old incomplete v2 page indexes are intentionally ignored. Partial indexes persist every five pages and resume after temporary failures. The hard cap is 150 pages / up to 7,500 category IDs to prevent unbounded scans.
+
+If the Durable Objects free-tier row limit is reached, the browser records a cooldown until the next UTC daily reset and uses its saved IndexedDB catalogue in the meantime. This is a client-side fallback only; it does not clear or expand Cloudflare's quota.
+
+
+## Nimbus 92 release-year range
+
+No Cloudflare settings or migrations change. The release-year slider includes the upcoming calendar year, allowing 2027 to be selected during 2026. The maximum advances automatically each year. This does not bypass the Finished Airing catalogue requirement.
