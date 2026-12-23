@@ -1,6 +1,6 @@
-# Nimbus Anime 60
+# Nimbus Anime 67
 
-Nimbus is a browser-based anime recommender using a trained collaborative model when its four model files are present, plus a MyAnimeList catalogue feed for recent releases. Anime catalogue/profile data comes directly from the official MyAnimeList API v2 and MAL pages; Nimbus does not use AniList, Jikan, Tenrai or Sprout.
+Nimbus is a browser-based anime recommender using a trained collaborative model when its four model files are present, plus a MyAnimeList catalogue feed for recent releases. Anime catalogue/profile data comes directly from the official MyAnimeList API v2 and MAL pages. Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback; Nimbus does not use AniList, Jikan or Sprout.
 
 ## Automatic catalogue preload
 
@@ -36,7 +36,7 @@ npm install
 npm run check
 ```
 
-## Nimbus 60: recommendations for new titles
+## Nimbus 65: recommendations for new titles
 - The trained model (`site/model/nimbus-model.bin`) knows 6,000 titles with ratings up to early 2025. New titles are scored by the same model through a content bridge (`bridge.bin`, `bridge-config.json`, `nimbus-algo.js`).
 - The bridge turns MyAnimeList genres, studios, format, mean score and episode count of any title into model rows. It runs in the browser in about 0.1 s for 1,230 titles and nothing is retrained. Each monthly catalogue refresh is picked up automatically.
 - Measured on known titles treated as unknown (`site/model/evaluation-new-titles.json`): NDCG@10 0.158 (MAL score only: 0.079, genre profile: 0.066, random: 0.008). The ratings predicted for new titles are not used because they were not better than a content average.
@@ -52,3 +52,28 @@ npm run check
 - The catalogue is kept in IndexedDB and refreshed about once a month.
 - Work runs only while the page is open in a browser tab. A static site cannot keep working after the tab is closed.
 - Working with the tab in the background: delays use a small timer worker, a Web Lock is held while Nimbus is busy (Chrome then does not freeze the tab), and an interrupted model download is retried up to 3 times. Browsers can still pause hidden tabs in power-saving mode; if that happens the work continues when you return to the tab.
+
+## Nimbus 65: speed, progress and what is saved
+- One search shows one overall bar: preparing (0-15%) and finding recommendations (15-100%). The text under the bar shows found/50 and "X of Y candidates checked", where Y is the number of candidates the scan can reach.
+- MAL theme pages are fetched only while a theme/demographic filter is on, in parallel with the API call, and are paused for 10 minutes after 3 failures. Before this, every new title waited for that page (up to 12 s) one after the other.
+- Anime details are saved on the device permanently (IndexedDB `nimbus-anime-model-cache-v6`) and are fetched only the first time a title is checked. The 1,500-title catalogue is saved there too and refreshed about once a month. Deploying a new build does not touch this data. It disappears only if the database name is changed, the browser data is cleared, or a different address (domain) is opened. Never rename the database.
+
+
+## Nimbus 65: local-first recommendation filtering
+
+Nimbus now treats MyAnimeList metadata as a local search index after it has been fetched once.
+The recent 1,500-title catalogue is copied into the existing IndexedDB detail store without replacing richer records. Trained-model candidates hydrate from that store when available.
+
+The first recommendation search still fetches missing metadata, but it uses larger bounded batches. As soon as the ranked candidate pool exists, Nimbus starts enriching the next 120 candidates in the background while the first 50-result fill is running. It fetches only the metadata types currently needed: anime details, optional themes/demographics, and sequel/prequel relations. Each successful record is kept in IndexedDB. Requests are shared between the visible fill and warm-up so one anime is not fetched twice concurrently.
+
+Changing a genre, theme, format, sequel or release-year filter is local-only: Nimbus scans the ranked results and the cached metadata. It does not call MAL taxonomy or anime-detail endpoints during a filter-only refresh. If a candidate's required metadata has not arrived yet, it is skipped temporarily; background warm-up progressively adds it to the local pool and refreshes the visible batch. On a filter change, the warm-up revisits the ranked pool and may enrich up to 600 candidates, stopping once 50 matches are ready. Theme metadata that MAL refuses to provide is not treated as an empty successful result and is not repeatedly downloaded on every filter click. Relation requests are also shared when the visible search and background warm-up overlap.
+
+The initial warm-up is bounded to 120 ranked candidates. After a filter change it can expand to 600, but stops early once 50 matching results are ready. It works in small batches in the background rather than delaying filter interaction.
+
+
+## Nimbus 67: trailer playback
+- Trailer metadata is requested only when the user opens a trailer, through `/api/trailer/{malId}`.
+- The Worker first checks the matching MyAnimeList video page and extracts YouTube promo IDs.
+- If MAL has no usable promo or its video page is unavailable, the Worker falls back to Tenrai's `GET /v1/anime/{id}/videos` endpoint and reads only `data.promo`; episode videos and music videos are ignored.
+- Trailer metadata is cached for six hours. Tenrai is not used for catalogue, profile, filtering or recommendation data.
+- YouTube embedding is attempted only when the provider marks the video embeddable; an external YouTube link remains available. If no verified trailer is found, Nimbus offers a title-based YouTube trailer search rather than inventing a video ID.

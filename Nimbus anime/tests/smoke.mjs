@@ -8,12 +8,13 @@ const catalogSource = await readFile(new URL('../site/catalog-normalize.js', imp
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 const workerSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const wranglerConfig = JSON.parse(await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8'));
 const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 60/);
+assert.match(html, /Number\(payload\?\.version\) !== 67/);
 assert.match(html, /MAL_RECENT_CATALOG_LIMIT=1500/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /if\(Number\(m\.averageScore\|\|0\)<MAL_RECENT_MIN_SCORE\)/);
@@ -23,30 +24,50 @@ assert.match(html, /currentBatchIds\.length<50/);
 assert.match(html, /persistentCatalog/);
 assert.match(html, /tx\.oncomplete=\(\)=>resolve\(true\)/);
 assert.match(html, /requestPersistentStorageOnInteraction/);
-assert.match(html, /rows.length<50/);
-assert.match(html, /mal-genre-page:/);
+assert.match(html, /warmRecommendationMetadata/);
+assert.match(html, /hydrateCandidateDetailsFromCache/);
+assert.match(html, /cacheOnlyFilterRefresh=true/);
+assert.match(html, /async function ensureCandidateRelations\(item,\{allowRemote=false\}=\{\}\)/);
+assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'relation metadata is warmed in the background');
+assert.match(html, /void warmRecommendationMetadata\(results,600\)/, 'filter warm-up can expand far enough to find 50 matches');
+assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
+assert.match(html, /const needRelations=Boolean\(formatStates\.sequel\|\|formatStates\.multiseason\|\|formatStates\.unwatchedsequel\)/);
+assert.match(html, /_malPageMetadataRetryAt:Math\.max\(Date\.now\(\)\+24\*60\*60\*1000,pageScrapePausedUntil\)/, 'unavailable theme metadata is cached with a retry time');
+assert.match(html, /const pagePaused=Boolean\(includeThemes&&Date\.now\(\)<=pageScrapePausedUntil&&\(!tagAttempted\|\|retryTagMetadata\)\)/, 'global MAL page pause must not trigger repeated requests');
+const loadFunction = html.match(/async function load\(user,isRefresh=false\)\{([\s\S]*?)\n\}\n\nfunction matchesSelectedCategories/)?.[1] || '';
+assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') >= 0, 'candidate warm-up starts as soon as recommendations are ranked');
+assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') < loadFunction.indexOf('await scheduleVisibleBatchFill(isRefresh)'), 'warm-up starts concurrently with the first 50-result fill');
 assert.match(html, /mal-relations:/);
-assert.match(html, /_serverResolvedCategories/);
 assert.match(html, /hasRequiredCandidateMetadata\(item\)&&!item\?\._noMetadata/);
 assert.doesNotMatch(html, /slice\(0,300\)/, 'all up-to-1500 recent titles must remain available to filters');
-assert.match(html, /a blocked page must never prevent an otherwise valid anime card from loading/i);
+assert.match(html, /Core MAL details are stored independently from optional Themes\/Demographics/i);
 assert.match(html, /parseMALPageMetadata/);
 assert.match(html, /new-mal-catalogue/);
-assert.match(html, /requestMALCatalog\('\/taxonomy'\)/);
-assert.match(html, /`\/genre\/\$\{option\.id\}\?\$\{query\}`/);
+const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
+assert.match(localFilterFn, /Remote taxonomy scans are deliberately disabled/);
+assert.doesNotMatch(localFilterFn, /requestMALCatalog|fetch\(/, 'filter refresh must not make MAL network requests');
 assert.match(html, /\/api\/mal-page\//);
-assert.doesNotMatch(html, /jikan\.lucashdo|Jikan Edge|AniList|Sprout|Tenrai/i);
+assert.doesNotMatch(html, /jikan\.lucashdo|Jikan Edge|AniList|Sprout/i);
+assert.match(html, /fetch\(`\/api\/trailer\//, 'the player loads trailers through the dedicated Worker route');
+assert.match(html, /showTrailerSearchFallback/, 'a YouTube search fallback remains available when no embeddable trailer exists');
 assert.doesNotMatch(html, /MAL API Client ID|malClientId|malClientForm/i);
 assert.match(readme, /official MyAnimeList API v2/i);
 assert.match(readme, /MAL_CLIENT_ID/);
 assert.match(readme, /1,500 newest released anime/i);
-assert.match(readme, /Nimbus does not use AniList, Jikan, Tenrai or Sprout/i);
+assert.match(readme, /Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback/i);
+assert.match(readme, /Tenrai is not used for catalogue, profile, filtering or recommendation data/i);
 assert.match(html, /const MAL_CACHE_TTL_MS = Number.MAX_SAFE_INTEGER/);
 assert.match(html, /const MAL_CATALOG_TTL_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(workerSource, /MAL_RECENT_CATALOG_TTL = 2332800/);
 assert.match(workerSource, /mean >= 6 && releasedAt > 0 && releasedAt <= now/);
 assert.match(workerSource, /MAL_ANIME_PAGE_TTL = 2592000/);
-assert.equal(packageJson.version, '60.0.0');
+assert.match(workerSource, /function parseMALVideoPage/);
+assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
+assert.match(workerSource, /async function handleAnimeTrailers/);
+assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
+assert.equal(packageJson.version, '67.0.0');
+assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
+assert.equal(wranglerConfig.vars, undefined, 'MAL_CLIENT_ID must remain a Cloudflare secret, not a plain config variable');
 
 // Normalizer exports and official MAL API v2 object shapes.
 await import('../site/catalog-normalize.js');
@@ -138,7 +159,17 @@ try {
       if (url.pathname === '/anime/999') {
         return new Response('<div><span class="dark_text">Genres:</span> <a>Action</a></div><div><span class="dark_text">Themes:</span> <a>Isekai</a></div><div><span class="dark_text">Demographics:</span> <a>Shounen</a></div>', { status: 200, headers: { 'Content-Type': 'text/html' } });
       }
+      if (url.pathname === '/anime/9901/video') {
+        return new Response('<iframe title="Official Trailer" src="https://www.youtube.com/embed/abcdefghijk"></iframe>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+      }
+      if (url.pathname === '/anime/9902/video') {
+        return new Response('<html><body>No video listed</body></html>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+      }
       throw new Error(`Unexpected MAL website request: ${url.href}`);
+    }
+    if (url.hostname === 'api.tenrai.org') {
+      assert.equal(url.pathname, '/v1/anime/9902/videos');
+      return new Response(JSON.stringify({ data: { promo: [{ title: 'Tenrai official promo', trailer: { youtube_id: 'zyxwvutsrqp', url: 'https://www.youtube.com/watch?v=zyxwvutsrqp', embeddable: false, images: { maximum_image_url: 'https://img.example/trailer.jpg' } } }] } }), { status: 200, headers: { 'Content-Type': 'application/json' } });
     }
     if (url.hostname === 'api.myanimelist.net') {
       apiCalls.push({ url, headers: new Headers(init.headers || {}) });
@@ -170,7 +201,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 60);
+  assert.equal(payload.version, 67);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -193,6 +224,22 @@ try {
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-page/999'), env);
   assert.equal(response.status, 200);
   assert.match(await response.text(), /Themes:/);
+
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/trailer/9901'), env);
+  assert.equal(response.status, 200);
+  payload = await response.json();
+  assert.equal(payload.source, 'MyAnimeList');
+  assert.equal(payload.promos[0].videoUrl, 'https://www.youtube.com/watch?v=abcdefghijk');
+
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/trailer/9902'), env);
+  assert.equal(response.status, 200);
+  payload = await response.json();
+  assert.equal(payload.source, 'Tenrai fallback');
+  assert.equal(payload.promos[0].embeddable, false);
+  assert.equal(payload.promos[0].videoUrl, 'https://www.youtube.com/watch?v=zyxwvutsrqp');
+
+  // The Tenrai main trailer is also supported as a fallback if /videos has no promo rows.
+  assert.match(workerSource, /\/anime\/\$\{id\}\/full/);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime/999/relations'), env);
   assert.equal(response.status, 200);
@@ -234,7 +281,7 @@ try {
 // Hybrid scorer: trained model + content bridge for titles outside the 6,000-title catalogue.
 {
   const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  for (const needle of ['backgroundSafeWait', 'nimbus-background-work', 'nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
+  for (const needle of ['npDetail', 'pageScrapePausedUntil', 'scanTotal', 'backgroundSafeWait', 'nimbus-background-work', 'nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
   const dir = new URL('../site/model/', import.meta.url);
   const J = (f) => JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8'));
   const ab = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
@@ -253,4 +300,4 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 60 smoke tests passed.');
+console.log('Nimbus 67 smoke tests passed.');

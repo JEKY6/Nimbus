@@ -1,11 +1,13 @@
-// Nimbus Anime 60 — Cloudflare Worker.
-// Public MAL profile import + official MAL API v2 catalogue + MAL website taxonomy pages.
+// Nimbus Anime 67 — Cloudflare Worker.
+// Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-60';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-67';
+const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
+const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const ALLOWED_ORIGIN = 'https://jolly-cloud-642c.lalikjakub613.workers.dev';
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/60.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/67.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -187,7 +189,7 @@ async function malApiFetch(path, params, env) {
     let response;
     try {
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/60.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/67.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -343,6 +345,124 @@ async function handleMALAnimePage(id) {
     }
   });
 }
+
+function extractYouTubeId(value) {
+  const raw = String(value || '').replace(/\\u002F/gi, '/').replace(/\\\//g, '/').replace(/&amp;/gi, '&');
+  const patterns = [
+    /(?:youtube(?:-nocookie)?\.com\/(?:embed|shorts|live)\/)([A-Za-z0-9_-]{11})/i,
+    /youtube\.com\/watch\?[^\s"'<>]*?\bv=([A-Za-z0-9_-]{11})/i,
+    /youtu\.be\/([A-Za-z0-9_-]{11})/i
+  ];
+  for (const pattern of patterns) { const match = raw.match(pattern); if (match) return match[1]; }
+  return /^[A-Za-z0-9_-]{11}$/.test(raw) ? raw : '';
+}
+function parseMALVideoPage(html) {
+  const source = String(html || '')
+    .replace(/\\u002F/gi, '/')
+    .replace(/\\\//g, '/')
+    .replace(/\\u003D/gi, '=')
+    .replace(/\\u0026/gi, '&')
+    .replace(/&amp;/gi, '&');
+  const found = new Map();
+  const patterns = [
+    /(?:youtube(?:-nocookie)?\.com\/(?:embed|shorts|live)\/)([A-Za-z0-9_-]{11})/gi,
+    /youtube\.com\/watch\?[^\s"'<>]*?\bv=([A-Za-z0-9_-]{11})/gi,
+    /youtu\.be\/([A-Za-z0-9_-]{11})/gi
+  ];
+  for (const pattern of patterns) {
+    let match;
+    while ((match = pattern.exec(source)) !== null) {
+      const videoId = match[1];
+      if (found.has(videoId)) continue;
+      const snippet = source.slice(Math.max(0, match.index - 1100), Math.min(source.length, match.index + 220));
+      const titleMatch = snippet.match(/(?:data-title|aria-label|title)\s*=\s*(["'])([^"']{2,160})\1/i);
+      let title = titleMatch?.[2] || `Trailer ${found.size + 1}`;
+      title = cleanHtmlText(title).slice(0, 160) || `Trailer ${found.size + 1}`;
+      found.set(videoId, {
+        title,
+        videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+        imageUrl: `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`,
+        embeddable: true,
+        source: 'MyAnimeList'
+      });
+      if (found.size >= 8) return [...found.values()];
+    }
+  }
+  return [...found.values()];
+}
+function normalizeTenraiPromo(entry, index) {
+  const trailer = entry?.trailer || entry?.video || entry || {};
+  const videoId = extractYouTubeId(trailer?.youtube_id || trailer?.youtubeId || trailer?.embed_url || trailer?.url);
+  if (!videoId) return null;
+  const image = trailer?.images || {};
+  return {
+    title: cleanHtmlText(trailer?.title || entry?.title || `Trailer ${index + 1}`).slice(0, 160),
+    videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    imageUrl: String(image?.maximum_image_url || image?.large_image_url || image?.medium_image_url || image?.image_url || image?.small_image_url || `https://img.youtube.com/vi/${videoId}/hqdefault.jpg`),
+    embeddable: trailer?.embeddable !== false,
+    source: 'Tenrai'
+  };
+}
+async function fetchMALTrailerPromos(id) {
+  const response = await fetch(`${MAL_SITE_ORIGIN}/anime/${id}/video`, {
+    headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': MAL_LIST_USER_AGENT },
+    signal: AbortSignal.timeout(8000),
+    cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
+  });
+  if (!response.ok) throw new Error(`MAL video page returned HTTP ${response.status}.`);
+  return parseMALVideoPage(await response.text());
+}
+async function fetchTenraiTrailerPromos(id) {
+  // Tenrai exposes both a video collection and a single main trailer on its full anime record.
+  // Try the collection first, then the full record, because some entries only have trailer metadata there.
+  const requestJson = async (path) => {
+    const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/67.0 (trailer lookup)' },
+      signal: AbortSignal.timeout(8000),
+      cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
+    });
+    if (!response.ok) throw new Error(`Tenrai trailer endpoint returned HTTP ${response.status}.`);
+    return response.json();
+  };
+  let videosError = '';
+  try {
+    const payload = await requestJson(`/anime/${id}/videos`);
+    const data = payload?.data || payload;
+    const rows = Array.isArray(data?.promo) ? data.promo : Array.isArray(data?.promos) ? data.promos : [];
+    const promos = rows.map(normalizeTenraiPromo).filter(Boolean).slice(0, 8);
+    if (promos.length) return promos;
+  } catch (error) { videosError = error?.message || 'Tenrai video list failed.'; }
+
+  try {
+    const payload = await requestJson(`/anime/${id}/full`);
+    const data = payload?.data || payload;
+    const mainTrailer = normalizeTenraiPromo(data?.trailer, 0);
+    if (mainTrailer) return [mainTrailer];
+  } catch (error) {
+    if (!videosError) videosError = error?.message || 'Tenrai full anime lookup failed.';
+  }
+  if (videosError) throw new Error(videosError);
+  return [];
+}
+async function handleAnimeTrailers(id) {
+  if (!Number.isSafeInteger(id) || id <= 0) return json({ message: 'A valid MAL anime ID is required.', promos: [] }, 400);
+  return maybeCached(`anime-trailers-v1-${id}`, TRAILER_CACHE_TTL, async () => {
+    let malError = '';
+    try {
+      const promos = await fetchMALTrailerPromos(id);
+      if (promos.length) return json({ promos, source: 'MyAnimeList' }, 200, { 'Cache-Control': `public, max-age=${TRAILER_CACHE_TTL}` });
+      malError = 'MyAnimeList did not list a YouTube trailer for this anime.';
+    } catch (error) { malError = error?.message || 'MyAnimeList trailer lookup failed.'; }
+
+    try {
+      const promos = await fetchTenraiTrailerPromos(id);
+      if (promos.length) return json({ promos, source: 'Tenrai fallback', fallback: true, malMessage: malError }, 200, { 'Cache-Control': `public, max-age=${TRAILER_CACHE_TTL}` });
+      return json({ promos: [], source: 'none', message: 'No trailer was listed by MyAnimeList or its trailer fallback.', malMessage: malError }, 200, { 'Cache-Control': `public, max-age=${Math.min(TRAILER_CACHE_TTL, 3600)}` });
+    } catch (error) {
+      return json({ promos: [], source: 'none', message: 'Could not retrieve trailer information from MyAnimeList or the fallback provider.', malMessage: malError, fallbackMessage: error?.message || 'Trailer fallback unavailable.' }, 200, { 'Cache-Control': 'public, max-age=900' });
+    }
+  });
+}
 function allowedCatalogPath(path) {
   return path === '/recent' || path === '/taxonomy'
     || /^\/genre\/\d+$/.test(path)
@@ -439,7 +559,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 60,
+        version: 67,
         recommendationProvider: 'Nimbus trained collaborative model + recent MAL catalogue content ranking',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',
@@ -451,6 +571,10 @@ export default {
     } else if (url.pathname === '/api/mal-page' || url.pathname.startsWith('/api/mal-page/')) {
       const match = url.pathname.match(/^\/api\/mal-page\/(\d+)$/);
       response = match ? await handleMALAnimePage(Number(match[1])) : json({ message: 'Invalid anime ID.' }, 400);
+    } else if (url.pathname.startsWith('/api/trailer/')) {
+      const match = url.pathname.match(/^\/api\/trailer\/(\d+)$/);
+      response = request.method !== 'GET' ? json({ message: 'Method not allowed.', promos: [] }, 405, { Allow: 'GET, OPTIONS' })
+        : match ? await handleAnimeTrailers(Number(match[1])) : json({ message: 'Invalid anime ID.', promos: [] }, 400);
     } else if (url.pathname === '/api/mal-catalog' || url.pathname.startsWith('/api/mal-catalog/')) {
       response = await handleMalCatalog(request, url, env);
     } else {
