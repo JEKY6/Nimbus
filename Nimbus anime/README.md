@@ -1,6 +1,6 @@
-# Nimbus Anime 87
+# Nimbus Anime 89
 
-Nimbus 87 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
+Nimbus 89 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
 Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudflare SQLite catalogue stores only anime with MAL mean **6.0 or higher** and MAL status **Finished Airing**. The first build uses the trained model mapping and monthly refresh adds up to **10,000** newly discovered, finished titles that meet the score threshold. Existing saved titles are not rescored. The expanded v5 feed is refreshed once after upgrading from the previous 5,500-title catalogue. A one-time migration removes older non-finished catalogue entries.
 
@@ -8,7 +8,7 @@ Formats & Seasons now use the same three-state controls as Genres & Themes: grey
 
 Display names prefer the English title. If MAL has no English title, Nimbus falls back to the main/romanized title instead of dropping the anime.
 
-Deploy the full package to the existing Cloudflare Worker `jolly-cloud-642c`. The `MAL_CLIENT_ID` fallback remains embedded in `src/index.js`; no dashboard secret is required. The catalogue is sourced through the official MyAnimeList API v2. Cloudflare Cron Triggers continue the cloud catalogue build and monthly refresh while the website is closed.
+Deploy the full package to the Cloudflare Worker `nimbus`, matching the Cloudflare Workers Builds target name and the deployed address `https://nimbus.lalikjakub613.workers.dev`. The `MAL_CLIENT_ID` fallback remains embedded in `src/index.js`; no dashboard secret is required. The catalogue is sourced through the official MyAnimeList API v2. Cloudflare Cron Triggers continue the cloud catalogue build and monthly refresh while the website is closed.
 
 Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback. Tenrai is not used for catalogue, profile, filtering or recommendation data.
 
@@ -102,3 +102,13 @@ Diagnostics now exposes live fill counters while recommendations are being prepa
 - Made metadata batch loading exception-safe so `_metadataLoading` is always cleared and transient errors can be retried.
 - Candidate scanning now yields for a visible animation frame with a timer fallback, reducing UI jank while processing large result sets.
 - System Diagnostics exposes memory cache sizes and supported-browser long-task observations.
+
+
+## Nimbus 88 deployment identity
+
+The Wrangler Worker name is set to `nimbus`, matching the Cloudflare Workers Builds deployment target. This removes the prior `jolly-cloud-642c` versus `nimbus` name-mismatch warning. The existing `NIMBUS_CATALOG` Durable Object binding, `NimbusCatalogStore` SQLite class, `v1` migration, and one-minute Cron Trigger are unchanged. The built-in MAL Client ID fallback remains in `src/index.js`.
+
+
+## Nimbus 89 catalogue recovery
+
+If the Cloudflare Durable Object catalogue is temporarily unavailable, Nimbus continues recommendations from the permanent local IndexedDB catalogue already saved on the device. It records the cloud error in Diagnostics and automatically retries cloud synchronization on a later page load/refresh. The Worker now returns structured errors for Durable Object initialization failures and SQLite exceptions instead of an opaque HTTP 500. The frontend and Worker version checks are aligned at 89.

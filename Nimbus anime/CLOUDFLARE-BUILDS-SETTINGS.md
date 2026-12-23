@@ -1,4 +1,4 @@
-# Cloudflare Builds settings — Nimbus Anime 87
+# Cloudflare Builds settings — Nimbus Anime 89
 
 - Production branch: `main`
 - Root directory: the Nimbus project folder containing `wrangler.jsonc`
@@ -6,7 +6,7 @@
 - Deploy command: `npm run deploy`
 - The Wrangler config creates the SQLite-backed `NimbusCatalogStore` Durable Object through migration `v1` and enables a one-minute Cron Trigger. No R2 bucket, KV namespace, or dashboard MAL secret is required.
 - The public MAL Client ID fallback is included in `src/index.js`.
-- Production workers.dev address remains `https://jolly-cloud-642c.lalikjakub613.workers.dev`.
+- Production workers.dev address is `https://nimbus.lalikjakub613.workers.dev`. Wrangler now uses the matching Worker name `nimbus`, so Workers Builds no longer needs to override the configured name.
 
 ## v82 model-ID scanner and expanded catalogue
 
@@ -36,7 +36,7 @@ No Worker schema or Cloudflare binding changes are required. The model bridge ex
 
 
 ## Nimbus 87
-Deploy the complete `nimbus87` folder with `npm run deploy`. This is a same-Worker replacement; it retains the existing `jolly-cloud-642c` Durable Object name and SQLite migration. No new Cloudflare secret is required. The Worker now verifies the request's own origin rather than a hard-coded workers.dev hostname.
+Deploy the complete `nimbus88` folder with `npm run deploy`. The Worker name matches the Workers Builds target `nimbus`. The `NIMBUS_CATALOG` binding, `NimbusCatalogStore` SQLite Durable Object class, and existing `v1` migration are unchanged. No new Cloudflare secret is required. The Worker now verifies the request's own origin rather than a hard-coded workers.dev hostname.
 
 
 ## v87 in-memory performance limits
@@ -45,3 +45,13 @@ Deploy the complete `nimbus87` folder with `npm run deploy`. This is a same-Work
 - Metadata batch loading clears per-item loading flags in `finally`, including on unexpected storage/network errors, and records the error for diagnostics.
 - Candidate scanning yields through a visible animation frame where supported, with a timed fallback for hidden/background tabs.
 - System Diagnostics reports in-memory cache sizes and browser long tasks when the PerformanceObserver API supports them.
+
+
+## Nimbus 88 deployment name alignment
+
+`wrangler.jsonc` now declares `name: "nimbus"`, matching the name Cloudflare Workers Builds reported in the deployment log. This removes the warning that previously overrode `jolly-cloud-642c` with `nimbus`. No new binding, Durable Object migration, Cron Trigger, or MAL dashboard secret is introduced.
+
+
+## Nimbus 89 catalogue error reporting
+
+The Worker wraps Durable Object invocation and SQLite request handling in structured error responses. If the cloud catalogue fails, the browser continues using a previously saved IndexedDB catalogue and reports the cloud error in System Diagnostics. No Durable Object binding, class, migration, or Cron Trigger changes are introduced.

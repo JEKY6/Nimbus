@@ -15,7 +15,7 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 87/);
+assert.match(html, /Number\(payload\?\.version\) !== 89/);
 assert.match(html, /requestNimbusCatalog/);
 assert.match(html, /recommendationStarted:false/, 'recommendation progress state is tracked across idle gaps');
 assert.match(html, /Recommendations ready/, 'the home progress area stays visible and reports a ready state after completion');
@@ -138,8 +138,12 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '87.0.0');
-assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
+assert.equal(packageJson.version, '89.0.0');
+assert.equal(wranglerConfig.name, 'nimbus', 'match the Cloudflare Workers Builds target name and workers.dev hostname');
+assert.equal(wranglerConfig.durable_objects.bindings[0].name, 'NIMBUS_CATALOG', 'keep the production catalogue binding');
+assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore', 'keep the existing SQLite Durable Object class');
+assert.deepEqual(wranglerConfig.migrations[0].new_sqlite_classes, ['NimbusCatalogStore'], 'do not change the existing Durable Object migration');
+assert.deepEqual(wranglerConfig.triggers.crons, ['* * * * *'], 'keep the existing scheduled catalogue sync');
 assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
 assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
 assert.match(workerSource, /export class NimbusCatalogStore/);
@@ -176,6 +180,10 @@ assert.match(html, /window\.addEventListener\('unhandledrejection'/, 'unhandled 
 assert.match(html, /filter\(\(\[key\]\)=>key==='search'\|\|key==='fill'\)/, 'home progress only renders recommendation work');
 assert.doesNotMatch(html, /Nimbus is preparing its anime database automatically/, 'catalogue build progress is not shown on the home page');
 assert.match(html, /requestNimbusCatalog\('\/status'/, 'Cloudflare catalogue status is read from the Worker');
+assert.match(html, /nimbusCatalogueSource='local-indexeddb-fallback'/, 'recommendations continue from the permanent local catalogue when Cloudflare status fails');
+assert.match(html, /Cloud catalog unavailable; using/, 'offline local-catalogue fallback is recorded for diagnostics');
+assert.match(workerSource, /NIMBUS_CATALOG_DO_EXCEPTION/, 'Durable Object initialization errors are returned as structured diagnostics');
+assert.match(workerSource, /NIMBUS_CATALOG_SQL_ERROR/, 'SQLite runtime errors are returned as structured diagnostics');
 assert.match(html, /nimbusModelDiagnostics=\{state:'ready',itemCount:Number\(config\?\.num_items\)/, 'neural model coverage comes from the model config');
 assert.match(html, /navigator\.storage\?\.estimate/, 'browser storage usage is reported when supported');
 assert.match(html, /void refreshNimbusDiagnostics\(\)/, 'diagnostics refresh automatically when the hamburger menu opens');
@@ -441,7 +449,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 87);
+  assert.equal(payload.version, 89);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -725,6 +733,49 @@ try {
   assert.equal(tickCalled, true);
 }
 
+// A Durable Object initialization/fetch exception is surfaced as a structured catalogue error, not opaque HTTP 500.
+{
+  const failingNamespace = {
+    idFromName() { return 'global'; },
+    get() { return { async fetch() { throw new Error('test sqlite class migration failure'); } }; }
+  };
+  const originalError = console.error;
+  try {
+    console.error = () => {};
+    const response = await worker.fetch(new Request('https://nimbus.workers.dev/api/catalog/status'), { NIMBUS_CATALOG: failingNamespace });
+    assert.equal(response.status, 503);
+    const payload = await response.json();
+    assert.equal(payload.code, 'NIMBUS_CATALOG_DO_EXCEPTION');
+    assert.match(payload.detail, /test sqlite class migration failure/);
+  } finally { console.error = originalError; }
+}
+
+// SQLite exceptions thrown inside the Durable Object return a structured error body.
+{
+  const database = new DatabaseSync(':memory:');
+  const sql = {
+    exec(query, ...bindings) {
+      if (/SELECT COUNT\(\*\) AS count.*FROM anime_catalog/i.test(query)) throw new Error('test sqlite read failure');
+      const statement = database.prepare(query);
+      if (/^\s*SELECT\b/i.test(query)) return { toArray: () => statement.all(...bindings) };
+      return statement.run(...bindings);
+    }
+  };
+  const store = new NimbusCatalogStore({ storage: { sql } }, {});
+  const originalError = console.error;
+  try {
+    console.error = () => {};
+    const response = await store.fetch(new Request('https://catalog.internal/status'));
+    assert.equal(response.status, 500);
+    const payload = await response.json();
+    assert.equal(payload.code, 'NIMBUS_CATALOG_SQL_ERROR');
+    assert.match(payload.detail, /test sqlite read failure/);
+  } finally {
+    console.error = originalError;
+    database.close();
+  }
+}
+
 
 // Hybrid scorer: trained model + content bridge for titles outside the 6,000-title catalogue.
 {
@@ -774,4 +825,4 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 87 smoke tests passed.');
+console.log('Nimbus 89 smoke tests passed.');

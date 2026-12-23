@@ -1,15 +1,15 @@
-// Nimbus Anime 87 — Cloudflare Worker.
+// Nimbus Anime 89 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-87';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-89';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/87.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/89.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -193,7 +193,7 @@ async function malApiFetch(path, params, env, onAttempt = null, maxAttempts = 4)
     try {
       if (typeof onAttempt === 'function') await onAttempt();
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/87.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/89.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -420,7 +420,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/87.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/89.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -972,29 +972,41 @@ export class NimbusCatalogStore {
   }
 
   async fetch(request) {
-    const url = new URL(request.url);
-    if (url.pathname === '/tick' && request.method === 'POST') return json(await this.tick());
-    if (url.pathname === '/status' && request.method === 'GET') return json(this.readStatus(), 200, { 'Cache-Control': 'no-store' });
-    if (url.pathname === '/catalog' && request.method === 'GET') {
-      const status = this.readStatus();
-      if (!status.catalogAvailable) return json({ ...status, data: [], ready: status.ready }, 202, { 'Cache-Control': 'no-store' });
-      const limit = Math.max(1, Math.min(500, Number(url.searchParams.get('limit')) || 500));
-      const offset = Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0));
-      const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
-      const countRow = since
-        ? this.sql.exec('SELECT COUNT(*) AS count FROM anime_catalog WHERE added_at > ?', since).toArray()[0]
-        : this.sql.exec('SELECT COUNT(*) AS count FROM anime_catalog').toArray()[0];
-      const query = since
-        ? this.sql.exec('SELECT payload FROM anime_catalog WHERE added_at > ? ORDER BY added_at ASC, mal_id ASC LIMIT ? OFFSET ?', since, limit + 1, offset).toArray()
-        : this.sql.exec('SELECT payload FROM anime_catalog ORDER BY release_date DESC, mal_id DESC LIMIT ? OFFSET ?', limit + 1, offset).toArray();
-      const hasMore = query.length > limit;
-      const rows = query.slice(0, limit).map(row => { try { return JSON.parse(row.payload); } catch { return null; } }).filter(Boolean);
+    try {
+      const url = new URL(request.url);
+      if (url.pathname === '/tick' && request.method === 'POST') return json(await this.tick());
+      if (url.pathname === '/status' && request.method === 'GET') return json(this.readStatus(), 200, { 'Cache-Control': 'no-store' });
+      if (url.pathname === '/catalog' && request.method === 'GET') {
+        const status = this.readStatus();
+        if (!status.catalogAvailable) return json({ ...status, data: [], ready: status.ready }, 202, { 'Cache-Control': 'no-store' });
+        const limit = Math.max(1, Math.min(500, Number(url.searchParams.get('limit')) || 500));
+        const offset = Math.max(0, Math.min(100000, Number(url.searchParams.get('offset')) || 0));
+        const since = Math.max(0, Number(url.searchParams.get('since')) || 0);
+        const countRow = since
+          ? this.sql.exec('SELECT COUNT(*) AS count FROM anime_catalog WHERE added_at > ?', since).toArray()[0]
+          : this.sql.exec('SELECT COUNT(*) AS count FROM anime_catalog').toArray()[0];
+        const query = since
+          ? this.sql.exec('SELECT payload FROM anime_catalog WHERE added_at > ? ORDER BY added_at ASC, mal_id ASC LIMIT ? OFFSET ?', since, limit + 1, offset).toArray()
+          : this.sql.exec('SELECT payload FROM anime_catalog ORDER BY release_date DESC, mal_id DESC LIMIT ? OFFSET ?', limit + 1, offset).toArray();
+        const hasMore = query.length > limit;
+        const rows = query.slice(0, limit).map(row => { try { return JSON.parse(row.payload); } catch { return null; } }).filter(Boolean);
+        return json({
+          ready: status.ready, catalogAvailable: true, data: rows, hasMore, nextOffset: hasMore ? offset + rows.length : null,
+          meta: { ...status, filteredCount: Number(countRow?.count) || 0, minimumMean: 6 }
+        }, 200, { 'Cache-Control': 'public, max-age=300' });
+      }
+      return json({ message: 'Unknown internal catalogue route.' }, 404);
+    } catch (error) {
+      const detail = String(error?.message || error || 'Unknown SQLite failure').replace(/\s+/g, ' ').slice(0, 500);
+      console.error('NimbusCatalogStore SQLite operation failed:', error);
       return json({
-        ready: status.ready, catalogAvailable: true, data: rows, hasMore, nextOffset: hasMore ? offset + rows.length : null,
-        meta: { ...status, filteredCount: Number(countRow?.count) || 0, minimumMean: 6 }
-      }, 200, { 'Cache-Control': 'public, max-age=300' });
+        message: 'Nimbus catalogue SQLite operation failed.',
+        code: 'NIMBUS_CATALOG_SQL_ERROR',
+        errorName: String(error?.name || 'Error'),
+        detail,
+        durableObjectClass: 'NimbusCatalogStore'
+      }, 500);
     }
-    return json({ message: 'Unknown internal catalogue route.' }, 404);
   }
 }
 
@@ -1032,17 +1044,46 @@ export default {
     let response;
     if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
-      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 87 package.' }, 503);
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 89 package.' }, 503);
       else {
-        const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
-        const internalPath = url.pathname.endsWith('/status') ? '/status' : `/catalog${url.search}`;
-        response = await stub.fetch(`https://catalog.internal${internalPath}`, { method: 'GET' });
+        try {
+          const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
+          const internalPath = url.pathname.endsWith('/status') ? '/status' : `/catalog${url.search}`;
+          response = await stub.fetch(`https://catalog.internal${internalPath}`, { method: 'GET' });
+          if (!response.ok && response.status >= 500) {
+            const upstream = await response.clone().json().catch(() => ({}));
+            if (!upstream?.code) {
+              const body = await response.clone().text().catch(() => '');
+              console.error('Nimbus catalogue Durable Object returned a server error:', response.status, body.slice(0, 500));
+              response = json({
+                message: 'Nimbus cloud catalogue storage returned a server error.',
+                code: 'NIMBUS_CATALOG_DO_HTTP_ERROR',
+                upstreamStatus: response.status,
+                upstreamMessage: String(body || 'The Durable Object returned an empty error response.').slice(0, 500),
+                workerVersion: 89,
+                durableObjectClass: 'NimbusCatalogStore'
+              }, 503);
+            }
+          }
+        } catch (error) {
+          const detail = String(error?.message || error || 'Unknown Durable Object failure').replace(/\s+/g, ' ').slice(0, 500);
+          console.error('Nimbus catalogue Durable Object request failed:', error);
+          response = json({
+            message: 'Nimbus cloud catalogue storage could not be opened.',
+            code: 'NIMBUS_CATALOG_DO_EXCEPTION',
+            errorName: String(error?.name || 'Error'),
+            detail,
+            workerVersion: 89,
+            durableObjectClass: 'NimbusCatalogStore',
+            binding: 'NIMBUS_CATALOG'
+          }, 503);
+        }
       }
     } else if (url.pathname === '/api/health' && request.method === 'GET') {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 87,
+        version: 89,
         recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
         catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
         catalogueStoreConfigured: Boolean(env?.NIMBUS_CATALOG),

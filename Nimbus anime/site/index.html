@@ -523,7 +523,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '87.0.0';
+const NIMBUS_BUILD_VERSION = '89.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -850,11 +850,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 87) {
-    throw new Error('Nimbus 87 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 89) {
+    throw new Error('Nimbus 89 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 87 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 89 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -990,6 +990,8 @@ const MAL_PERMANENT_CATALOG_STORE = 'persistentCatalog';
 const MAL_CATALOG_META_STORE = 'catalogMeta';
 let recentCatalogReadyPromise = null;
 let recentCatalogSyncPromise = null;
+let nimbusCatalogueSource = 'not loaded';
+let nimbusCatalogueFallbackReason = '';
 const memoryPersistentCatalog = new Map();
 let memoryPersistentCatalogState = null;
 // Keep the lightweight permanent catalogue in memory for the lifetime of the page.
@@ -1459,7 +1461,8 @@ async function requestNimbusCatalog(path,{timeout=30000}={}){
   catch(error){const message=error?.name==='TimeoutError'?'Nimbus cloud catalogue took too long to respond.':'Could not reach the Nimbus cloud catalogue.';recordNimbusApiCall('Cloud catalogue',endpoint,0,performance.now()-started,message);throw new Error(message);}
   let payload={};try{payload=await response.json();}catch{}
   if((response.ok||response.status===202)&&payload&&typeof payload==='object'&&!payload.error){recordNimbusApiCall('Cloud catalogue',endpoint,response.status,performance.now()-started);return payload;}
-  const message=payload?.message||`Nimbus cloud catalogue returned HTTP ${response.status}.`;
+  const diagnosticDetail=payload?.detail||payload?.upstreamMessage||'';
+  const message=`${payload?.message||`Nimbus cloud catalogue returned HTTP ${response.status}.`}${payload?.code?` [${payload.code}]`:''}${diagnosticDetail?` ${diagnosticDetail}`:''}`;
   recordNimbusApiCall('Cloud catalogue',endpoint,response.status,performance.now()-started,message);
   throw new Error(message);
 }
@@ -1748,12 +1751,36 @@ async function loadRecentMALCatalog(){
   recentCatalogReadyPromise=(async()=>{
     const stored=await readPersistentCatalog();
     const usableStoredItems=sortPersistentCatalog(stored.items);
-    const status=await requestNimbusCatalog('/status',{timeout:15000});
+    let status;
+    try {
+      status=await requestNimbusCatalog('/status',{timeout:15000});
+    } catch(error) {
+      if(!usableStoredItems.length)throw error;
+      nimbusCatalogueSource='local-indexeddb-fallback';
+      nimbusCatalogueFallbackReason=String(error?.message||error).slice(0,500);
+      recordNimbusDiagnostic('cloud-catalog-fallback',`Cloud catalog unavailable; using ${usableStoredItems.length} locally saved anime. ${nimbusCatalogueFallbackReason}`);
+      console.warn('Nimbus cloud catalogue is unavailable; continuing with the permanent local IndexedDB catalogue.',error);
+      return usableStoredItems;
+    }
     const lastSync=Number(stored.meta?.lastSyncedAt)||0;
     const remoteUpdated=Number(status.lastUpdatedAt)||0;
     if(!status.catalogAvailable||!usableStoredItems.length||remoteUpdated>lastSync){
-      return await syncPersistentMALCatalog();
+      try {
+        const synced=await syncPersistentMALCatalog();
+        nimbusCatalogueSource='cloud-synced-indexeddb';
+        nimbusCatalogueFallbackReason='';
+        return synced;
+      } catch(error) {
+        if(!usableStoredItems.length)throw error;
+        nimbusCatalogueSource='local-indexeddb-fallback';
+        nimbusCatalogueFallbackReason=String(error?.message||error).slice(0,500);
+        recordNimbusDiagnostic('cloud-catalog-fallback',`Cloud catalogue sync failed; retaining ${usableStoredItems.length} locally saved anime. ${nimbusCatalogueFallbackReason}`);
+        console.warn('Nimbus cloud catalogue sync failed; retaining the locally saved IndexedDB catalogue.',error);
+        return usableStoredItems;
+      }
     }
+    nimbusCatalogueSource='local-indexeddb';
+    nimbusCatalogueFallbackReason='';
     return usableStoredItems;
   })().finally(()=>{recentCatalogReadyPromise=null;});
   return recentCatalogReadyPromise;
@@ -1866,14 +1893,16 @@ async function fetchNimbusRecommendationsInner(sources){
   recommendationScanStats.newTitles=newItems.length;
   recommendationScanStats.profileMetadata=taste.profileTitles;
   recommendationScanStats.modelAvailable=Boolean(modelBundle);recommendationScanStats.hybridExtended=hybridExtended;
-  recommendationScanStats.catalogueUnavailable=Boolean(catalogueError);
+  recommendationScanStats.catalogueUnavailable=Boolean(catalogueError||nimbusCatalogueFallbackReason);
+  recommendationScanStats.catalogueSource=nimbusCatalogueSource;
+  recommendationScanStats.catalogueFallbackReason=nimbusCatalogueFallbackReason;
   recommendationScanStats.completedAt=Date.now();
   renderDiagnosticsLive();
   if(!results.length){
-    if(catalogueError)throw new Error(`The trained-model files are not uploaded and the MyAnimeList public catalogue is unavailable: ${catalogueError.message}`);
+    if(catalogueError||nimbusCatalogueFallbackReason)throw new Error(`No recommendations could be built because the catalogue is unavailable. Local source: ${nimbusCatalogueSource}. ${catalogueError?.message||nimbusCatalogueFallbackReason}`);
     throw new Error('No new MyAnimeList titles or trained-model recommendations were available.');
   }
-  return {total:results.length,modelCount:modelItems.length,newCount:newItems.length,primaryCount:recommendationScanStats.primaryCandidates,fallbackCount:recommendationScanStats.fallbackCandidates,modelAvailable:Boolean(modelBundle),profileMetadata:taste.profileTitles,catalogueUnavailable:Boolean(catalogueError)};
+  return {total:results.length,modelCount:modelItems.length,newCount:newItems.length,primaryCount:recommendationScanStats.primaryCandidates,fallbackCount:recommendationScanStats.fallbackCandidates,modelAvailable:Boolean(modelBundle),profileMetadata:taste.profileTitles,catalogueUnavailable:Boolean(catalogueError||nimbusCatalogueFallbackReason),catalogueSource:nimbusCatalogueSource,catalogueFallbackReason:nimbusCatalogueFallbackReason};
 }
 async function requestMALAnimeMetadata(id){return fetchMALAnimeDetail(id);}
 async function loadCandidateMetadataBatch(targetItem){
@@ -2961,6 +2990,8 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `Profile metadata titles: ${diagNumber(recommendationScanStats.profileMetadata)}`,
     `Hybrid extension titles: ${diagNumber(recommendationScanStats.hybridExtended)}`,
     `Catalogue unavailable during scan: ${String(Boolean(recommendationScanStats.catalogueUnavailable))}`,
+    `Recommendation catalogue source: ${nimbusCatalogueSource}`,
+    `Catalogue offline fallback reason: ${safeDiagnosticError(nimbusCatalogueFallbackReason)||'none'}`,
     `Visible recommendation count: ${typeof currentBatchIds!=='undefined'?currentBatchIds.length:0}`,
     `All ranked results in memory: ${typeof results!=='undefined'?results.length:0}`,
     `Last recommendation error: ${safeDiagnosticError(nimbusLastLoadError)||'none'}`,
