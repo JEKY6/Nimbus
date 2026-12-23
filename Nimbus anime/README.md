@@ -1,69 +1,43 @@
-# Nimbus Anime 73
+# Nimbus Anime 83
 
-Nimbus is a browser-based anime recommender using a trained collaborative model and a local-first MyAnimeList catalogue. MAL supplies catalogue/profile data through the official MyAnimeList API v2. Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback. AniList, Jikan and Sprout are not used.
+Nimbus 83 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
-## Cloud catalogue — built automatically
+Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudflare SQLite catalogue stores only anime with MAL mean **6.0 or higher** and MAL status **Finished Airing**. The first build uses the trained model mapping and monthly refresh adds up to **10,000** newly discovered, finished titles that meet the score threshold. Existing saved titles are not rescored. The expanded v5 feed is refreshed once after upgrading from the previous 5,500-title catalogue. A one-time migration removes older non-finished catalogue entries.
 
-Nimbus 73 preserves the server-side SQLite Durable Object and a Cloudflare Cron Trigger. After deployment, Cloudflare starts building the catalogue even when the website is closed. It reads the 6,000 MAL IDs in `site/model/anime-mapping.json`, walks MyAnimeList's `favorite` ranking in batches, and stores only matching anime with MAL mean **6.0 or higher**. Anime below 6 and anime without a score are not stored.
+Formats & Seasons now use the same three-state controls as Genres & Themes: grey = no filter, green = include, red = exclude. Every green format and season selection is a required condition (AND), just like Genres & Themes. Because an anime title has one media format, selecting TV and OVA as green at the same time intentionally yields no matches until one selection is changed to grey or red. Multiple green season facets can match together when a title satisfies all of them. Any red selection rejects a title. The default format states remain TV Series included, Movies / OVAs / ONAs / Specials / Music Videos excluded, and season-related filters neutral.
 
-The initial scan is resumable. Each Cron run processes a small number of MAL ranking pages and saves its offset and results in Durable Object SQLite storage. Temporary MAL/API errors pause the job and are retried automatically. The `* * * * *` Cron runs every minute; once the catalogue is ready it stays idle except for the monthly check.
+Display names prefer the English title. If MAL has no English title, Nimbus falls back to the main/romanized title instead of dropping the anime.
 
-After the first database build, Cloudflare checks for new releases about once every 30 days. It uses the existing MAL seasonal feed, adds only unseen anime rated 6.0 or higher, and never rechecks or replaces existing records if their score later changes. New records are kept in the same cloud database.
+Deploy the full package to the existing Cloudflare Worker `jolly-cloud-642c`. The `MAL_CLIENT_ID` fallback remains embedded in `src/index.js`; no dashboard secret is required. The catalogue is sourced through the official MyAnimeList API v2. Cloudflare Cron Triggers continue the cloud catalogue build and monthly refresh while the website is closed.
 
-## Browser cache and recommendations
+Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback. Tenrai is not used for catalogue, profile, filtering or recommendation data.
 
-When Nimbus opens, it automatically checks the server catalogue and downloads any missing rows into the existing IndexedDB database `nimbus-anime-model-cache-v6`. The first full download happens once per browser/device. Later visits use IndexedDB. Monthly additions are downloaded as a small delta. Search, genre/format filters and core content ranking use the local records; MAL API is not queried for the full candidate pool on each search.
-
-The local catalogue includes the fields used by the content bridge and standard filtering: MAL ID, titles, cover URL, synopsis, score, rank/popularity, release date/season, format, status, genres, source, studios, episode count and broadcast data. Themes/demographics and full franchise relation graphs remain optional enriched data: the app can request them from MAL when those filters or franchise hiding need them, then cache them locally.
-
-The trained model maps 6,000 MAL IDs. Its predictions are filtered against the score-qualified catalogue, so titles below 6.0 and unscored titles are not recommended through the model path either.
-
-## Background behavior and limits
-
-- Cloudflare Cron continues the first database build and monthly sync when Safari is closed or the Mac is running a game.
-- The browser downloads the completed catalogue automatically on page open; it does not have to keep the page active for Cloudflare's catalogue job.
-- The browser's IndexedDB copy is local to that browser/profile and workers.dev origin. Another browser/device downloads its own copy.
-- Clearing site data removes the local browser copy, but not the Cloudflare Durable Object catalogue; it can be downloaded again.
-- If MAL is temporarily unavailable or rate-limits the Worker, the background job records its progress and retries later.
-- Themes, demographics, and franchise relation graphs are not part of MAL's ranking feed and are still fetched only when needed.
-
-## MyAnimeList Client ID
-
-The public MAL Client ID is embedded in `src/index.js` as a fallback because Cloudflare dashboard variables can be cleared by builds. It is used only by the Worker. A dashboard `MAL_CLIENT_ID` or `MAL_API_CLIENT_ID`, if present, takes precedence. No manual secret setup is required.
-
-## Cloudflare deployment
-
-- Worker name: `jolly-cloud-642c`
-- Production address: `https://jolly-cloud-642c.lalikjakub613.workers.dev`
-- Root directory: the folder containing `wrangler.jsonc`, `package.json`, `src/` and `site/`
-- Build command: empty
-- Deploy command: `npm run deploy`
-- `wrangler.jsonc` declares a SQLite-backed Durable Object binding, its first migration, and a one-minute Cron Trigger. Cloudflare provisions the namespace during deployment; no R2 bucket or KV namespace needs to be created manually.
-
-## Local checks
-
-```bash
-npm install
-npm run check
-```
-
-## Model files
-
-The model assets are under `site/model/`: `nimbus-model.bin`, `model-config.json`, `anime-mapping.json`, `inference.js`, `bridge.bin`, `bridge-config.json` and `nimbus-algo.js`. If the trained model assets fail to load, the app retains its content-ranking fallback.
-
-## Trailer lookup
-
-Tenrai is not used for catalogue, profile, filtering or recommendation data. Trailer metadata is requested only when the user opens a trailer. The Worker first checks the MAL video page. If no usable MAL promo is found, it tries Tenrai's promo endpoint; episode videos and music videos are ignored. If no verified trailer is found, Nimbus offers a YouTube trailer search instead of inventing a video ID.
+The hamburger menu ends with a copyable System Diagnostics report. Refresh collects Worker health, Cloudflare catalogue progress/errors, IndexedDB store counts, browser storage, model/bridge status, recommendation counters, active/finished/failed process states, recent API timings and captured client errors. The report never includes the embedded MAL Client ID. The home progress bar is reserved for recommendation preparation and recommendation-card filling; background catalogue/model downloads remain visible in Diagnostics only.
 
 
-## Version 73 UI and filters
-
-- Desktop recommendation cards in the same grid row stretch to the height of the tallest card; no fixed card height is set. Mobile cards remain content-sized.
-- Release year is displayed as the first pill before genres and themes.
-- Default excluded categories: Horror, Romance, Sci-Fi, Sports, Mecha, Music, Yaoi / Boys’ Love, Gore, Idols, Band, Robots & Mecha, Gag Humor, and Childcare.
-- The first format filter is **TV Series**, enabled by default. Movies, OVA/ONA/Specials, and Music Videos remain excluded by default. These defaults are applied once per username; later manual choices persist.
+## Home recommendation progress
+The recommendation progress area remains visible after the first recommendation run. When idle it shows `Recommendations ready`; during filter refreshes it stays in place and switches back to live progress. The label and percent remain stable instead of hiding between task phases. The heading-to-track spacing has been increased.
 
 
-## Version 73 diagnostics
+## Theme-filter reliability
 
-The bottom of the hamburger menu now contains a live diagnostics panel. It reports the browser's IndexedDB catalogue and metadata cache counts, the Cloudflare catalogue state and MAL scan progress, the neural model load state and trained-title coverage, recommendation counts from the last run, browser storage estimates, and active background tasks. The panel refreshes when the menu is opened and can be refreshed manually. Counts are read from the actual browser database, Cloudflare status endpoint, model config, and current runtime state; unsupported browser storage estimates are shown as unavailable rather than guessed.
+Theme filters now require a successfully parsed MyAnimeList Themes section. An attempted or unavailable page fetch is treated as unknown metadata, not as evidence that the anime lacks a theme. Legacy v78 cache entries with no verified Themes section are rechecked once. A failed parse is retried after a cooldown; empty-result messaging distinguishes a genuine no-match from incomplete MAL theme metadata. Fantasy + Isekai include filters are combined with AND semantics and have regression coverage.
+
+## Model-ID MAL scan (v81)
+
+The Cloudflare SQLite Durable Object now records a persistent status for each unique MAL ID in the trained-model mapping: `NEW`, `CHECKED`, `SKIPPED`, or `ERROR`. It queries each model ID through the official MAL anime detail endpoint, stores successful qualified titles, skips titles below MAL score 6.0 or not marked Finished Airing, and makes at most three actual MAL fetch attempts per transiently failing ID (one request per attempt). HTTP 403/429 pauses the whole scanner without consuming an individual title's retry budget. The monthly sync appends new qualified titles and reopens only terminal `ERROR` IDs for another bounded retry cycle. Diagnostics distinguish unique IDs processed from MAL API fetch attempts (including retries; Cloudflare may serve some responses from cache).
+
+## Recommendation fallback (v82)
+
+The current trained model and content bridge ranking are preserved. The first 500 ranked candidates form the primary recommendation shortlist. If the active filters yield fewer than 50 matches there, Nimbus continues into the remaining eligible catalogue and fills the same grid without a visual divider. Fallback candidates are ordered by MAL mean score, list-user count, popularity rank, and release year. The card design does not mark fallback candidates.
+
+The recent finished-title catalogue has been expanded from 5,500 to 10,000 candidates across 24 seasonal snapshots. Upgrading to v82 triggers one immediate v5 catalogue refresh on Cloudflare, even if the previous monthly sync happened recently; future refreshes remain monthly. All titles still must be Finished Airing and have MAL mean at least 6.0.
+
+
+## Season filters (v83)
+
+- **Sequels & Later Seasons** discovers direct TV sequel links from the user's MAL Completed TV list, independently of the neural/Claude ranking. It adds only unseen, finished TV titles rated 6.0 or higher. Completed, Dropped, and Watching titles are excluded from recommendations.
+- **2+ Seasons** shows only a series' first full TV season when MAL identifies another full TV season as its sequel. A title with a full-TV prequel is not used as the series preview. Movies, OVAs, ONAs, Specials, and Music Videos do not count as seasons.
+- Both season filters resolve missing MAL relation media types, so Movies / OVAs / Specials cannot accidentally count as seasons. If a relevant prequel/sequel type remains unknown after lookup, Nimbus fails closed for the season filters rather than guessing.
+- The first use can take longer while MAL relations are fetched; resolved relations are saved in IndexedDB and reused on later runs.
+- The old `Unwatched Sequels` chip is migrated into `Sequels & Later Seasons` and removed from the UI.

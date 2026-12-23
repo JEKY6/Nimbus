@@ -15,12 +15,18 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 73/);
+assert.match(html, /Number\(payload\?\.version\) !== 83/);
 assert.match(html, /requestNimbusCatalog/);
+assert.match(html, /recommendationStarted:false/, 'recommendation progress state is tracked across idle gaps');
+assert.match(html, /Recommendations ready/, 'the home progress area stays visible and reports a ready state after completion');
+assert.match(html, /change a filter to update recommendations/, 'idle progress explains that recommendations are ready');
+assert.match(html, /margin-bottom:13px/, 'the progress heading has additional spacing above the track');
+assert.match(html, /if\(key==='search'\|\|key==='fill'\)this\.recommendationStarted=true/, 'the progress area becomes persistent on the first recommendation task');
+
 assert.match(html, /Building Nimbus database on Cloudflare/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
-assert.match(html, /if\(Number\(m\.averageScore\|\|0\)<MAL_RECENT_MIN_SCORE\)/);
+assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\)/, 'all visible recommendations must be finished and score at least 6.0');
 assert.match(html, /MAL_PERMANENT_CATALOG_REFRESH_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(html, /loadRecentMALCatalog\(\)\.then/);
 assert.match(html, /currentBatchIds\.length<50/);
@@ -31,21 +37,33 @@ assert.match(html, /warmRecommendationMetadata/);
 assert.match(html, /hydrateCandidateDetailsFromCache/);
 assert.match(html, /cacheOnlyFilterRefresh=true/);
 assert.match(html, /async function ensureCandidateRelations\(item,\{allowRemote=false\}=\{\}\)/);
+assert.match(html, /!\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/, 'both season filters resolve unknown MAL relation media types');
 assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'relation metadata is warmed in the background');
 assert.match(html, /void warmRecommendationMetadata\(results,600\)/, 'filter warm-up can expand far enough to find 50 matches');
 assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
-assert.match(html, /const needRelations=Boolean\(formatStates\.sequel\|\|formatStates\.multiseason\|\|formatStates\.unwatchedsequel\)/);
-assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+24\*60\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retain a longer cooldown');
+assert.match(html, /const needsRelations=\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/);
+assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+10\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retry after a ten-minute cooldown');
 assert.match(html, /const pagePaused=Boolean\(includeThemes&&Date\.now\(\)<=pageScrapePausedUntil&&\(!tagAttempted\|\|retryTagMetadata\)\)/, 'global MAL page pause must not trigger repeated requests');
 const loadFunction = html.match(/async function load\(user,isRefresh=false\)\{([\s\S]*?)\n\}\n\nfunction matchesSelectedCategories/)?.[1] || '';
+assert.ok(loadFunction.includes("fetchMALUserStatus(username,'watching')"), 'Watching list must be loaded separately');
+assert.match(loadFunction, /sources=\[\.\.\.sourceMap\.values\(\)\]/, 'only Completed and Dropped train the model');
+assert.match(loadFunction, /seen=new Set\(\[\.\.\.sources\.map\(item=>item\.id\),\.\.\.watchingRows\.map\(item=>item\.id\)\]\)/, 'Watching titles are excluded from recommendations');
 assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') >= 0, 'candidate warm-up starts as soon as recommendations are ranked');
 assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') < loadFunction.indexOf('await scheduleVisibleBatchFill(isRefresh)'), 'warm-up starts concurrently with the first 50-result fill');
 assert.match(html, /mal-relations:/);
 assert.match(html, /hasRequiredCandidateMetadata\(item\)&&!item\?\._noMetadata/);
-assert.doesNotMatch(html, /slice\(0,300\)/, 'all up-to-1500 recent titles must remain available to filters');
+assert.doesNotMatch(html.match(/function hasRequiredCandidateMetadata\(item\)\{([\s\S]*?)\n\}/)?.[1]||'', /_malPageMetadataAttempted\|\|m\._malPageMetadataUnavailable/, 'failed or attempted MAL theme pages must remain unknown, not become negative filter matches');
+assert.match(html, /Number\(cached\?\._malPageMetadataSchema\|\|0\)<2&&!hasVerifiedThemes/, 'only legacy v78 theme cache entries are forced to recheck immediately');
+assert.match(html, /This is incomplete metadata, not proof that no Fantasy \+ Isekai titles match/, 'the UI explains that unavailable theme metadata is not a genuine zero-result search');
+assert.doesNotMatch(html, /slice\(0,300\)/, 'all locally stored catalogue titles remain available to filters');
 assert.match(html, /Core MAL details are stored independently from optional Themes\/Demographics/i);
 assert.match(html, /parseMALPageMetadata/);
 assert.match(html, /new-mal-catalogue/);
+assert.match(html, /PRIMARY_RECOMMENDATION_POOL_LIMIT=500/, 'top 500 existing model/content-ranked candidates remain the primary recommendation shortlist');
+assert.match(html, /buildRecommendationTiers\(fullRankedPool,PRIMARY_RECOMMENDATION_POOL_LIMIT\)/, 'the complete remaining catalogue is appended as a filter fallback');
+assert.match(html, /fallbackChecked/);
+assert.match(html, /fallbackMatched/);
+assert.match(html, /recommendationTier!=='fallback'/, 'fallback cards have no visible NEW badge or visual separator');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
 assert.match(localFilterFn, /Remote taxonomy scans are deliberately disabled/);
 assert.doesNotMatch(localFilterFn, /requestMALCatalog|fetch\(/, 'filter refresh must not make MAL network requests');
@@ -64,18 +82,28 @@ assert.match(readme, /Tenrai is not used for catalogue, profile, filtering or re
 assert.match(html, /const MAL_CACHE_TTL_MS = Number.MAX_SAFE_INTEGER/);
 assert.match(html, /const MAL_CATALOG_TTL_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(workerSource, /MAL_RECENT_CATALOG_TTL = 2332800/);
-assert.match(workerSource, /mean >= 6 && releasedAt > 0 && releasedAt <= now/);
+assert.match(workerSource, /mean >= 6 && isFinishedMALAnime\(node\) && releasedAt > 0 && releasedAt <= now/);
+assert.match(workerSource, /const CATALOG_MONTHLY_LIMIT = 10000/);
+assert.match(workerSource, /CATALOG_RECENT_VERSION = 'v5-expanded-10000'/);
+assert.match(workerSource, /recentVersion !== CATALOG_RECENT_VERSION/, 'v82 forces one expanded catalogue sync after upgrading');
+assert.match(workerSource, /Math.min\(10000, Number\(url.searchParams.get\('limit'\)\) \|\| 10000\)/, 'the recent feed can return up to 10,000 titles');
+assert.match(workerSource, /finishedOnlyVersion/);
 assert.match(workerSource, /MAL_ANIME_PAGE_TTL = 2592000/);
 assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '73.0.0');
+assert.equal(packageJson.version, '83.0.0');
 assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
 assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
 assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
 assert.match(workerSource, /export class NimbusCatalogStore/);
-assert.match(workerSource, /ranking_type: 'favorite'/);
+assert.match(workerSource, /malApiJson\(`\/anime\/\$\{id\}`/);
+assert.match(workerSource, /CREATE TABLE IF NOT EXISTS model_target_status/);
+assert.match(workerSource, /CATALOG_MAX_TARGET_ATTEMPTS = 3/);
+assert.match(workerSource, /CATALOG_DETAIL_INTERVAL_MS = 1050/);
+assert.match(workerSource, /malApiJson\(`\/anime\/\$\{id\}`, \{ fields: MAL_API_FIELDS \}, this\.env, \(\) => this\.recordApiAttempt\(\), 1\)/, 'each per-ID logical attempt performs exactly one network fetch before its bounded retry is considered');
+assert.match(workerSource, /apiRequestCountBuild/);
 assert.match(workerSource, /mean < 6/);
 assert.match(workerSource, /async scheduled\(controller, env, ctx\)/);
 assert.deepEqual(wranglerConfig.triggers.crons, ['* * * * *']);
@@ -83,14 +111,28 @@ assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatal
 assert.equal(wranglerConfig.migrations[0].new_sqlite_classes[0], 'NimbusCatalogStore');
 assert.match(workerSource, /franchiseMatch = path\.match/, 'Worker exposes complete MAL franchise relation graphs');
 assert.match(html, /async function fetchMALAnimeFranchise/, 'the browser loads and caches franchise graph data');
+assert.match(html, /const parents=completedAnimeRows\.filter\(row=>row\.mediaType==='TV'/, "sequel discovery starts only from the user Completed full TV seasons");
+assert.match(html, /if\(formatStates\.sequel==='include'\) await discoverCompletedSequelCandidates\(\)/, 'the sequel filter has a model-independent direct MAL discovery path');
+assert.match(html, /detail\?\.format!=='TV'\|\|!isEligibleCatalogAnime\(detail\)/, 'direct sequel discovery includes only eligible full TV seasons');
+
 assert.match(html, /familyIds/, 'hidden preferences store related franchise IDs');
-// Hamburger diagnostics must display actual data from IndexedDB, Cloudflare and the trained model.
-for (const id of ['diagnosticsPanel','refreshDiagnostics','diagLocalCatalog','diagCloudCatalog','diagMalDetails','diagMalRelations','diagModelState','diagModelPicks','diagLastSync','diagStorage','diagTasks','diagFoot']) assert.match(html,new RegExp(`id=\"${id}\"`),`diagnostics panel is missing ${id}`);
+// Hamburger diagnostics are a copyable plain-text report with real local/cloud/model data.
+for (const id of ['diagnosticsPanel','refreshDiagnostics','copyDiagnostics','diagReport','diagTasks','diagFoot']) assert.match(html,new RegExp(`id=\"${id}\"`),`diagnostics panel is missing ${id}`);
 assert.match(html, /async function readNimbusCacheDiagnostics\(\)/, 'cache counts are read from IndexedDB');
 assert.match(html, /tx\.objectStore\(name\)\.count\(\)/, 'local diagnostic counts are actual object-store counts');
+assert.match(html, /NIMBUS ANIME — DIAGNOSTIC REPORT/, 'diagnostic report includes a clear copyable report header');
+assert.match(html, /async function copyNimbusDiagnostics\(\)/, 'diagnostic report can be copied');
+assert.match(html, /Cloud catalogue storage binding/, 'report checks whether the Cloudflare catalogue binding exists');
+assert.match(html, /processStateForCloud/, 'report labels cloud catalogue process as queued, running, finished or retry/error');
+assert.match(html, /Content bridge error/, 'report distinguishes optional neural content bridge failures');
+assert.match(html, /NP.fail\('model'/, 'failed model loads are marked as failed processes');
+assert.match(workerSource, /catalogueStoreConfigured: Boolean\(env\?\.NIMBUS_CATALOG\)/, 'Worker health exposes catalogue storage binding status');
+assert.match(html, /window\.addEventListener\('unhandledrejection'/, 'unhandled promise rejections are captured for diagnostics');
+assert.match(html, /filter\(\(\[key\]\)=>key==='search'\|\|key==='fill'\)/, 'home progress only renders recommendation work');
+assert.doesNotMatch(html, /Nimbus is preparing its anime database automatically/, 'catalogue build progress is not shown on the home page');
 assert.match(html, /requestNimbusCatalog\('\/status'/, 'Cloudflare catalogue status is read from the Worker');
 assert.match(html, /nimbusModelDiagnostics=\{state:'ready',itemCount:Number\(config\?\.num_items\)/, 'neural model coverage comes from the model config');
-assert.match(html, /navigator\.storage\.estimate/, 'browser storage usage is reported when supported');
+assert.match(html, /navigator\.storage\?\.estimate/, 'browser storage usage is reported when supported');
 assert.match(html, /void refreshNimbusDiagnostics\(\)/, 'diagnostics refresh automatically when the hamburger menu opens');
 
 // Normalizer exports and official MAL API v2 object shapes.
@@ -108,6 +150,8 @@ const official = catalog.normalizeMALAnime({
   genres: [{ id: 1, name: 'Action' }, { id: 10, name: 'Fantasy' }],
   studios: [{ id: 1, name: 'Studio Example' }],
   num_episodes: 12,
+  num_list_users: 45678,
+  popularity: 123,
   status: 'finished_airing'
 });
 assert.equal(official.idMal, 777);
@@ -115,9 +159,13 @@ assert.equal(official.title.english, 'English Title');
 assert.equal(official.coverImage.large, 'https://cdn.example/777.jpg');
 assert.equal(official.format, 'TV');
 assert.equal(official.averageScore, 83);
+assert.equal(official.mal.numListUsers, 45678);
+assert.equal(official.mal.popularity, 123);
 assert.deepEqual(official.genres, ['Action', 'Fantasy']);
 assert.equal(official.startDate.year, 2026);
 assert.equal(official.mal.status, 'Finished Airing');
+const noEnglishTitle = catalog.normalizeMALAnime({ id: 7788, title: 'Jujutsu Kaisen', alternative_titles: { ja: '呪術廻戦' }, media_type: 'tv', status: 'finished_airing', mean: 8.5 });
+assert.equal(noEnglishTitle.title.english, 'Jujutsu Kaisen', 'MAL main title is used when no English title exists');
 
 const pageMetadata = catalog.parseMALPageMetadata(`
   <div class="spaceit_pad"><span class="dark_text">Genres:</span> <a>Action</a><a>Fantasy</a></div>
@@ -128,6 +176,9 @@ assert.equal(pageMetadata._malPageMetadataLoaded, true);
 assert.deepEqual(pageMetadata.genres, ['Action', 'Fantasy']);
 assert.deepEqual(pageMetadata.themes, ['Isekai', 'Reincarnation']);
 assert.deepEqual(pageMetadata.demographics, ['Shounen']);
+const missingThemesMetadata = catalog.parseMALPageMetadata('<div><span class="dark_text">Genres:</span> <a>Fantasy</a></div>');
+assert.equal(missingThemesMetadata._malPageMetadataLoaded, false, 'Genres alone must not make theme metadata complete');
+assert.equal(missingThemesMetadata._malPageThemesFound, false, 'missing Themes section is explicitly recorded');
 const officialDetail = catalog.normalizeMALAnime({
   id: 778, title: 'Detail', media_type: 'tv', mean: 8,
   genres: [{ id: 1, name: 'Action' }], ...pageMetadata,
@@ -136,6 +187,18 @@ const officialDetail = catalog.normalizeMALAnime({
 assert.equal(officialDetail._detailsLoaded, true);
 const apiOnlyDetail = catalog.normalizeMALAnime({ id: 7799, title: 'API-only detail', media_type: 'tv', genres: [{ id: 1, name: 'Action' }] }, { isDetail: true });
 assert.equal(apiOnlyDetail._detailsLoaded, true, 'official API genres are sufficient for a usable card when the optional MAL page is unavailable');
+const fantasyIsekaiDetail = catalog.normalizeMALAnime({
+  id: 7781, title: 'Fantasy Isekai Test', media_type: 'tv', mean: 8.2,
+  genres: [{ id: 10, name: 'Fantasy' }], ...pageMetadata
+}, { isDetail: true });
+assert.equal(catalog.matchesSelectedCategories(fantasyIsekaiDetail, [
+  { key: 'fantasy', values: ['Fantasy'] },
+  { key: 'isekai', values: ['Isekai'], kind: 'tag' }
+], { fantasy: 'include', isekai: 'include' }), true, 'Fantasy + Isekai include filters require and accept both categories');
+assert.equal(catalog.matchesSelectedCategories({ ...fantasyIsekaiDetail, tags: [] }, [
+  { key: 'fantasy', values: ['Fantasy'] },
+  { key: 'isekai', values: ['Isekai'], kind: 'tag' }
+], { fantasy: 'include', isekai: 'include' }), false, 'both included categories must be present');
 assert.equal(catalog.matchesSelectedCategories(officialDetail, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'include' }), true);
 assert.equal(catalog.matchesSelectedCategories(officialDetail, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
 assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, _serverExcludedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
@@ -148,27 +211,101 @@ const relations = catalog.malRelations({ related_anime: [
   { relation_type: 'sequel', node: { id: 779, title: 'Second Season', media_type: 'tv' } }
 ] });
 assert.deepEqual(relations, [
-  { relation: 'prequel', malId: 700, type: 'anime', title: 'First Season' },
-  { relation: 'sequel', malId: 779, type: 'anime', title: 'Second Season' }
+  { relation: 'prequel', malId: 700, type: 'anime', mediaType: 'TV', title: 'First Season' },
+  { relation: 'sequel', malId: 779, type: 'anime', mediaType: 'TV', title: 'Second Season' }
 ]);
-assert.equal(catalog.relationFormatMatches({ format: 'TV', relations }).hasMultiSeasonRelation, true);
-const multiSeason = catalog.normalizeMALAnime({ id: 779, title: 'Second', media_type: 'tv', related_anime: [
-  { relation_type: 'prequel', node: { id: 700, title: 'First', media_type: 'tv' } }
-] }, { isDetail: true });
-assert.equal(catalog.formatMatches({ ...multiSeason, relations }, { tv: true, multiseason: true }, [], []), true);
-assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: true }, [], []), true, 'TV Series is enabled when its filter is checked');
-assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: false }, [], []), false, 'TV Series is excluded when its filter is unchecked');
-assert.equal(catalog.formatMatches({ format: 'MOVIE' }, { tv: true }, [], []), false, 'Movies are excluded by default');
-assert.equal(catalog.formatMatches({ format: 'OVA' }, { tv: true }, [], []), false, 'OVA/ONA/Specials are excluded by default');
-assert.equal(catalog.formatMatches({ format: 'MUSIC' }, { tv: true }, [], []), false, 'Music videos are excluded by default');
+assert.equal(catalog.relationFormatMatches({ format: 'TV', relations }).hasMultiSeasonRelation, false,
+  'a later season with a full-TV prequel is not treated as the first-season preview');
+const firstSeason = { format: 'TV', relations: [
+  { relation: 'sequel', malId: 779, type: 'anime', mediaType: 'TV' }
+], _relationsLoaded: true };
+const laterSeason = { format: 'TV', relations: [
+  { relation: 'prequel', malId: 700, type: 'anime', mediaType: 'TV' },
+  { relation: 'sequel', malId: 800, type: 'anime', mediaType: 'TV' }
+], _relationsLoaded: true };
+const tvSequel = { format: 'TV', relations: [
+  { relation: 'prequel', malId: 700, type: 'anime', mediaType: 'TV' }
+], _relationsLoaded: true };
+const movieSequelFirstSeason = { format: 'TV', relations: [
+  { relation: 'sequel', malId: 779, type: 'anime', mediaType: 'MOVIE' }
+], _relationsLoaded: true };
+const specialPrequelFirstSeason = { format: 'TV', relations: [
+  { relation: 'prequel', malId: 650, type: 'anime', mediaType: 'OVA' },
+  { relation: 'sequel', malId: 779, type: 'anime', mediaType: 'TV' }
+], _relationsLoaded: true };
+assert.equal(catalog.formatMatches(firstSeason, { multiseason: 'include' }, [], []), true,
+  '2+ Seasons includes the first full TV season when it has a TV sequel');
+assert.equal(catalog.formatMatches(laterSeason, { multiseason: 'include' }, [700], [700]), false,
+  '2+ Seasons never shows a later season as the series preview');
+assert.equal(catalog.formatMatches(movieSequelFirstSeason, { multiseason: 'include' }, [], []), false,
+  'Movies do not count as another season');
+assert.equal(catalog.formatMatches(specialPrequelFirstSeason, { multiseason: 'include' }, [], []), true,
+  'OVA prequels do not count as full TV seasons');
+const unknownPrequelSeason = { format: 'TV', relations: [
+  { relation: 'prequel', malId: 649, type: 'anime', mediaType: 'UNKNOWN' },
+  { relation: 'sequel', malId: 780, type: 'anime', mediaType: 'TV' }
+], _relationsLoaded: true };
+assert.equal(catalog.formatMatches(unknownPrequelSeason, { multiseason: 'include' }, [], []), false,
+  '2+ Seasons does not assume an unresolved prequel is a special or ignore it');
+assert.equal(catalog.formatMatches(unknownPrequelSeason, { sequel: 'include' }, [649], [649], [649]), false,
+  'Sequels & Later Seasons requires all TV prequel types to be resolved');
+assert.equal(catalog.formatMatches(tvSequel, { sequel: 'include' }, [700], [700], [700]), true,
+  'Sequels & Later Seasons includes a TV sequel when its previous TV season is Completed');
+assert.equal(catalog.formatMatches(tvSequel, { sequel: 'include' }, [700], [700], []), false,
+  'a completed movie or non-TV title is not enough to unlock a TV sequel');
+assert.equal(catalog.formatMatches(tvSequel, { sequel: 'include' }, [700], [], []), false,
+  'a sequel is not shown when the previous season is not Completed');
+assert.equal(catalog.formatMatches(laterSeason, { tv: 'include', multiseason: 'include' }, [700], [700], [700]), false,
+  'a later season must not be used as the 2+ Seasons first-season preview');
+assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'include' }, [], []), true, 'green TV Series requires a TV title');
+assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'exclude' }, [], []), false, 'red TV Series rejects TV titles');
+assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'none' }, [], []), true, 'grey TV Series applies no filter');
+assert.deepEqual(catalog.matchingFormatKeys({ format: 'TV' }, []), ['tv'], 'card metadata exposes the matching TV Series format');
+const tierInput = [
+  {m:{idMal:1,averageScore:70,mal:{numListUsers:100,popularity:100},startDate:{year:2020}}},
+  {m:{idMal:2,averageScore:80,mal:{numListUsers:80,popularity:90},startDate:{year:2021}}},
+  {m:{idMal:3,averageScore:95,mal:{numListUsers:500,popularity:10},startDate:{year:2019}}},
+  {m:{idMal:4,averageScore:85,mal:{numListUsers:400,popularity:20},startDate:{year:2022}}}
+];
+const tiered = catalog.buildRecommendationTiers(tierInput, 2);
+assert.deepEqual(tiered.slice(0,2).map(item=>item.m.idMal), [1,2], 'the primary model/content shortlist keeps its existing ranking order');
+assert.deepEqual(tiered.slice(2).map(item=>item.m.idMal), [3,4], 'fallback candidates are sorted by MAL quality and popularity');
+assert.ok(tiered.slice(0,2).every(item=>item.recommendationTier==='ranked'));
+assert.ok(tiered.slice(2).every(item=>item.recommendationTier==='fallback'));
+assert.equal(catalog.formatMatches({ format: 'OVA' }, { tv: 'include', ova: 'include' }, [], []), false, 'green media formats use AND, so one title cannot be both TV and OVA');
+assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'include', ova: 'include' }, [], []), false, 'incompatible green media formats reject TV titles too');
+assert.equal(catalog.formatMatches(laterSeason, { sequel: 'include', multiseason: 'include' }, [700], [700], [700]), false, 'a later season cannot satisfy the first-season 2+ Seasons filter');
+assert.equal(catalog.formatMatches({ format: 'MOVIE' }, { tv: 'include' }, [], []), false, 'green TV Series rejects movies');
+assert.equal(catalog.formatMatches({ format: 'MOVIE' }, { movie: 'exclude' }, [], []), false, 'red Movies rejects movies');
+assert.equal(catalog.formatMatches({ format: 'OVA' }, { ova: 'include' }, [], []), true, 'green OVA requires an OVA');
+assert.equal(catalog.formatMatches({ format: 'ONA' }, { ova: 'include' }, [], []), false, 'OVA and ONA filters are independent');
+assert.equal(catalog.formatMatches({ format: 'ONA' }, { ona: 'exclude' }, [], []), false, 'red ONA rejects only ONA titles');
+assert.equal(catalog.formatMatches({ format: 'ONA' }, { ona: 'none' }, [], []), true, 'grey ONA applies no filter');
+assert.equal(catalog.formatMatches({ format: 'SPECIAL' }, { special: 'include' }, [], []), true, 'green Specials requires a Special');
+assert.equal(catalog.formatMatches({ format: 'OVA' }, { special: 'exclude' }, [], []), true, 'red Specials does not reject OVA titles');
+assert.equal(catalog.formatMatches({ format: 'MUSIC' }, { music: 'include' }, [], []), true, 'green Music Videos requires music format');
+assert.equal(catalog.formatMatches(firstSeason, { multiseason: 'exclude' }, [], []), false, 'red 2+ Seasons excludes the first-season preview');
+assert.equal(catalog.formatMatches(laterSeason, { multiseason: 'include' }, [700], []), false, 'sequels are rejected unless their TV prequels are Completed');
+assert.deepEqual(catalog.matchingFormatKeys(tvSequel, [700]), ['tv','sequel'], 'card metadata exposes only the qualifying next-season facet');
+assert.deepEqual(catalog.matchingFormatKeys(firstSeason, []), ['tv','multiseason'], 'card metadata exposes the first-season multi-season facet');
 assert.ok(html.includes("const DEFAULT_EXCLUDED_CATEGORY_KEYS = ['horror','romance','scifi','sports','mecha','music','bl','gore','idol','band','mechtheme','gag','childcare'];"), 'all requested genres and themes plus existing exclusions are excluded by default');
 assert.match(html, /\{key:'tv',label:'TV Series'\}/, 'TV Series is the first format filter');
+assert.match(html, /\{key:'ova',label:'OVAs'\}/, 'OVA has its own format filter');
+assert.match(html, /\{key:'ona',label:'ONAs'\}/, 'ONA has its own format filter');
+assert.match(html, /\{key:'special',label:'Specials'\}/, 'Specials has its own format filter');
 assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
+assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
+assert.match(html, /\.genre-pill,\s*\.format-match-pill\s*\{[^}]*background:var\(--hot\)/s, 'card metadata uses one solid progress-bar accent color');
+assert.doesNotMatch(html, /\.genre-pill,\s*\.format-match-pill\s*\{[^}]*background:linear-gradient/s, 'card metadata does not use a gradient');
 assert.match(html, /#grid\{align-items:stretch\}/, 'desktop grid rows stretch siblings to equal height');
 assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
-assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:true,movie:false,extra:false,music:false\}\)/, 'TV Series is enabled and movie/extra/music formats are disabled by default');
+assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:'include',movie:'exclude',ova:'exclude',ona:'exclude',special:'exclude',music:'exclude',sequel:'none',multiseason:'none'\}\)/, 'season filters are reduced to Sequels & Later Seasons and 2+ Seasons');
+assert.match(html, /delete states\.unwatchedsequel/, 'the old duplicate Unwatched Sequels setting is migrated away');
+assert.match(html, /const legacyExtra = states\.extra/, 'old combined OVA / ONA / Specials preferences are migrated');
+assert.match(html, /function isEligibleCatalogAnime\(anime\)/, 'the local persistent index enforces finished status and MAL 6.0 score');
+assert.match(html, /items = \(items \|\| \[\]\)\.filter\(isEligibleCatalogAnime\)/, 'invalid old local cache entries are not used in recommendations');
 assert.match(html, /@media\(max-width:520px\)\{#grid\{align-items:stretch\}\.recommendation-wrap>\.card\{flex:0 0 auto\}\}/, 'mobile card heights remain content-sized');
 
 const taxonomy = catalog.categoryTaxonomyOptions({ key: 'isekai', values: ['Isekai'], kind: 'tag' }, [
@@ -239,10 +376,11 @@ try {
       if (/^\/v2\/anime\/season\//.test(url.pathname)) {
         const isCurrent = url.pathname.endsWith('/fall') && url.pathname.includes('2026');
         const data = isCurrent ? [
-          { node: { id: 555, title: 'Recent MAL Anime', media_type: 'tv', start_date: '2026-10-01', mean: 7.4, main_picture: { large: 'https://cdn.example/555.jpg' }, genres: [{ id: 1, name: 'Action' }] } },
-          { node: { id: 556, title: 'Below MAL Score', media_type: 'tv', start_date: '2026-10-02', mean: 5.9 } },
-          { node: { id: 557, title: 'Future Release', media_type: 'tv', start_date: '2027-01-02', mean: 8.5 } },
-          { node: { id: 554, title: 'Older Qualified Anime', media_type: 'tv', start_date: '2026-09-01', mean: 8.4 } }
+          { node: { id: 555, title: 'Recent MAL Anime', media_type: 'tv', status: 'finished_airing', start_date: '2026-10-01', mean: 7.4, main_picture: { large: 'https://cdn.example/555.jpg' }, genres: [{ id: 1, name: 'Action' }] } },
+          { node: { id: 556, title: 'Below MAL Score', media_type: 'tv', status: 'finished_airing', start_date: '2026-10-02', mean: 5.9 } },
+          { node: { id: 557, title: 'Future Release', media_type: 'tv', status: 'not_yet_aired', start_date: '2027-01-02', mean: 8.5 } },
+          { node: { id: 558, title: 'Still Airing', media_type: 'tv', status: 'currently_airing', start_date: '2026-10-02', mean: 8.9 } },
+          { node: { id: 554, title: 'Older Qualified Anime', media_type: 'tv', status: 'finished_airing', start_date: '2026-09-01', mean: 8.4 } }
         ] : [];
         return new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
@@ -258,7 +396,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 73);
+  assert.equal(payload.version, 83);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -266,6 +404,11 @@ try {
   payload = await response.json();
   assert.equal(payload.data[0].node.id, 20);
   assert.equal(payload.data[0].list_status.status, 'completed');
+
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=watching&offset=0'), env);
+  assert.equal(response.status, 200);
+  payload = await response.json();
+  assert.equal(payload.data[0].list_status.status, 'watching', 'Watching can be loaded for exclusion without training the profile');
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/taxonomy'), env);
   assert.equal(response.status, 200);
@@ -301,7 +444,7 @@ try {
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime/999/relations'), env);
   assert.equal(response.status, 200);
   payload = await response.json();
-  assert.deepEqual(payload.relations, [{ relation: 'prequel', malId: 998, type: 'anime', title: 'Earlier Season' }]);
+  assert.deepEqual(payload.relations, [{ relation: 'prequel', malId: 998, type: 'anime', mediaType: 'TV', title: 'Earlier Season' }]);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime/9900/franchise'), env);
   assert.equal(response.status, 200);
@@ -310,14 +453,15 @@ try {
   assert.deepEqual(payload.ids, [9900, 9899, 9901, 9902, 9903], 'all linked seasons, side stories, alternate versions and spin-offs are included recursively');
   assert.equal(payload.count, 5);
 
-  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/recent?limit=1500'), env);
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/recent?limit=15000'), env);
   assert.equal(response.status, 200);
   payload = await response.json();
   assert.deepEqual(payload.data.map(item => item.id), [555, 554], 'the catalogue is sorted by actual release date, newest first');
   assert.equal(payload.data.length, 2, 'only released anime with MAL mean >= 6 are returned');
-  assert.equal(payload.meta.requested, 1500);
+  assert.equal(payload.meta.requested, 10000, 'the expanded recent feed is capped at 10,000 titles');
   assert.equal(payload.meta.minimumMean, 6);
   assert.equal(payload.meta.onlyReleased, true);
+  assert.equal(payload.meta.onlyFinished, true);
   assert.equal(payload.meta.orderedBy, 'start_date_desc');
   assert.ok(payload.data.every(item => Number(item.mean) >= 6), 'the Worker removes anime below 6 before the browser receives the catalogue');
   assert.ok(payload.meta.seasonsScanned.length >= 24);
@@ -344,7 +488,7 @@ try {
   globalThis.fetch = originalFetch;
 }
 
-// Durable Object catalogue bootstrap: only mapped MAL IDs with mean >= 6 are persisted.
+// Durable Object catalogue bootstrap: each model ID is checked once and its state is durable.
 {
   const database = new DatabaseSync(':memory:');
   const sql = {
@@ -358,48 +502,69 @@ try {
   const env = {
     ASSETS: {
       async fetch() {
-        return new Response(JSON.stringify({ index_to_mal_id: [101, 102, 103, 103, null] }), { status: 200 });
+        return new Response(JSON.stringify({ index_to_mal_id: [101, 102, 103, 107, 103, null] }), { status: 200 });
       }
     }
   };
   const savedFetch = globalThis.fetch;
+  const detailRows = {
+    101: { id:101, title:'Qualified Anime', mean:8.2, media_type:'tv', status:'finished_airing', start_date:'2020-01-01', genres:[{id:1,name:'Action'}] },
+    102: { id:102, title:'Still Airing', mean:8.1, media_type:'tv', status:'currently_airing', start_date:'2020-01-01', genres:[] },
+    103: { id:103, title:'Below Minimum', mean:5.99, media_type:'tv', status:'finished_airing', start_date:'2020-01-01', genres:[] },
+    107: { id:107, title:'Unscored', mean:null, media_type:'tv', status:'finished_airing', genres:[] }
+  };
   try {
     globalThis.fetch = async (input, init = {}) => {
       const url = new URL(input);
       assert.equal(url.hostname, 'api.myanimelist.net');
       assert.equal(new Headers(init.headers).get('X-MAL-CLIENT-ID'), '10c609b1753f0054bf6892bac79c864b');
-      if (url.pathname === '/v2/anime/ranking' && url.searchParams.get('ranking_type') === 'favorite') {
-        assert.equal(url.searchParams.get('limit'), '500');
-        return new Response(JSON.stringify({ data: [
-          { node: { id: 101, title: 'Qualified Anime', mean: 8.2, media_type: 'tv', start_date: '2020-01-01', genres: [{ id: 1, name: 'Action' }] } },
-          { node: { id: 102, title: 'Below Minimum', mean: 5.99, media_type: 'tv', start_date: '2020-01-01', genres: [] } },
-          { node: { id: 103, title: 'Unscored', mean: null, media_type: 'tv', genres: [] } },
-          { node: { id: 999, title: 'Not In Nimbus Mapping', mean: 9.1, media_type: 'tv', genres: [] } }
-        ], paging: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const detailMatch = url.pathname.match(/^\/v2\/anime\/(\d+)$/);
+      if (detailMatch) {
+        const id = Number(detailMatch[1]);
+        assert.ok(url.searchParams.get('fields').includes('genres'));
+        return new Response(JSON.stringify(detailRows[id] || {}), { status: 200, headers: { 'Content-Type':'application/json' } });
       }
-      if (/^\/v2\/anime\/season\//.test(url.pathname) || (url.pathname === '/v2/anime/ranking' && ['upcoming', 'airing'].includes(url.searchParams.get('ranking_type')))) {
+      if (/^\/v2\/anime\/season\//.test(url.pathname)) {
         return new Response(JSON.stringify({ data: [
-          { node: { id: 101, title: 'Changed Existing Score', mean: 9.9, media_type: 'tv', start_date: '2020-01-01', genres: [] } },
-          { node: { id: 104, title: 'New Monthly Anime', mean: 7.3, media_type: 'tv', start_date: '2026-11-01', genres: [{ id: 1, name: 'Action' }] } },
-          { node: { id: 105, title: 'New Low Score', mean: 5.8, media_type: 'tv', start_date: '2026-11-02', genres: [] } },
-          { node: { id: 106, title: 'Future Anime', mean: 8.0, media_type: 'tv', start_date: '2027-01-01', genres: [] } }
+          { node: { id: 101, title: 'Changed Existing Score', mean: 9.9, media_type: 'tv', status: 'finished_airing', start_date: '2020-01-01', genres: [] } },
+          { node: { id: 104, title: 'New Monthly Anime', mean: 7.3, media_type: 'tv', status: 'finished_airing', start_date: '2026-11-01', genres: [{ id: 1, name: 'Action' }] } },
+          { node: { id: 105, title: 'New Low Score', mean: 5.8, media_type: 'tv', status: 'finished_airing', start_date: '2026-11-02', genres: [] } },
+          { node: { id: 106, title: 'Future Anime', mean: 8.0, media_type: 'tv', status: 'not_yet_aired', start_date: '2027-01-01', genres: [] } },
+          { node: { id: 108, title: 'Still Airing Monthly', mean: 7.0, media_type: 'tv', status: 'currently_airing', start_date: '2026-11-03', genres: [] } }
         ] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       throw new Error(`Unexpected catalogue API request: ${url.href}`);
     };
     const store = new NimbusCatalogStore(ctx, env);
-    let response = await store.fetch(new Request('https://catalog.internal/tick', { method: 'POST' }));
+    let response = await store.fetch(new Request('https://catalog.internal/tick', { method:'POST' }));
     let status = await response.json();
     assert.equal(status.seedStatus, 'initial_recent');
-    assert.equal(status.targetCount, 3);
-    assert.equal(status.catalogCount, 1, 'only a model-mapped record with MAL mean >= 6 is inserted');
-    assert.equal(status.ready, false, 'the database is not marked ready until the initial recent-release pass completes');
+    assert.equal(status.targetCount, 4);
+    assert.equal(status.catalogCount, 1, 'only a model-mapped, Finished Airing record with MAL mean >= 6 is inserted');
+    assert.equal(status.uniqueIdsChecked, 4, 'each unique model ID receives a real MAL detail response');
+    assert.equal(status.uniqueIdsProcessed, 4);
+    assert.equal(status.uniqueIdsQualified, 1);
+    assert.equal(status.uniqueIdsSkipped, 3);
+    assert.equal(status.uniqueIdsPending, 0);
+    assert.equal(status.apiRequestCountBuild, 4, 'the request counter counts actual fetch attempts, not ranking rows');
+    assert.equal(status.ready, false, 'the complete model scan is not finished until the initial recent-title pass completes');
+    assert.equal(status.catalogAvailable, true, 'a usable partial catalogue is available as soon as the first qualified title is saved');
+
+    const stateRows = sql.exec('SELECT mal_id,state,attempts FROM model_target_status ORDER BY mal_id').toArray();
+    assert.deepEqual(stateRows.map(row => [Number(row.mal_id), row.state, Number(row.attempts)]), [
+      [101, 'CHECKED', 1], [102, 'SKIPPED', 1], [103, 'SKIPPED', 1], [107, 'SKIPPED', 1]
+    ]);
     response = await store.fetch(new Request('https://catalog.internal/catalog'));
-    assert.equal(response.status, 202, 'a partial catalogue is never presented as complete');
-    response = await store.fetch(new Request('https://catalog.internal/tick', { method: 'POST' }));
+    assert.equal(response.status, 200, 'a partial catalogue can be used while the remaining model IDs continue scanning in the background');
+    const partialSnapshot = await response.json();
+    assert.equal(partialSnapshot.data.length, 1);
+    assert.equal(partialSnapshot.meta.ready, false, 'catalogue availability is distinct from full model-scan completion');
+    response = await store.fetch(new Request('https://catalog.internal/tick', { method:'POST' }));
     status = await response.json();
     assert.equal(status.seedStatus, 'ready', 'the initial recent-title pass completes before the catalogue is published');
-    assert.equal(status.catalogCount, 2, 'monthly import adds only one new score-qualified title');
+    assert.equal(status.ready, true);
+    assert.equal(status.catalogAvailable, true);
+    assert.equal(status.catalogCount, 2, 'monthly import adds only one new, finished, score-qualified title');
     response = await store.fetch(new Request('https://catalog.internal/catalog?limit=10'));
     assert.equal(response.status, 200);
     const snapshot = await response.json();
@@ -412,6 +577,82 @@ try {
     globalThis.fetch = savedFetch;
     database.close();
   }
+}
+
+// Per-ID errors have a bounded retry budget; 404 is a definitive skip and 500 retries three times.
+{
+  const database = new DatabaseSync(':memory:');
+  const sql = {
+    exec(query, ...bindings) {
+      const statement = database.prepare(query);
+      if (/^\s*SELECT\b/i.test(query)) return { toArray: () => statement.all(...bindings) };
+      return statement.run(...bindings);
+    }
+  };
+  const store = new NimbusCatalogStore({ storage: { sql } }, {
+    ASSETS: { async fetch() { return new Response(JSON.stringify({ index_to_mal_id:[201,202] })); } }
+  });
+  const savedFetch = globalThis.fetch;
+  let badIdRequests = 0;
+  try {
+    globalThis.fetch = async input => {
+      const url = new URL(input);
+      const id = Number(url.pathname.split('/').pop());
+      if (id === 201) return new Response('not found', { status:404 });
+      if (id === 202) { badIdRequests++; return new Response('temporary upstream failure', { status:500 }); }
+      throw new Error('Unexpected MAL ID');
+    };
+    let status = await (await store.fetch(new Request('https://catalog.internal/tick',{method:'POST'}))).json();
+    let states = sql.exec('SELECT mal_id,state,attempts FROM model_target_status ORDER BY mal_id').toArray();
+    assert.equal(states[0].state,'SKIPPED','404 is permanently skipped, not retried');
+    assert.equal(Number(states[0].attempts),1);
+    assert.equal(states[1].state,'NEW','transient error remains retryable');
+    assert.equal(Number(states[1].attempts),1);
+    assert.equal(status.uniqueIdsSkipped,1);
+    assert.equal(status.uniqueIdsPending,1);
+
+    for (let attempt=2; attempt<=3; attempt++) {
+      sql.exec("UPDATE model_target_status SET next_attempt_at=0 WHERE mal_id=202");
+      sql.exec("UPDATE catalog_meta SET value='0' WHERE key='retryAt'");
+      status = await (await store.fetch(new Request('https://catalog.internal/tick',{method:'POST'}))).json();
+    }
+    states = sql.exec('SELECT mal_id,state,attempts FROM model_target_status ORDER BY mal_id').toArray();
+    assert.equal(states[1].state,'ERROR','third failed logical lookup becomes terminal ERROR');
+    assert.equal(Number(states[1].attempts),3);
+    assert.equal(status.uniqueIdsErrored,1);
+    assert.equal(status.uniqueIdsProcessed,2);
+    assert.equal(badIdRequests,3,'each of the three per-ID attempts performs one MAL fetch, not four hidden retries');
+  } finally {
+    globalThis.fetch = savedFetch;
+    database.close();
+  }
+}
+
+// Migration from the earlier ranking-sweep schema preserves already-saved catalog titles
+// and makes the old catalogue available while missing model IDs are checked in the background.
+{
+  const database = new DatabaseSync(':memory:');
+  const sql = {
+    exec(query, ...bindings) {
+      const statement = database.prepare(query);
+      if (/^\s*SELECT\b/i.test(query)) return { toArray: () => statement.all(...bindings) };
+      return statement.run(...bindings);
+    }
+  };
+  sql.exec('CREATE TABLE catalog_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  sql.exec('CREATE TABLE model_targets (mal_id INTEGER PRIMARY KEY)');
+  sql.exec(`CREATE TABLE anime_catalog (mal_id INTEGER PRIMARY KEY, mean REAL NOT NULL, release_date TEXT, payload TEXT NOT NULL, added_at INTEGER NOT NULL)`);
+  sql.exec("INSERT INTO catalog_meta(key,value) VALUES ('targetsInitialized','1'),('seedModeVersion','0'),('seedStatus','ready')");
+  sql.exec('INSERT INTO model_targets(mal_id) VALUES (301),(302)');
+  sql.exec('INSERT INTO anime_catalog VALUES (301,8.5,\'2015-01-01\',?,123)', JSON.stringify({id:301,title:'Existing Saved Title',mean:8.5,status:'finished_airing'}));
+  const store = new NimbusCatalogStore({ storage: { sql } }, {});
+  await store.initializeTargets();
+  const rows = sql.exec('SELECT mal_id,state FROM model_target_status ORDER BY mal_id').toArray();
+  assert.deepEqual(rows.map(row=>[Number(row.mal_id),row.state]), [[301,'CHECKED'],[302,'NEW']]);
+  const status = store.readStatus();
+  assert.equal(status.catalogAvailable,true,'pre-existing cloud data stays available during migration');
+  assert.equal(status.ready,false,'new model-ID verification continues independently of catalogue availability');
+  database.close();
 }
 
 // Public catalogue status is served from the durable store; Cron invokes the same global instance.
@@ -478,4 +719,4 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 73 smoke tests passed.');
+console.log('Nimbus 83 smoke tests passed.');

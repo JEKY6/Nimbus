@@ -39,6 +39,7 @@
         relation: String(relation || entry?.relation || entry?.relationType || ''),
         malId: id,
         type: String(entry?.type || 'anime').toLowerCase(),
+        mediaType: normalizeMALFormat(node?.media_type || node?.mediaType || entry?.media_type || entry?.mediaType || ''),
         title: String(node?.title || entry?.title || entry?.name || '')
       });
     };
@@ -99,7 +100,13 @@
       genres: genres.values,
       themes: themes.values,
       demographics: demographics.values,
-      _malPageMetadataLoaded: genres.found
+      _malPageGenresFound: genres.found,
+      _malPageThemesFound: themes.found,
+      _malPageDemographicsFound: demographics.found,
+      _malPageMetadataSchema: 2,
+      // Theme filters (such as Isekai) are only conclusive when the Themes
+      // section itself was parsed. Finding the Genres section alone is not enough.
+      _malPageMetadataLoaded: genres.found && themes.found
     };
   }
 
@@ -142,9 +149,13 @@
       _relationsLoaded: hasRelations,
       _detailsLoaded: Boolean(isDetail && Array.isArray(data?.genres)),
       _malPageMetadataLoaded: Boolean(data?._malPageMetadataLoaded),
+      _malPageThemesFound: Boolean(data?._malPageThemesFound),
+      _malPageMetadataSchema: Number(data?._malPageMetadataSchema) || 0,
       mal: {
         studios,
         numEpisodes: Number(data?.num_episodes ?? data?.episodes) || 0,
+        numListUsers: Number(data?.num_list_users ?? data?.numListUsers) || 0,
+        popularity: Number(data?.popularity) || 0,
         nsfw: String(data?.rating || ''),
         mean: score,
         source: String(data?.source || ''),
@@ -157,12 +168,52 @@
   function relationFormatMatches(m) {
     const relations = Array.isArray(m?.relations) ? m.relations : [];
     const animeRelations = relations.filter(relation => String(relation?.type || 'anime').toLowerCase() === 'anime');
-    const prequels = animeRelations.filter(relation => /prequel/i.test(String(relation?.relation || '')));
-    const sequels = animeRelations.filter(relation => /sequel/i.test(String(relation?.relation || '')));
-    const isTvSeason = new Set(['TV', 'TV_SHORT']).has(m?.format);
-    const prequelIds = prequels.map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
-    const sequelIds = sequels.map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
-    return { isTvSeason, prequelIds, sequelIds, hasMultiSeasonRelation: prequelIds.length > 0 || sequelIds.length > 0 };
+    const prequelRows = animeRelations.filter(relation => /prequel/i.test(String(relation?.relation || '')));
+    const sequelRows = animeRelations.filter(relation => /sequel/i.test(String(relation?.relation || '')));
+    const prequelIds = prequelRows.map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
+    const sequelIds = sequelRows.map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
+    const tvPrequelIds = prequelRows.filter(item => normalizeMALFormat(item?.mediaType) === 'TV')
+      .map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
+    const tvSequelIds = Array.isArray(m?._tvSequelIds)
+      ? m._tvSequelIds.map(Number).filter(id => Number.isInteger(id) && id > 0)
+      : sequelRows.filter(item => normalizeMALFormat(item?.mediaType) === 'TV')
+        .map(item => Number(item.malId)).filter(id => Number.isInteger(id) && id > 0);
+    const isKnownRelationFormat = item => ['TV','TV_SHORT','MOVIE','OVA','ONA','SPECIAL','MUSIC'].includes(normalizeMALFormat(item?.mediaType));
+    const unknownTvPrequelTypeCount = prequelRows.filter(item => !isKnownRelationFormat(item)).length;
+    const unknownTvSequelTypeCount = sequelRows.filter(item => !isKnownRelationFormat(item)).length;
+    const isFullTvSeason = m?.format === 'TV';
+    // 2+ Seasons represents only the first full TV season in a series. A later
+    // season has a full-TV prequel and is therefore never a first-season result.
+    // Unknown relation formats cannot safely prove that a title is the first season.
+    const isFirstSeasonOfMultiSeasonSeries = isFullTvSeason
+      && tvPrequelIds.length === 0
+      && unknownTvPrequelTypeCount === 0
+      && tvSequelIds.length > 0
+      && unknownTvSequelTypeCount === 0;
+    return { isFullTvSeason, prequelIds, sequelIds, tvPrequelIds, tvSequelIds, unknownTvPrequelTypeCount, unknownTvSequelTypeCount, hasMultiSeasonRelation: isFirstSeasonOfMultiSeasonSeries };
+  }
+
+  function formatMatchFlags(m, completedTvIds = []) {
+    const { isFullTvSeason, tvPrequelIds, unknownTvPrequelTypeCount, hasMultiSeasonRelation } = relationFormatMatches(m);
+    const completedTv = completedTvIds instanceof Set ? completedTvIds : new Set(completedTvIds || []);
+    const hasCompletedTvPrequel = tvPrequelIds.length > 0 && unknownTvPrequelTypeCount === 0 && tvPrequelIds.every(id => completedTv.has(id));
+    return {
+      tv: ['TV', 'TV_SHORT'].includes(m?.format),
+      movie: m?.format === 'MOVIE',
+      ova: m?.format === 'OVA',
+      ona: m?.format === 'ONA',
+      special: m?.format === 'SPECIAL',
+      music: m?.format === 'MUSIC',
+      // A later season is eligible only when its full-TV prequel(s) are Completed.
+      sequel: isFullTvSeason && hasCompletedTvPrequel,
+      // This marks the first full TV season, not later seasons, movies or specials.
+      multiseason: hasMultiSeasonRelation
+    };
+  }
+
+  function matchingFormatKeys(m, completedTvIds = []) {
+    const flags = formatMatchFlags(m, completedTvIds);
+    return Object.keys(flags).filter(key => flags[key]);
   }
 
   function categoryMatches(m, category, state = 'none') {
@@ -210,25 +261,59 @@
     return matches;
   }
 
-  function formatMatches(m, states, seenIds, completedIds) {
-    const hasTv = Boolean(states?.tv);
-    const hasMovie = Boolean(states?.movie);
-    const hasExtra = Boolean(states?.extra);
-    const hasMusic = Boolean(states?.music);
-    const hasSequel = Boolean(states?.sequel);
-    const hasMultiSeason = Boolean(states?.multiseason);
-    const hasUnwatchedSequels = Boolean(states?.unwatchedsequel);
-    if (['TV', 'TV_SHORT'].includes(m?.format) && !hasTv) return false;
-    if (m?.format === 'MOVIE' && !hasMovie) return false;
-    if (['OVA', 'ONA', 'SPECIAL'].includes(m?.format) && !hasExtra) return false;
-    if (m?.format === 'MUSIC' && !hasMusic) return false;
-    const { isTvSeason, prequelIds, hasMultiSeasonRelation } = relationFormatMatches(m);
-    if (hasMultiSeason && !(isTvSeason && hasMultiSeasonRelation)) return false;
+  // Keep the existing neural/content ranking at the top. Candidates beyond the
+  // primary shortlist become a quiet fallback, ordered by MAL quality/popularity.
+  // Every item remains eligible for all active filters; this helper changes priority only.
+  function buildRecommendationTiers(rankedItems, primaryLimit = 500) {
+    const items = Array.isArray(rankedItems) ? rankedItems.filter(Boolean) : [];
+    const limit = Math.max(1, Math.min(2000, Number(primaryLimit) || 500));
+    const primary = items.slice(0, limit).map(item => ({ ...item, recommendationTier: 'ranked' }));
+    const fallback = items.slice(limit).map(item => ({ ...item, recommendationTier: 'fallback' }));
+    fallback.sort((a, b) => {
+      const am = a?.m || {}, bm = b?.m || {};
+      const scoreDiff = Number(bm.averageScore || 0) - Number(am.averageScore || 0);
+      if (scoreDiff) return scoreDiff;
+      const usersDiff = Number(bm.mal?.numListUsers || 0) - Number(am.mal?.numListUsers || 0);
+      if (usersDiff) return usersDiff;
+      const ap = Number(am.mal?.popularity || 0), bp = Number(bm.mal?.popularity || 0);
+      if (ap && bp && ap !== bp) return ap - bp;
+      return Number(bm.startDate?.year || 0) - Number(am.startDate?.year || 0);
+    });
+    return [...primary, ...fallback];
+  }
+
+  function formatMatches(m, states, seenIds, completedIds, completedTvIds = completedIds) {
+    const stateFor = key => {
+      const state = states?.[key];
+      if (state === 'include' || state === 'exclude' || state === 'none') return state;
+      // Compatibility for callers still passing the legacy checkbox shape.
+      if (typeof state === 'boolean') return state ? 'include' : 'exclude';
+      return 'none';
+    };
+    const { tvPrequelIds, unknownTvPrequelTypeCount } = relationFormatMatches(m);
+    const flags = formatMatchFlags(m, completedTvIds);
+    const mediaKeys = ['tv', 'movie', 'ova', 'ona', 'special', 'music'];
+    const seasonKeys = ['sequel', 'multiseason'];
+    const excluded = [...mediaKeys, ...seasonKeys].filter(key => stateFor(key) === 'exclude');
+    const includedMedia = mediaKeys.filter(key => stateFor(key) === 'include');
+    const includedSeasons = seasonKeys.filter(key => stateFor(key) === 'include');
+    // Every green format and season condition must match (AND), just like Genres & Themes.
+    // Since a title has exactly one media format, incompatible green formats intentionally
+    // produce no matches until the user turns one of them grey or red.
+    if (includedMedia.length && !includedMedia.every(key => flags[key])) return false;
+    if (includedSeasons.length && !includedSeasons.every(key => flags[key])) return false;
+    if (excluded.some(key => flags[key])) return false;
+
+    // Preserve the sequencing safeguard when relation data is available:
+    // a later season is only eligible after every prequel is Completed.
     const seen = seenIds instanceof Set ? seenIds : new Set(seenIds || []);
     const completed = completedIds instanceof Set ? completedIds : new Set(completedIds || []);
-    if (hasUnwatchedSequels && !(isTvSeason && prequelIds.some(id => completed.has(id)))) return false;
-    if (!hasMultiSeason && prequelIds.some(id => seen.has(id) && !completed.has(id))) return false;
-    if (!hasSequel && !hasMultiSeason && prequelIds.some(id => !seen.has(id))) return false;
+    if (m?._relationsLoaded && m?.format === 'TV') {
+      // Do not guess whether an unresolved MAL prequel is a full TV season.
+      // This prevents a later season slipping through when relation type lookup failed.
+      if (unknownTvPrequelTypeCount > 0 && seasonKeys.some(key => stateFor(key) === 'include')) return false;
+      if (tvPrequelIds.some(id => !seen.has(id) || !completed.has(id))) return false;
+    }
     return true;
   }
 
@@ -240,9 +325,11 @@
     normalizeMALAnime,
     parseMALPageMetadata,
     relationFormatMatches,
+    matchingFormatKeys,
     categoryMatches,
     matchesSelectedCategories,
     categoryTaxonomyOptions,
+    buildRecommendationTiers,
     formatMatches
   };
 })(globalThis);
