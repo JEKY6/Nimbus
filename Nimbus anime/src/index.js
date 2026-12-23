@@ -1,13 +1,16 @@
-// Nimbus Anime 67 — Cloudflare Worker.
+// Nimbus Anime 68 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-67';
+// MAL Client ID is a public application identifier (not a password). Keep the fallback
+// in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
+const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-68';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const ALLOWED_ORIGIN = 'https://jolly-cloud-642c.lalikjakub613.workers.dev';
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/67.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/68.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -175,9 +178,9 @@ async function handleMalList(url) {
 }
 
 async function malApiFetch(path, params, env) {
-  const clientId = String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || '').trim();
+  const clientId = String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || BUILT_IN_MAL_CLIENT_ID).trim();
   if (!clientId) {
-    const error = new Error('The official MyAnimeList API is not configured. Add MAL_CLIENT_ID as a Cloudflare Worker secret; it is never exposed in the browser or GitHub.');
+    const error = new Error('The official MyAnimeList API is not configured. This build is missing its built-in MAL Client ID; deploy the complete Nimbus Worker source.');
     error.status = 503;
     throw error;
   }
@@ -189,7 +192,7 @@ async function malApiFetch(path, params, env) {
     let response;
     try {
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/67.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/68.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -417,7 +420,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/67.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/68.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -559,11 +562,11 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 67,
+        version: 68,
         recommendationProvider: 'Nimbus trained collaborative model + recent MAL catalogue content ranking',
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',
-        malApiConfigured: Boolean(String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || '').trim()),
+        malApiConfigured: Boolean(String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || BUILT_IN_MAL_CLIENT_ID).trim()),
         modelAssets: '/model/'
       });
     } else if (url.pathname === '/api/mal-list' && request.method === 'GET') {

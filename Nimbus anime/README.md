@@ -1,4 +1,4 @@
-# Nimbus Anime 67
+# Nimbus Anime 68
 
 Nimbus is a browser-based anime recommender using a trained collaborative model when its four model files are present, plus a MyAnimeList catalogue feed for recent releases. Anime catalogue/profile data comes directly from the official MyAnimeList API v2 and MAL pages. Trailer lookup first checks MyAnimeList and uses Tenrai only as a trailer fallback; Nimbus does not use AniList, Jikan or Sprout.
 
@@ -14,9 +14,9 @@ Nimbus imports all Completed and Dropped list pages from the public MAL profile.
 
 The first result set scans the available pool until it finds 50 titles matching the active filters, or exhausts the eligible pool. Strict filters can result in fewer than 50 matches; Nimbus does not invent results or relax filters silently.
 
-## Required Worker secret
+## Built-in MyAnimeList Client ID
 
-The official MyAnimeList API requires an application Client ID for public catalogue reads. The Client ID is stored in `wrangler.jsonc` under `vars` (name `MAL_CLIENT_ID`) so it survives every deployment. It is an identifier, not a password, and is only used by the Worker; it is not sent to the browser. Do not also add a dashboard variable with the same name.
+The official MyAnimeList API requires an application Client ID for public catalogue reads. Nimbus 68 includes the public Client ID as a fallback constant in `src/index.js`, so a Cloudflare build/deploy that clears dashboard secrets or variables will not disable the catalogue. The identifier is used only by the Worker and is not sent to the browser. A dashboard `MAL_CLIENT_ID` or `MAL_API_CLIENT_ID`, when present, takes precedence over the built-in fallback. No manual Cloudflare secret setup is required.
 
 ## Trained model files
 
@@ -71,7 +71,7 @@ Changing a genre, theme, format, sequel or release-year filter is local-only: Ni
 The initial warm-up is bounded to 120 ranked candidates. After a filter change it can expand to 600, but stops early once 50 matching results are ready. It works in small batches in the background rather than delaying filter interaction.
 
 
-## Nimbus 67: trailer playback
+## Trailer playback
 - Trailer metadata is requested only when the user opens a trailer, through `/api/trailer/{malId}`.
 - The Worker first checks the matching MyAnimeList video page and extracts YouTube promo IDs.
 - If MAL has no usable promo or its video page is unavailable, the Worker falls back to Tenrai's `GET /v1/anime/{id}/videos` endpoint and reads only `data.promo`; episode videos and music videos are ignored.

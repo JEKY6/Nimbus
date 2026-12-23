@@ -14,7 +14,7 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 67/);
+assert.match(html, /Number\(payload\?\.version\) !== 68/);
 assert.match(html, /MAL_RECENT_CATALOG_LIMIT=1500/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /if\(Number\(m\.averageScore\|\|0\)<MAL_RECENT_MIN_SCORE\)/);
@@ -65,9 +65,10 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '67.0.0');
+assert.equal(packageJson.version, '68.0.0');
 assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
-assert.equal(wranglerConfig.vars, undefined, 'MAL_CLIENT_ID must remain a Cloudflare secret, not a plain config variable');
+assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
+assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
 
 // Normalizer exports and official MAL API v2 object shapes.
 await import('../site/catalog-normalize.js');
@@ -201,7 +202,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 67);
+  assert.equal(payload.version, 68);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -268,11 +269,14 @@ try {
   assert.match(response.headers.get('Cache-Control') || '', /max-age=2592000/);
   assert.ok(upstreamCacheTTLs.includes(2592000), 'stable MAL anime detail records cache for 30 days');
 
+  // A fresh Cloudflare deployment may have no dashboard secret. The built-in fallback must still work.
   const noSecret = {};
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/anime/999'), noSecret);
-  assert.equal(response.status, 503);
+  assert.equal(response.status, 200);
+  assert.equal(apiCalls.at(-1).headers.get('X-MAL-CLIENT-ID'), '10c609b1753f0054bf6892bac79c864b');
+  response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), noSecret);
   payload = await response.json();
-  assert.match(payload.message, /MAL_CLIENT_ID/);
+  assert.equal(payload.malApiConfigured, true, 'health must recognize the built-in fallback without a dashboard secret');
 } finally {
   globalThis.fetch = originalFetch;
 }
@@ -300,4 +304,4 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 67 smoke tests passed.');
+console.log('Nimbus 68 smoke tests passed.');

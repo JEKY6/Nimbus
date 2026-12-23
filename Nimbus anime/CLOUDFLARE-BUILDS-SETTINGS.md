@@ -5,7 +5,7 @@
 - Build command: leave empty
 - Deploy command: `npm run deploy`
 
-`MAL_CLIENT_ID` must remain a Production secret in the existing Cloudflare Worker settings (Settings → Variables and Secrets). It is deliberately not stored in `wrangler.jsonc`; deployments must not replace the dashboard secret with a plain variable. The Worker name is `jolly-cloud-642c` so the deployment keeps the existing `jolly-cloud-642c.lalikjakub613.workers.dev` address.
+The public MAL Client ID is included as a fallback constant in `src/index.js`, so it does not depend on a Cloudflare dashboard secret/variable surviving a build deploy. A dashboard `MAL_CLIENT_ID` or `MAL_API_CLIENT_ID` may override it, but is not required. The Worker name remains `jolly-cloud-642c`, preserving the existing `jolly-cloud-642c.lalikjakub613.workers.dev` address.
 
 ## Cache durations
 

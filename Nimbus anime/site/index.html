@@ -662,11 +662,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 67) {
-    throw new Error('Nimbus 67 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 68) {
+    throw new Error('Nimbus 68 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('Nimbus needs the one-time MAL_CLIENT_ID Cloudflare secret to load the official MyAnimeList catalogue. Add it under Worker Settings → Variables and Secrets; it is not entered in Nimbus.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 68 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1375,7 +1375,7 @@ async function syncPersistentMALCatalog(){
       if(!collected.has(Number(anime.idMal)))collected.set(Number(anime.idMal),anime);
     }
     const additions=[...collected.values()];
-    if(!additions.length)throw new Error('MyAnimeList returned no released anime rated 6.0 or higher. Check the MAL_CLIENT_ID Worker secret and catalogue response.');
+    if(!additions.length)throw new Error('MyAnimeList returned no released anime rated 6.0 or higher. Check the official MyAnimeList catalogue response.');
     const merged=await mergePersistentCatalog(additions,Date.now());
     const saved=await readPersistentCatalog();
     await cachePersistentCatalogDetails(saved.items);
