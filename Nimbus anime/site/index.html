@@ -38,7 +38,7 @@ button,input{font:inherit}button{color:inherit;cursor:pointer}
 .year-range::-moz-range-thumb{width:17px;height:17px;border:2px solid #e8e2ff;border-radius:50%;background:#9581e8;box-shadow:0 2px 7px #0006}
 .year-range:focus-visible{outline:2px solid #a999f5;outline-offset:3px;border-radius:8px}
 .year-range-scale{display:flex;justify-content:space-between;color:#8994a2;font-size:10px;font-variant-numeric:tabular-nums;margin-top:1px}
-.filter-disclosure{border:0;border-bottom:1px solid #ffffff14;background:transparent;border-radius:0;margin:0;overflow:visible}.filter-disclosure summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:13px 2px;color:#e0e5ec;font-size:12px;font-weight:680;cursor:pointer;user-select:none;transition:color .15s,background .15s}.filter-disclosure summary::-webkit-details-marker{display:none}.filter-disclosure summary::after{content:"⌄";color:#9ba5b2;font-size:15px;transition:transform .15s}.filter-disclosure[open] summary::after{transform:rotate(180deg)}.filter-disclosure summary:hover{background:#ffffff08;border-radius:8px;padding-left:9px;padding-right:9px}.filter-disclosure[open] summary{color:#e6e3ff}.filter-disclosure .chips{padding:14px 2px 19px;gap:8px}.filter-disclosure .filter-chip{font-size:14px;min-height:48px;padding:10px 13px}.filter-count{margin-left:auto;color:#9da8b5;font-size:10px;font-weight:500;white-space:nowrap}.drawer-filter-help{font-size:10px;line-height:1.5;color:#8f9aa8;margin:0 2px 10px}.drawer-filter-note{font-size:10px;color:#788493;line-height:1.5;margin:10px 2px 0}.drawer{width:min(440px,92vw)}
+.filter-disclosure{border:0;border-bottom:1px solid #ffffff14;background:transparent;border-radius:0;margin:0;overflow:visible}.filter-disclosure summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:13px 2px;color:#e0e5ec;font-size:12px;font-weight:680;cursor:pointer;user-select:none;transition:color .15s,background .15s}.filter-disclosure summary::-webkit-details-marker{display:none}.filter-disclosure summary:hover{background:#ffffff08;border-radius:8px;padding-left:9px;padding-right:9px}.filter-disclosure[open] summary{color:#e6e3ff}.filter-disclosure .chips{padding:14px 2px 19px;gap:8px}.filter-disclosure .filter-chip{font-size:14px;min-height:48px;padding:10px 13px}.filter-count{margin-left:auto;color:#9da8b5;font-size:10px;font-weight:500;white-space:nowrap}.drawer-filter-help{font-size:10px;line-height:1.5;color:#8f9aa8;margin:0 2px 10px}.drawer-filter-note{font-size:10px;color:#788493;line-height:1.5;margin:10px 2px 0}.drawer{width:min(440px,92vw)}
 @media(max-width:980px){.category-groups{grid-template-columns:1fr}.category-group+.category-group{border-left:0;border-top:1px solid #ffffff10;padding:14px 0 0}.category-group:first-child{padding-bottom:2px}}
 @media(max-width:700px){.filter-disclosure .chips{padding:15px 2px 20px;gap:9px}.filter-disclosure .filter-chip{min-height:48px;padding:11px 14px;font-size:14px}.main{padding:17px 14px 42px}.topbar{gap:10px}.userform label{display:flex;align-items:center;flex:1}.userform input[type=text]{width:100%;min-width:0}.userform{min-width:0}.userform button{white-space:nowrap}.brandname{font-size:20px}.filter-section{padding:15px}.filter-top{display:block}.legend{margin-top:9px}}
 @media(max-width:520px){.topbar{flex-wrap:wrap}.userform{order:3;flex:1 0 100%;margin-left:0}.brand{margin-right:auto}.menu-button{width:38px;height:38px;flex-basis:38px}.sectionhead{gap:8px}.sectionhead h2{font-size:16px}.refresh-button{min-height:38px;padding:8px 10px;gap:6px;font-size:11px}.refresh-button svg{width:15px;height:15px}#grid{grid-template-columns:1fr}.card{gap:11px;padding:12px}.cover-trigger{width:clamp(100px,31vw,126px);min-width:clamp(100px,31vw,126px);flex-basis:clamp(100px,31vw,126px)}.info{padding-right:0}.info h2{font-size:16px}.cardhead{display:block}.rating{display:inline-flex;margin-top:8px}.actions{grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr) 32px 32px;gap:5px}.detail-btn,.mal-link{min-height:35px;padding:6px 3px;font-size:9.5px}.dismiss,.watch-toggle{width:32px;min-width:32px;height:35px;min-height:35px}}@media(max-width:370px){.cover-trigger{width:84px;min-width:84px;flex-basis:84px}.card{gap:10px;padding:11px}.actions{grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr) 30px 30px;gap:4px}.detail-btn,.mal-link{font-size:9px;padding-left:2px;padding-right:2px}.dismiss,.watch-toggle{width:30px;min-width:30px;height:34px;min-height:34px}}
@@ -172,7 +172,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,summary:focus-visible{
 .year-range-scale{font-size:11px;color:#91a0ad;margin-top:3px}
 .filter-disclosure{border-bottom:1px solid #ffffff17}
 .filter-disclosure summary{min-height:52px;padding:14px 3px;color:#e1e7ed;font-size:13px;font-weight:690}
-.filter-disclosure summary::after{font-size:17px}
 .filter-disclosure .chips{padding:14px 2px 20px;gap:9px}
 .filter-disclosure .filter-chip{min-height:48px;padding:10px 13px;border-radius:11px;font-size:13px}
 .filter-chip{border-color:#3a4653;background:#202b36;color:#d1dbe4}
@@ -480,9 +479,11 @@ body::before{
 }
 .filter-disclosure summary:hover{padding-left:9px;padding-right:34px}
 .filter-disclosure summary::after{
-  position:absolute;right:5px;top:50%;display:grid;place-items:center;
-  width:22px;height:22px;margin:0;transform:translateY(-50%);
-  font-size:17px;line-height:1;transition:transform .15s;
+  content:"";position:absolute;right:11px;top:50%;
+  width:10px;height:7px;margin:0;background:#9ba5b2;
+  clip-path:polygon(0 20%,14% 0,50% 62%,86% 0,100% 20%,50% 100%);
+  transform:translateY(-50%) rotate(0deg);transform-origin:center;
+  transition:transform .15s;pointer-events:none;
 }
 .filter-disclosure[open] summary::after{transform:translateY(-50%) rotate(180deg)}
 .filter-count{margin-left:auto;font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap}
@@ -625,7 +626,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '102.0.0';
+const NIMBUS_BUILD_VERSION = '103.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -1017,11 +1018,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 102) {
-    throw new Error('Nimbus 102 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 103) {
+    throw new Error('Nimbus 103 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 102 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 103 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
