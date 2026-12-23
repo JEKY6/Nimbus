@@ -1,16 +1,15 @@
-// Nimbus Anime 83 — Cloudflare Worker.
+// Nimbus Anime 87 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-83';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-87';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
-const ALLOWED_ORIGIN = 'https://jolly-cloud-642c.lalikjakub613.workers.dev';
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/83.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/87.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -194,7 +193,7 @@ async function malApiFetch(path, params, env, onAttempt = null, maxAttempts = 4)
     try {
       if (typeof onAttempt === 'function') await onAttempt();
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/83.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/87.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -421,7 +420,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/83.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/87.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -1001,9 +1000,10 @@ export class NimbusCatalogStore {
 
 function applyCors(request, response) {
   const origin = request.headers.get('Origin');
+  const ownOrigin = new URL(request.url).origin;
   const headers = new Headers(response.headers);
-  if (origin === ALLOWED_ORIGIN) {
-    headers.set('Access-Control-Allow-Origin', ALLOWED_ORIGIN);
+  if (origin === ownOrigin) {
+    headers.set('Access-Control-Allow-Origin', ownOrigin);
     headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Accept');
     headers.set('Access-Control-Expose-Headers', 'X-Nimbus-Worker, X-Nimbus-List-Status, X-Nimbus-Catalog-Source, Retry-After');
@@ -1016,7 +1016,7 @@ export default {
     const url = new URL(request.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
     const origin = request.headers.get('Origin');
-    if (origin && origin !== ALLOWED_ORIGIN) return json({ message: 'Origin not allowed.' }, 403);
+    if (origin && origin !== url.origin) return json({ message: 'Origin not allowed.' }, 403);
     if (request.method === 'OPTIONS') {
       return applyCors(request, new Response(null, {
         status: 204,
@@ -1032,7 +1032,7 @@ export default {
     let response;
     if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
-      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 83 package.' }, 503);
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 87 package.' }, 503);
       else {
         const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
         const internalPath = url.pathname.endsWith('/status') ? '/status' : `/catalog${url.search}`;
@@ -1042,7 +1042,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 83,
+        version: 87,
         recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
         catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
         catalogueStoreConfigured: Boolean(env?.NIMBUS_CATALOG),

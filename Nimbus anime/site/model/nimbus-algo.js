@@ -47,3 +47,50 @@ export function extendModel(model, bridge, list) {
   fresh.forEach((a, i) => { mal_id_to_index[a.mal_id] = K + i; });
   return { t: e, K: K + n, D, mapping: { index_to_mal_id, mal_id_to_index }, added: n };
 }
+// Chunked extension for Safari and other browsers that need the main thread to stay
+// responsive while scoring a large catalogue. The synchronous export remains for
+// offline tooling; the app uses this async variant.
+export async function extendModelAsync(model, bridge, list, options = {}) {
+  const D = model.D, map = model.mapping, K = model.K, t = model.t;
+  const batchSize = Math.max(16, Math.min(256, Number(options.batchSize) || 96));
+  const fresh = [], seen = new Set();
+  for (const a of list) {
+    const id = Number(a?.mal_id);
+    if (Number.isSafeInteger(id) && id > 0 && map.mal_id_to_index[id] === undefined && !seen.has(id)) {
+      seen.add(id); fresh.push(a);
+    }
+  }
+  const n = fresh.length;
+  if (!n) return { ...model, added: 0 };
+  const ew = new Float32Array(n * D), er = new Float32Array(n * D);
+  const ww = new Float32Array(n * D), wr = new Float32Array(n * D);
+  const bwNew = new Float32Array(n), brNew = new Float32Array(n), muNew = new Float32Array(n);
+  const bm = bridge.cfg.bias_mean ?? 0, bs = bridge.cfg.bias_scale ?? 1;
+  for (let start = 0; start < n; start += batchSize) {
+    const end = Math.min(n, start + batchSize);
+    for (let i = start; i < end; i++) {
+      const row = contentRow(bridge, fresh[i]);
+      const offset = i * D;
+      ew.set(row.subarray(0, D), offset);
+      er.set(row.subarray(D, 2 * D), offset);
+      ww.set(row.subarray(2 * D, 3 * D), offset);
+      wr.set(row.subarray(3 * D, 4 * D), offset);
+      bwNew[i] = bm + bs * (row[4 * D] - bm);
+      brNew[i] = row[4 * D + 1];
+      muNew[i] = row[4 * D + 2];
+    }
+    if (typeof options.onProgress === 'function') options.onProgress(end, n);
+    // Let clicks, menu transitions, Safari restoration and paint run between chunks.
+    await new Promise(resolve => setTimeout(resolve, 0));
+  }
+  const cat = (old, extra) => { const out = new Float32Array(old.length + extra.length); out.set(old); out.set(extra, old.length); return out; };
+  const index_to_mal_id = map.index_to_mal_id.concat(fresh.map(a => Number(a.mal_id)));
+  const mal_id_to_index = Object.assign({}, map.mal_id_to_index);
+  fresh.forEach((a, i) => { mal_id_to_index[Number(a.mal_id)] = K + i; });
+  return {
+    t: { Ew: cat(t.Ew, ew), Er: cat(t.Er, er), Ww: cat(t.Ww, ww), Wr: cat(t.Wr, wr),
+      bw: cat(t.bw, bwNew), br: cat(t.br, brNew), mu: cat(t.mu, muNew), b: t.b },
+    K: K + n, D, mapping: { index_to_mal_id, mal_id_to_index }, added: n
+  };
+}
+

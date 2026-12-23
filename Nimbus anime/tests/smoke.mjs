@@ -15,13 +15,18 @@ assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 83/);
+assert.match(html, /Number\(payload\?\.version\) !== 87/);
 assert.match(html, /requestNimbusCatalog/);
 assert.match(html, /recommendationStarted:false/, 'recommendation progress state is tracked across idle gaps');
 assert.match(html, /Recommendations ready/, 'the home progress area stays visible and reports a ready state after completion');
 assert.match(html, /change a filter to update recommendations/, 'idle progress explains that recommendations are ready');
 assert.match(html, /margin-bottom:13px/, 'the progress heading has additional spacing above the track');
 assert.match(html, /if\(key==='search'\|\|key==='fill'\)this\.recommendationStarted=true/, 'the progress area becomes persistent on the first recommendation task');
+assert.match(html, /let cursor=0;/, 'candidate fill uses a single-pass cursor');
+assert.match(html, /if\(stats.checked===1\|\|stats.checked%48===0\|\|performance\.now\(\)-lastProgressAt>=220\)\{[\s\S]*?await yieldToBrowser\(\);/, 'candidate fill yields to Safari even when no candidates pass the filters');
+assert.match(html, /await yieldToBrowser\(\)/, 'recommendation scans give Safari time to process UI interactions');
+assert.match(html, /resultsById = new Map\(\)/, 'card rendering uses an ID index instead of rebuilding a full candidate map repeatedly');
+assert.doesNotMatch(html, /results\.find\(candidate=>/, 'candidate fill no longer repeatedly scans the entire pool from index zero');
 
 assert.match(html, /Building Nimbus database on Cloudflare/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
@@ -33,13 +38,49 @@ assert.match(html, /currentBatchIds\.length<50/);
 assert.match(html, /persistentCatalog/);
 assert.match(html, /tx\.oncomplete=\(\)=>resolve\(true\)/);
 assert.match(html, /requestPersistentStorageOnInteraction/);
+assert.match(html, /clearLegacyShownHistory\(user = currentUser\(\)\)/, 'legacy shown-title suppression is removed from user storage');
+assert.doesNotMatch(html, /loadShownRecommendations\(|saveShownRecommendations\(|alreadyShown\.has/, 'previously shown titles no longer block refresh results');
+assert.match(html, /function hasCoreCandidateMetadata\(item\)/, 'core candidate filtering is based on the saved MAL catalogue');
+assert.match(html, /async function ensureCandidateThemes\(item,\{allowRemote=!cacheOnlyFilterRefresh\}=\{\}\)/, 'only theme filters fetch optional page metadata');
+assert.match(html, /function restore.*pageshow|window\.addEventListener\('pageshow'/, 'Safari page restoration has an explicit recovery path');
 assert.match(html, /warmRecommendationMetadata/);
 assert.match(html, /hydrateCandidateDetailsFromCache/);
+assert.match(html, /persistentCatalogSnapshot/, 'the permanent catalogue is memoized in memory between refreshes');
+assert.match(html, /MAL_MEMORY_CACHE_LIMITS = \{ malAnimeDetails: 350, malCatalog: 800 \}/, 'large detail and relation objects have bounded in-memory LRU caches while IndexedDB stays persistent');
+assert.match(html, /malCacheReadPromises/, 'concurrent requests for the same cached MAL record are coalesced');
+assert.match(html, /metadata-batch-error/, 'metadata batch errors release their loading flags and remain retryable');
+assert.match(html, /Main thread busy for/, 'supported browsers report long main-thread tasks in diagnostics');
+assert.match(html, /requestAnimationFrame\(\(\)=>setTimeout\(/, 'candidate scanning yields for an actual paint opportunity when visible');
+
+assert.doesNotMatch(html, /objectStore\('malAnimeDetails'\)\.getAll\(\)/, 'refresh never deserializes the entire heavy MAL detail store');
+assert.match(html, /store\.get\(key\)/, 'detail hydration uses bounded ID-keyed IndexedDB reads');
+assert.match(html, /items\.slice\(0,RECOMMENDATION_METADATA_WARMUP_BATCH\)/, 'only a small candidate window is hydrated from detail cache');
+assert.match(html, /function queueFilterRefresh\(\)/, 'rapid filter taps are debounced into one recommendation refill');
+assert.match(html, /grid\.replaceChildren\(fragment\)/, 'card lists are attached in one DOM batch');
+assert.match(html, /\$\('#grid'\)\.classList\.add\('is-refreshing'\)/, 'refresh keeps the previous recommendations visible while recalculating');
+assert.match(html, /recoverStalledNimbusRun/, 'Safari restoration detects and recovers a stale in-flight run');
+assert.match(html, /stats\.checked%48===0/, 'candidate scan throttles progress writes while still yielding to the browser');
+assert.match(workerSource, /origin !== url\.origin/, 'Worker accepts its own active workers.dev origin rather than a stale hard-coded hostname');
+
 assert.match(html, /cacheOnlyFilterRefresh=true/);
 assert.match(html, /async function ensureCandidateRelations\(item,\{allowRemote=false\}=\{\}\)/);
+assert.match(html, /const key=`\$\{id\}:\$\{allowRemote\?'remote':'cache'\}`/, 'local theme-cache checks cannot swallow remote theme fetches');
+assert.match(html, /const key=`\$\{id\}:\$\{remoteAllowed\?'remote':'cache'\}`/, 'local relation-cache checks cannot swallow remote relation fetches');
+assert.match(html, /function hasUnresolvedSeasonRelationTypes\(item\)/, 'season warm-up waits until related title types are known');
+assert.match(html, /if\(!remoteAllowed&&item\._relationsCacheChecked\)return false/, 'a missing relation cache entry is not queried on every filter scan');
+assert.match(html, /item\._themeCacheCheckedForKey===cacheCheckedKey/, 'a missing theme cache entry is not queried on every filter scan');
 assert.match(html, /!\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/, 'both season filters resolve unknown MAL relation media types');
 assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'relation metadata is warmed in the background');
-assert.match(html, /void warmRecommendationMetadata\(results,600\)/, 'filter warm-up can expand far enough to find 50 matches');
+assert.match(html, /if\(needsOptionalMetadata&&currentBatchIds.length<50&&candidateWarmupTarget<candidateWarmupItems.length\)/, 'metadata warm-up expands on initial load and filter refresh until 50 matches are found');
+assert.match(html, /if\(needsOptionalMetadata&&currentBatchIds.length<50\)\{\s*batchFillRequested=true;/, 'each completed metadata slice triggers another recommendation pass even on the first load');
+assert.match(html, /if\(stats.checked===1\|\|stats.checked%48===0\|\|performance\.now\(\)-lastProgressAt>=220\)\{[\s\S]*?await yieldToBrowser\(\);/, 'candidate scan yields to the browser even when there are no matches');
+assert.match(html, /if\(batchFillRequested&&currentBatchIds.length<50&&!document.hidden\)/, 'a refill requested while the previous fill is cleaning up is not lost');
+assert.match(html, /extendModelAsync\|\|modelBundle\.algo\.extendModel/, 'the bridge model is extended in chunks to keep Safari responsive');
+assert.match(html, /const attemptLimit=Math.min\(candidateWarmupTarget,candidateWarmupItems.length\)/, 'each bounded metadata slice respects its target');
+assert.doesNotMatch(html, /Math\.min\(600,Number\(target\)\|\|120\)/, 'metadata hydration can extend past the old 600-candidate ceiling');
+assert.match(html, /item\._noMetadata=false;\s*item\._metadataRetryAt=0;\s*return true;/, 'successful cached metadata clears stale transient failure flags');
+assert.match(html, /stats\.metadataMissing\+\+;stats\.relationMetadataMissing\+\+/, 'missing MAL relation data remains pending rather than being counted as a definite filter rejection');
+assert.match(html, /\/\/ Publish live counters immediately for the diagnostic panel\.\s*batchFillStats=stats;/, 'diagnostics receive live candidate counters while fill is running');
 assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
 assert.match(html, /const needsRelations=\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/);
 assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+10\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retry after a ten-minute cooldown');
@@ -48,12 +89,16 @@ const loadFunction = html.match(/async function load\(user,isRefresh=false\)\{([
 assert.ok(loadFunction.includes("fetchMALUserStatus(username,'watching')"), 'Watching list must be loaded separately');
 assert.match(loadFunction, /sources=\[\.\.\.sourceMap\.values\(\)\]/, 'only Completed and Dropped train the model');
 assert.match(loadFunction, /seen=new Set\(\[\.\.\.sources\.map\(item=>item\.id\),\.\.\.watchingRows\.map\(item=>item\.id\)\]\)/, 'Watching titles are excluded from recommendations');
-assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') >= 0, 'candidate warm-up starts as soon as recommendations are ranked');
-assert.ok(loadFunction.indexOf('void warmRecommendationMetadata(results,120)') < loadFunction.indexOf('await scheduleVisibleBatchFill(isRefresh)'), 'warm-up starts concurrently with the first 50-result fill');
+assert.ok(loadFunction.indexOf('await scheduleVisibleBatchFill(isRefresh)') >= 0, 'initial recommendation fill completes with the active filters');
+assert.doesNotMatch(loadFunction, /warmRecommendationMetadata\(results,results\.length\)/, 'initial load does not hydrate the entire catalogue');
 assert.match(html, /mal-relations:/);
-assert.match(html, /hasRequiredCandidateMetadata\(item\)&&!item\?\._noMetadata/);
+assert.match(html, /if\(hasRequiredCandidateMetadata\(item\)\)\{\s*item\._noMetadata=false;\s*item\._metadataRetryAt=0;\s*return true;/, 'complete candidate metadata clears stale transient errors');
+assert.match(html, /const candidateIsReady=item=>hasRequiredCandidateMetadata\(item\)&&\(!needRelations\|\|Boolean\(item\?\.m\?\._relationsLoaded&&!hasUnresolvedSeasonRelationTypes\(item\)\)\)/, 'warm-up marks a title ready only when the active relation metadata is loaded');
+assert.match(html, /if\(needsOptionalMetadata&&currentBatchIds\.length<50\)\{\s*batchFillRequested=true;/, 'each metadata slice triggers another recommendation fill pass');
+assert.match(html, /if\(cacheOnlyFilterRefresh&&!allowRemote\)/, 'initial warm-up can fetch missing core details even when the visible fill is cache-only');
+assert.match(html, /cacheOnlyFilterRefresh=needsOptionalMetadata;[\s\S]*?warmRecommendationMetadata\(results,[\s\S]*?await scheduleVisibleBatchFill\(isRefresh\)/, 'optional metadata warming starts before initial filter matching so results appear without toggling filters');
 assert.doesNotMatch(html.match(/function hasRequiredCandidateMetadata\(item\)\{([\s\S]*?)\n\}/)?.[1]||'', /_malPageMetadataAttempted\|\|m\._malPageMetadataUnavailable/, 'failed or attempted MAL theme pages must remain unknown, not become negative filter matches');
-assert.match(html, /Number\(cached\?\._malPageMetadataSchema\|\|0\)<2&&!hasVerifiedThemes/, 'only legacy v78 theme cache entries are forced to recheck immediately');
+assert.match(html, /Number\(cached\?\._malPageMetadataSchema\|\|0\)<2&&!hasVerifiedThemes/, 'legacy theme cache entries are rechecked when needed');
 assert.match(html, /This is incomplete metadata, not proof that no Fantasy \+ Isekai titles match/, 'the UI explains that unavailable theme metadata is not a genuine zero-result search');
 assert.doesNotMatch(html, /slice\(0,300\)/, 'all locally stored catalogue titles remain available to filters');
 assert.match(html, /Core MAL details are stored independently from optional Themes\/Demographics/i);
@@ -93,7 +138,7 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '83.0.0');
+assert.equal(packageJson.version, '87.0.0');
 assert.equal(wranglerConfig.name, 'jolly-cloud-642c', 'deploy to the existing workers.dev hostname');
 assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
 assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
@@ -396,7 +441,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 83);
+  assert.equal(payload.version, 87);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -684,7 +729,7 @@ try {
 // Hybrid scorer: trained model + content bridge for titles outside the 6,000-title catalogue.
 {
   const html = fs.readFileSync(new URL('../site/index.html', import.meta.url), 'utf8');
-  for (const needle of ['npDetail', 'pageScrapePausedUntil', 'scanTotal', 'backgroundSafeWait', 'nimbus-background-work', 'nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
+  for (const needle of ['npDetail', 'pageScrapePausedUntil', 'scanTotal', 'backgroundSafeWait', 'nimbus-background-work', 'nimbusProgress', 'readWithProgress', "NP.update('fill'", "NP.update('catalog'", '/model/bridge.bin', 'extendModel', 'extendModelAsync', 'hybridNew', 'new-mal-hybrid', 'fromNimbusAnime']) assert.ok(html.includes(needle), `index.html is missing ${needle}`);
   assert.match(html, /function settleBackgroundWait/,'a main-thread fallback must settle waits if Safari suspends the timer Worker');
   assert.match(html, /timerWorker\.onerror=\(\)=>\{timerWorker=null;settleAllBackgroundWaits\(\);\}/,'timer Worker failures must not leave work promises pending');
   assert.match(html, /requestNimbusResume\('visibilitychange'\)/,'background tasks must resume when the Safari tab becomes visible');
@@ -709,14 +754,24 @@ try {
   const model = inf.loadModel(ab(fs.readFileSync(new URL('nimbus-model.bin', dir))), J('model-config.json'), J('anime-mapping.json'));
   const bridge = algo.loadBridge(ab(fs.readFileSync(new URL('bridge.bin', dir))), J('bridge-config.json'));
   const fresh = [900001, 900002, 900003].map((id, i) => ({ idMal: id, format: ['TV', 'MOVIE', 'ONA'][i], averageScore: 70 + i, genres: [{ name: 'Action' }, { name: 'Comedy' }], mal: { studios: [{ name: 'Madhouse' }], numEpisodes: 12 } }));
-  const extended = algo.extendModel(model, bridge, [...fresh, { idMal: 20, format: 'TV', genres: [] }].map(algo.fromNimbusAnime));
+  let extensionYielded = false;
+  const extended = await algo.extendModelAsync(model, bridge, [...fresh, { idMal: 20, format: 'TV', genres: [] }].map(algo.fromNimbusAnime), { batchSize: 16, onProgress: () => { extensionYielded = true; } });
+  assert.equal(extensionYielded, true, 'large model extension yields progress so Safari can keep the UI responsive');
   assert.equal(extended.added, 3, 'only titles outside the trained catalogue may be added');
   assert.equal(extended.K, model.K + 3);
-  const out = inf.predict(extended, [{ id: 20, rating: 9 }, { id: 1735, rating: 8 }]);
+  const profile = [{ id: 20, rating: 9 }, { id: 1735, rating: 8 }];
+  const out = inf.predict(extended, profile);
+  const syncExtended = algo.extendModel(model, bridge, [...fresh, { idMal: 20, format: 'TV', genres: [] }].map(algo.fromNimbusAnime));
+  const syncOut = inf.predict(syncExtended, profile);
   const added = out.filter((o) => o.id >= 900001);
   assert.equal(added.length, 3);
-  for (const o of added) assert.ok(Number.isFinite(o.watched) && o.watched > 0 && o.watched < 1 && o.rating >= 1 && o.rating <= 10);
+  for (const o of added) {
+    assert.ok(Number.isFinite(o.watched) && o.watched > 0 && o.watched < 1 && o.rating >= 1 && o.rating <= 10);
+    const reference = syncOut.find(row => row.id === o.id);
+    assert.ok(reference && Math.abs(reference.watched-o.watched)<1e-6 && Math.abs(reference.rating-o.rating)<1e-6,
+      'chunked model extension must preserve the original recommendation scores');
+  }
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 83 smoke tests passed.');
+console.log('Nimbus 87 smoke tests passed.');

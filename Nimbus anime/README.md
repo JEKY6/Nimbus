@@ -1,6 +1,6 @@
-# Nimbus Anime 83
+# Nimbus Anime 87
 
-Nimbus 83 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
+Nimbus 87 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
 Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudflare SQLite catalogue stores only anime with MAL mean **6.0 or higher** and MAL status **Finished Airing**. The first build uses the trained model mapping and monthly refresh adds up to **10,000** newly discovered, finished titles that meet the score threshold. Existing saved titles are not rescored. The expanded v5 feed is refreshed once after upgrading from the previous 5,500-title catalogue. A one-time migration removes older non-finished catalogue entries.
 
@@ -41,3 +41,64 @@ The recent finished-title catalogue has been expanded from 5,500 to 10,000 candi
 - Both season filters resolve missing MAL relation media types, so Movies / OVAs / Specials cannot accidentally count as seasons. If a relevant prequel/sequel type remains unknown after lookup, Nimbus fails closed for the season filters rather than guessing.
 - The first use can take longer while MAL relations are fetched; resolved relations are saved in IndexedDB and reused on later runs.
 - The old `Unwatched Sequels` chip is migrated into `Sequels & Later Seasons` and removed from the UI.
+
+
+## v84 recommendation metadata fill reliability
+
+When filters change, the local matcher no longer treats a stale transient metadata failure as permanent. Successfully cached records clear `_noMetadata` and retry flags. Background metadata hydration can now expand across the ranked candidate pool (rather than stopping at 600) until 50 valid matches are found or the pool is exhausted. Candidates with unresolved MAL theme/relation metadata remain pending and are reported separately from genuine filter rejections. Temporary relation failures are no longer counted as definitive filter failures.
+
+
+## v84 recommendation metadata reliability
+
+Filter refreshes no longer mistake an incomplete local metadata cache for a confirmed filter mismatch. A stale transient `_noMetadata` flag is cleared when complete metadata is available again. Candidate hydration now advances through the ranked candidate pool once, reuses complete IndexedDB records immediately, and continues past the former 600-candidate ceiling until 50 valid matches are found or the pool is exhausted. Failed theme or relation lookups remain pending and are reported separately from genuine filter rejections.
+
+Diagnostics now exposes live fill counters while recommendations are being prepared, including unresolved metadata, confirmed filter rejections, and unresolved relation metadata.
+
+
+## Nimbus 87 performance and refresh behavior
+
+- Core filters (genres, format, release year and score) read directly from the permanent local catalogue; they do not request full MAL details for every candidate.
+- Theme and season-relation metadata is enriched in bounded 96-title slices, expanding only while the active filters still need more matches.
+- Recommendation fill scans candidates in a single pass, yields to the browser between small groups, and renders cards in batches.
+- The persistent 'already shown' exclusion has been removed. Only titles explicitly hidden by the user remain suppressed. Refresh reruns recommendations and may show the same title again.
+- Safari BFCache restoration refreshes the UI and resumes only a bounded set of interrupted metadata tasks.
+
+
+## Nimbus 87 Safari responsiveness and recommendation fill
+
+- Candidate scanning yields to the browser every eight checked candidates even when they are rejected, so a no-match scan cannot monopolise Safari's main thread.
+- Theme and season metadata are processed in bounded eight-title concurrent slices. Each completed slice triggers another recommendation-fill pass on both the first load and later filter changes. The queue expands in 96-title steps until 50 matching cards are visible or the full ranked pool has been checked.
+- A candidate is marked ready only after the active optional metadata requirements are met. Season filters require loaded relation metadata; theme filters require a verified MAL Themes section.
+- The first fill for theme/season filters is cache-only. The metadata queue enriches candidates separately, then refreshes the same recommendation grid as each slice completes.
+- Safari `pagehide`/`pageshow` cleanup removes stale drawer, backdrop, modal and body scroll-lock state. On return, a missing grid is rebuilt from the in-memory results and interrupted work resumes.
+- The recommendation scan yields after each eight candidates, and the renderer uses an indexed MAL-ID map. The refresh button reruns recommendations without excluding previously shown items. Only the user's Hidden Anime list suppresses titles.
+
+## Nimbus 87 main-thread responsiveness fixes
+
+- Extending the collaborative model with the recent MAL catalogue now runs in small async chunks and yields to Safari between chunks. This keeps the hamburger menu, controls, and painting responsive during first-load model preparation.
+- Recommendation fill scheduling now preserves refill requests that arrive as a prior fill is finishing, so metadata completed in the background reliably triggers another filter pass.
+- The first recommendation run and later filter changes both progressively re-check candidates as required Themes or season relations become available.
+- Refresh does not suppress previously displayed recommendations. Only explicit Hidden Anime entries remain excluded.
+- Page restoration clears stale modal/drawer/scroll-lock state and resumes interrupted work.
+
+
+
+## Nimbus 87 performance polish
+
+- The permanent IndexedDB catalogue is read once per page and memoized. A manual recommendation refresh reuses the in-memory snapshot instead of deserializing thousands of catalogue rows again.
+- The full `malAnimeDetails` store is no longer copied from or scanned on every catalogue sync. Core fields remain in `persistentCatalog`; detail/theme/relations records are fetched lazily for a bounded candidate window.
+- Detail-cache hydration is now limited to the first metadata batch and uses ID-keyed IndexedDB reads instead of `getAll()` over the entire detail store. Existing cached detail records are preserved.
+- Candidate fill yields after a larger bounded slice and throttles progress/diagnostics DOM updates. It still yields during no-match scans, so Safari can process menu clicks and other controls.
+- Card updates are assembled in a `DocumentFragment` and attached in one DOM operation.
+- Rapid filter taps are debounced to avoid restarting metadata queues for every quick click.
+- Refresh preserves the previous cards with a subtle busy state until the new batch is ready, avoiding an empty/black-looking page during recalculation.
+- On Safari visibility/BFCache restoration, a run inactive for three minutes is treated as stale and the page reloads from durable IndexedDB/Cloudflare state.
+- Worker same-origin checks derive the current request origin, so moving the Worker to another `workers.dev` host does not leave a hard-coded old hostname behind.
+
+
+## Additional v87 tuning
+- Added bounded in-memory LRU caches (350 anime detail records; 800 relation/taxonomy records). Persistent IndexedDB entries are not deleted when the RAM cache evicts an item.
+- Coalesced concurrent IndexedDB reads for the same MAL cache key.
+- Made metadata batch loading exception-safe so `_metadataLoading` is always cleared and transient errors can be retried.
+- Candidate scanning now yields for a visible animation frame with a timer fallback, reducing UI jank while processing large result sets.
+- System Diagnostics exposes memory cache sizes and supported-browser long-task observations.

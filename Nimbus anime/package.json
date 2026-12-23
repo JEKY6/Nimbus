@@ -1,11 +1,11 @@
 {
   "name": "nimbus-anime",
-  "version": "83.0.0",
+  "version": "87.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy --config ./wrangler.jsonc",
-    "check": "node --check src/index.js && node --check site/catalog-normalize.js && node --check tests/smoke.mjs && node tests/smoke.mjs"
+    "check": "node --check src/index.js && node --check site/catalog-normalize.js && node --check site/model/inference.js && node --check site/model/nimbus-algo.js && node --check tests/smoke.mjs && node tests/smoke.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
