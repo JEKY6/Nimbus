@@ -625,7 +625,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '97.0.0';
+const NIMBUS_BUILD_VERSION = '98.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -1036,14 +1036,14 @@ const MAL_LIST_PAGE_SIZE = 300;
 const wait = ms => backgroundSafeWait(ms);
 async function verifyNimbusWorker(){
   let response;
-  try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
+  try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 97) {
-    throw new Error('Nimbus 97 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 98) {
+    throw new Error('Nimbus 98 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 97 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 98 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1899,38 +1899,53 @@ function pickTasteSources(sources){
   const unique=new Map();for(const item of selected)if(item?.id>0)unique.set(Number(item.id),item);
   return [...unique.values()].slice(0,7);
 }
+let nimbusCatalogById=new Map(),nimbusFeatureWeights=new Map();
 function animePreferenceFeatures(anime){
-  const features=[];
-  for(const name of malNames(anime?.genres))features.push({key:`genre:${name.toLowerCase()}`,weight:1});
-  for(const name of malNames(anime?.tags))features.push({key:`theme:${name.toLowerCase()}`,weight:.85});
-  for(const name of malNames(anime?.demographics))features.push({key:`demo:${name.toLowerCase()}`,weight:.7});
-  for(const name of malNames(anime?.mal?.studios))features.push({key:`studio:${name.toLowerCase()}`,weight:.4});
-  const source=String(anime?.mal?.source||'').trim();if(source)features.push({key:`source:${source.toLowerCase()}`,weight:.2});
-  return features;
+  const features=new Map();
+  const add=(prefix,name,weight)=>{const key=`${prefix}:${String(name).trim().toLowerCase()}`;features.set(key,{key,weight:weight*(nimbusFeatureWeights.get(key)??1)});};
+  const genres=new Set(malNames(anime?.genres).map(name=>name.toLowerCase()));
+  for(const name of genres)add('genre',name,1);
+  for(const name of malNames(anime?.tags))if(!genres.has(name.toLowerCase()))add('theme',name,.6);
+  for(const name of malNames(anime?.demographics))add('demo',name,.7);
+  for(const name of malNames(anime?.mal?.studios))add('studio',name,.4);
+  if(anime?.format&&anime.format!=='UNKNOWN')add('format',anime.format,.25);
+  if(anime?.mal?.source)add('source',anime.mal.source,.2);
+  return [...features.values()];
+}
+// Common tags (e.g. "japanese production") say little about taste, so rare features weigh more.
+function computeNimbusFeatureWeights(items){
+  nimbusFeatureWeights=new Map();
+  const counts=new Map();
+  for(const anime of items)for(const {key} of animePreferenceFeatures(anime))counts.set(key,(counts.get(key)||0)+1);
+  const scale=Math.log(Math.max(2,items.length));
+  nimbusFeatureWeights=new Map([...counts].map(([key,count])=>[key,Math.max(.1,Math.min(1,Math.log(items.length/count)/scale*1.5))]));
 }
 async function buildTasteVector(sources){
-  const selected=pickTasteSources(sources);
-  const metadata=await Promise.all(selected.map(async source=>{
-    try{return {source,anime:await fetchMALAnimeDetail(source.id)};}catch(error){return null;}
-  }));
-  const totals=new Map(),counts=new Map();
-  for(const entry of metadata.filter(Boolean)){
-    const {source,anime}=entry;
+  const totals=new Map(),counts=new Map();let profileTitles=0;
+  const scores=sources.filter(item=>item.status==='completed'&&Number(item.score)>0).map(item=>Number(item.score));
+  // Ratings are read relative to the user's own average.
+  const center=scores.length>=5?scores.reduce((a,b)=>a+b,0)/scores.length-.75:5.5;
+  for(const source of sources){
+    const anime=nimbusCatalogById.get(Number(source.id));
+    if(!anime)continue;
+    profileTitles++;
     let preference;
     if(source.status==='dropped')preference=-.9;
-    else if(Number(source.score)>0)preference=Math.max(-1,Math.min(1,(Number(source.score)-5.5)/4.5));
+    else if(Number(source.score)>0)preference=Math.max(-1,Math.min(1,(Number(source.score)-center)/3));
     else preference=.16;
     for(const feature of animePreferenceFeatures(anime)){
-      totals.set(feature.key,(totals.get(feature.key)||0)+preference*feature.weight);
-      counts.set(feature.key,(counts.get(feature.key)||0)+feature.weight);
+      totals.set(feature.key,(totals.get(feature.key)||0)+preference);
+      counts.set(feature.key,(counts.get(feature.key)||0)+1);
     }
   }
-  const vector=new Map();for(const [key,total] of totals){const avg=total/(counts.get(key)||1);vector.set(key,Math.max(-1,Math.min(1,avg)));}
-  return {vector,profileTitles:metadata.filter(Boolean).length};
+  // +2 shrinkage: one title must not define a whole genre or studio.
+  const vector=new Map();for(const [key,total] of totals)vector.set(key,Math.max(-1,Math.min(1,total/(counts.get(key)+2))));
+  return {vector,profileTitles};
 }
 function scoreNewMALAnime(anime,taste){
+  const quality=Math.max(0,Math.min(100,Number(anime?.averageScore)||0))/100;
+  const users=Math.min(1,Math.log10(1+(Number(anime?.mal?.numListUsers)||0))/6);
   const features=animePreferenceFeatures(anime);
-  if(!features.length)return .18+Math.max(0,Math.min(10,Number(anime.averageScore)||0))/10*.05;
   let positive=0,negative=0,total=0;
   for(const feature of features){
     const preference=taste.vector.get(feature.key)||0;
@@ -1938,103 +1953,41 @@ function scoreNewMALAnime(anime,taste){
     negative+=Math.max(0,-preference)*feature.weight;
     total+=feature.weight;
   }
-  const affinity=total?positive/total:0;
-  const penalty=total?negative/total:0;
-  const quality=Math.max(0,Math.min(10,Number(anime.averageScore||0)/10))/10;
-  const status=String(anime?.mal?.status||'').toLowerCase();
-  const freshnessBonus=/not yet aired|upcoming/.test(status)?.06:/airing/.test(status)?.025:0;
-  return Math.max(0,Math.min(1,.18+.78*affinity-.32*penalty+.04*quality+freshnessBonus));
+  const affinity=total?(positive-.6*negative)/total:0;
+  return Math.max(0,Math.min(1,.2+.75*affinity+.05*quality+.03*users));
 }
 // Core catalogue fields already live in persistentCatalog. Keep malAnimeDetails
 // exclusively for requested detail/theme records; never bulk-copy thousands of rows.
-async function syncPersistentMALCatalog(){
-  if(recentCatalogSyncPromise)return recentCatalogSyncPromise;
-  recentCatalogSyncPromise=(async()=>{
-    const stored=await readPersistentCatalog();
-    const usableStoredItems=sortPersistentCatalog(stored.items);
-    let status=await requestNimbusCatalog('/status',{timeout:15000});
-    const startedAt=Date.now();
-    const showBuildProgress=()=>{
-      const targetTotal=Number(status.targetCount||0);
-      const processed=Number(status.uniqueIdsProcessed??status.seedScanned??0);
-      const checked=Number(status.uniqueIdsChecked||0);
-      const fraction=status.ready?1:Math.min(.94,targetTotal?processed/targetTotal:0);
-      const detail=`${Number(status.catalogCount||0).toLocaleString()} saved · ${checked.toLocaleString()} checked / ${targetTotal.toLocaleString()} unique model IDs · ${Number(status.uniqueIdsPending||0).toLocaleString()} pending · ${Number(status.uniqueIdsSkipped||0).toLocaleString()} skipped · ${Number(status.uniqueIdsErrored||0).toLocaleString()} errors · ${Number(status.apiRequestCountBuild||0).toLocaleString()} MAL API fetch attempts${status.lastError?` · retry: ${String(status.lastError).slice(0,100)}`:''}`;
-      NP.update('catalog',status.catalogAvailable?'Syncing available anime database':'Building Nimbus database on Cloudflare',fraction,detail);
-    };
-    showBuildProgress();
-    while(!status.catalogAvailable&&!status.ready){
-      await wait(30000);
-      status=await requestNimbusCatalog('/status',{timeout:15000});
-      showBuildProgress();
-      if(Date.now()-startedAt>24*60*60*1000)throw new Error('Nimbus is still building its cloud anime database. It will continue automatically; reopen Nimbus later.');
-    }
-    const lastSyncedAt=Number(stored.meta?.lastSyncedAt)||0;
-    if(usableStoredItems.length&&Number(status.lastUpdatedAt||0)<=lastSyncedAt){
-      return usableStoredItems;
-    }
-    const isFullSync=!usableStoredItems.length;
-    let offset=0, additions=[];
-    while(true){
-      const query=new URLSearchParams({limit:'500',offset:String(offset)});
-      if(!isFullSync)query.set('since',String(lastSyncedAt));
-      const page=await requestNimbusCatalog(`?${query}`,{timeout:60000});
-      for(const row of collectMALAnimeRows(page)){
-        const anime=normalizeMALAnime(row,{isDetail:true});
-        if(!anime||/^Anime #/i.test(animeDisplayTitle(anime,'')))continue;
-        if(Number(anime.averageScore)<MAL_RECENT_MIN_SCORE||!isFinishedAnime(anime))continue;
-        anime._catalogStartDate=String(row?.start_date||'');
-        anime._malPageMetadataLoaded=false;
-        if(!additions.some(item=>Number(item.idMal)===Number(anime.idMal)))additions.push(anime);
-      }
-      offset=Number(page?.nextOffset);
-      NP.update('catalog',isFullSync?'Saving anime to this device':'Updating saved anime',Math.min(1,(offset||0)/Math.max(1,Number(page?.meta?.filteredCount)||1)),`${additions.length.toLocaleString()} anime received · MAL score 6.0 or higher`);
-      if(!page?.hasMore||!Number.isSafeInteger(offset)||offset<=0)break;
-    }
-    const merged=await mergePersistentCatalog(additions,Date.now());
-    const saved=await readPersistentCatalog();
-    console.info(`Nimbus cloud catalogue sync: ${merged.added} new titles added; ${merged.count} retained in IndexedDB.`);
-    return sortPersistentCatalog(saved.items);
-  })().catch(error=>{NP.fail('catalog',error);recordNimbusDiagnostic('catalog-sync-error',error?.message||error);throw error;}).finally(()=>{recentCatalogSyncPromise=null;NP.finish('catalog');});
-  return recentCatalogSyncPromise;
-}
+// The catalogue ships with the app (site/catalog), so no cloud sync is needed.
 async function loadRecentMALCatalog(){
   if(recentCatalogReadyPromise)return recentCatalogReadyPromise;
   recentCatalogReadyPromise=(async()=>{
-    const stored=await readPersistentCatalog();
-    const usableStoredItems=sortPersistentCatalog(stored.items);
-    let status;
-    try {
-      status=await requestNimbusCatalog('/status',{timeout:15000});
-    } catch(error) {
-      if(!usableStoredItems.length)throw error;
-      nimbusCatalogueSource='local-indexeddb-fallback';
-      nimbusCatalogueFallbackReason=String(error?.message||error).slice(0,500);
-      recordNimbusDiagnostic('cloud-catalog-fallback',`Cloud catalog unavailable; using ${usableStoredItems.length} locally saved anime. ${nimbusCatalogueFallbackReason}`);
-      console.warn('Nimbus cloud catalogue is unavailable; continuing with the permanent local IndexedDB catalogue.',error);
-      return usableStoredItems;
+    NP.update('catalog','Loading the anime catalogue',.1,'Built into Nimbus');
+    const response=await fetch('/catalog/catalog.json.gz');
+    if(!response.ok)throw new Error(`Built-in catalogue request failed (HTTP ${response.status}).`);
+    let bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes[0]===0x1f&&bytes[1]===0x8b)bytes=new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+    const rows=JSON.parse(new TextDecoder().decode(bytes)).anime;
+    const all=new Map();
+    let done=0;
+    for(const row of rows){
+      // Yield regularly so the page stays responsive while the catalogue is prepared.
+      if(++done%1000===0)await new Promise(resolve=>setTimeout(resolve,0));
+      const anime=normalizeMALAnime(row);
+      if(!anime)continue;
+      anime._catalogStartDate=String(row.start_date||'');
+      anime._detailsLoaded=true;
+      if(row.themes){anime._malPageMetadataLoaded=true;anime._malPageThemesFound=true;anime._malPageMetadataSchema=2;}
+      all.set(anime.idMal,anime);
     }
-    const lastSync=Number(stored.meta?.lastSyncedAt)||0;
-    const remoteUpdated=Number(status.lastUpdatedAt)||0;
-    if(!status.catalogAvailable||!usableStoredItems.length||remoteUpdated>lastSync){
-      try {
-        const synced=await syncPersistentMALCatalog();
-        nimbusCatalogueSource='cloud-synced-indexeddb';
-        nimbusCatalogueFallbackReason='';
-        return synced;
-      } catch(error) {
-        if(!usableStoredItems.length)throw error;
-        nimbusCatalogueSource='local-indexeddb-fallback';
-        nimbusCatalogueFallbackReason=String(error?.message||error).slice(0,500);
-        recordNimbusDiagnostic('cloud-catalog-fallback',`Cloud catalogue sync failed; retaining ${usableStoredItems.length} locally saved anime. ${nimbusCatalogueFallbackReason}`);
-        console.warn('Nimbus cloud catalogue sync failed; retaining the locally saved IndexedDB catalogue.',error);
-        return usableStoredItems;
-      }
-    }
-    nimbusCatalogueSource='local-indexeddb';
-    nimbusCatalogueFallbackReason='';
-    return usableStoredItems;
-  })().finally(()=>{recentCatalogReadyPromise=null;});
+    nimbusCatalogById=all;
+    computeNimbusFeatureWeights([...all.values()]);
+    const eligible=sortPersistentCatalog([...all.values()]);
+    for(const anime of eligible)memoryPersistentCatalog.set(String(anime.idMal),anime);
+    nimbusCatalogueSource='built-in';nimbusCatalogueFallbackReason='';
+    console.info(`Nimbus built-in catalogue: ${all.size} titles, ${eligible.length} eligible.`);
+    return eligible;
+  })().catch(error=>{recentCatalogReadyPromise=null;NP.fail('catalog',error);throw error;}).finally(()=>NP.finish('catalog'));
   return recentCatalogReadyPromise;
 }
 
@@ -2115,6 +2068,7 @@ async function fetchNimbusRecommendationsInner(sources){
     const id=Number(item?.m?.idMal),known=catalogueById.get(id);
     if(!known||!isEligibleCatalogAnime(known))return false;
     item.m={...known,_recommendationSource:item.recommendationSource||'trained-model'};
+    item.rankScore=item.modelScore*(.5+scoreNewMALAnime(known,taste));
     return true;
   });
   const newItems=catalogue.filter(anime=>!seen.has(Number(anime.idMal))&&!trainedIds.has(Number(anime.idMal)))
@@ -2125,11 +2079,12 @@ async function fetchNimbusRecommendationsInner(sources){
       anime._relationsLoaded=false;
       const hybrid=hybridNew.get(Number(anime.idMal));
       // Trained model + content bridge when available; otherwise the simple genre/studio taste score.
-      const contentScore=hybrid?hybrid.watched:scoreNewMALAnime(anime,taste);
+      const contentScore=hybrid?hybrid.watched*(.5+scoreNewMALAnime(anime,taste)):scoreNewMALAnime(anime,taste);
       return {modelScore:contentScore,predictedRating:0,recommendationSource:hybrid?'new-mal-hybrid':'new-mal-catalogue',contentScore,hybrid:Boolean(hybrid),m:anime};
     })
     .filter(item=>!/^Anime #/i.test(animeDisplayTitle(item.m,''))&&isEligibleCatalogAnime(item.m))
     .sort((a,b)=>b.contentScore-a.contentScore||Number(b.m.startDate?.year||0)-Number(a.m.startDate?.year||0)||b.m.averageScore-a.m.averageScore);
+  modelItems.sort((a,b)=>b.rankScore-a.rankScore);
   const fullRankedPool=interleaveRecommendationSources(modelItems,newItems);
   // Preserve the best 500 model/content-ranked candidates first. If active filters
   // leave fewer than 50 matches there, the rest of the eligible catalogue quietly

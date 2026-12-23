@@ -14,7 +14,7 @@ export function fromNimbusAnime(m) {
   const fmt = String(m?.format || '').toUpperCase();
   const type = fmt === 'TV_SHORT' ? 'TV' : ['TV', 'MOVIE', 'OVA', 'ONA', 'SPECIAL'].includes(fmt) ? fmt : 'UNKNOWN';
   const score = Number(m?.averageScore) > 0 ? Number(m.averageScore) / 10 : null;
-  return { mal_id: Number(m?.idMal), tags: names(m?.genres), studios: names(m?.mal?.studios), type,
+  return { mal_id: Number(m?.idMal), tags: [...new Set([...names(m?.genres), ...names(m?.tags)])], studios: names(m?.mal?.studios), type,
            episodes: Number(m?.mal?.numEpisodes) > 0 ? Number(m.mal.numEpisodes) : null, score };
 }
 // anime: {mal_id, tags:[], studios:[], type, episodes, score}

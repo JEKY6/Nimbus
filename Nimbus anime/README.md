@@ -1,4 +1,4 @@
-# Nimbus Anime 97
+# Nimbus Anime 98
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -132,3 +132,6 @@ The Release year slider includes the upcoming calendar year as a selectable mini
 - Hidden Anime entries are excluded again at candidate-accept time, including titles hidden while a MAL details request is in flight. Hiding a title or a linked franchise refills the removed slots from the remaining ranked candidate pool; restoring hidden titles re-runs the local fill against the updated hidden list.
 - The home progress bar changes to a green completed state at 100%. A new search/fill task removes the completed state.
 - Focus, visibility, online, and BFCache restoration handlers no longer start a new recommendation run automatically. An interrupted or failed run remains visible and requires the user to press Refresh Anime. The initial page load and explicit user actions still start recommendations normally.
+
+## Built-in catalogue (v98)
+All records are stored in `site/catalog/catalog.json.gz`. Rebuild with `python3 scripts/build-catalog.py nimbus-anime-catalog.json`, then deploy.

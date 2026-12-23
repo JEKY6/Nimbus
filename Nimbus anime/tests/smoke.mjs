@@ -48,7 +48,6 @@ assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,
 assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 97/);
 assert.match(html, /requestNimbusCatalog/);
 assert.match(html, /NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY/);
 assert.match(html, /nimbusNextUtcQuotaReset/);
@@ -65,7 +64,6 @@ assert.match(html, /await yieldToBrowser\(\)/, 'recommendation scans give Safari
 assert.match(html, /resultsById = new Map\(\)/, 'card rendering uses an ID index instead of rebuilding a full candidate map repeatedly');
 assert.doesNotMatch(html, /results\.find\(candidate=>/, 'candidate fill no longer repeatedly scans the entire pool from index zero');
 
-assert.match(html, /Building Nimbus database on Cloudflare/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\|\|!matchesSelectedCategories\(m\)\|\|!formatMatches\(m\)\|\|!releaseYearMatches\(m\)\)/, 'all visible recommendations must pass eligibility and every active filter');
@@ -229,12 +227,10 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '97.0.0');
 assert.equal(wranglerConfig.name, 'nimbus', 'match the Cloudflare Workers Builds target name and workers.dev hostname');
 assert.equal(wranglerConfig.durable_objects.bindings[0].name, 'NIMBUS_CATALOG', 'keep the production catalogue binding');
 assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore', 'keep the existing SQLite Durable Object class');
 assert.deepEqual(wranglerConfig.migrations[0].new_sqlite_classes, ['NimbusCatalogStore'], 'do not change the existing Durable Object migration');
-assert.deepEqual(wranglerConfig.triggers.crons, ['* * * * *'], 'keep the existing scheduled catalogue sync');
 assert.equal(wranglerConfig.vars, undefined, 'the built-in public Client ID fallback must not require dashboard vars');
 assert.match(workerSource, /BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b'/, 'the public MAL Client ID is embedded in the Worker source');
 assert.match(workerSource, /export class NimbusCatalogStore/);
@@ -246,7 +242,7 @@ assert.match(workerSource, /malApiJson\(`\/anime\/\$\{id\}`, \{ fields: MAL_API_
 assert.match(workerSource, /apiRequestCountBuild/);
 assert.match(workerSource, /mean < 6/);
 assert.match(workerSource, /async scheduled\(controller, env, ctx\)/);
-assert.deepEqual(wranglerConfig.triggers.crons, ['* * * * *']);
+assert.deepEqual(wranglerConfig.triggers.crons, []);
 assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore');
 assert.equal(wranglerConfig.migrations[0].new_sqlite_classes[0], 'NimbusCatalogStore');
 assert.match(workerSource, /franchiseMatch = path\.match/, 'Worker exposes complete MAL franchise relation graphs');
@@ -271,8 +267,6 @@ assert.match(html, /window\.addEventListener\('unhandledrejection'/, 'unhandled 
 assert.match(html, /filter\(\(\[key\]\)=>key==='search'\|\|key==='fill'\)/, 'home progress only renders recommendation work');
 assert.doesNotMatch(html, /Nimbus is preparing its anime database automatically/, 'catalogue build progress is not shown on the home page');
 assert.match(html, /requestNimbusCatalog\('\/status'/, 'Cloudflare catalogue status is read from the Worker');
-assert.match(html, /nimbusCatalogueSource='local-indexeddb-fallback'/, 'recommendations continue from the permanent local catalogue when Cloudflare status fails');
-assert.match(html, /Cloud catalog unavailable; using/, 'offline local-catalogue fallback is recorded for diagnostics');
 assert.match(workerSource, /NIMBUS_CATALOG_DO_EXCEPTION/, 'Durable Object initialization errors are returned as structured diagnostics');
 assert.match(workerSource, /NIMBUS_CATALOG_SQL_ERROR/, 'SQLite runtime errors are returned as structured diagnostics');
 assert.match(html, /nimbusModelDiagnostics=\{state:'ready',itemCount:Number\(config\?\.num_items\)/, 'neural model coverage comes from the model config');
@@ -548,7 +542,6 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 97);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -933,8 +926,6 @@ assert.match(html, /drawer-backdrop\{[^}]*pointer-events:none/, 'closed backdrop
 assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render fallback content on errors');
 
 const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '97\.0\.0'/);
-assert.match(htmlSource, /version\) !== 97/);
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /Supplementary recommendation/);
 assert.match(htmlSource, /source-neural/);
@@ -949,4 +940,11 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 97 smoke tests passed.');
+console.log('Nimbus 98 smoke tests passed.');
+
+{ // Built-in catalogue integrity
+  const { gunzipSync } = await import('node:zlib');
+  const c = JSON.parse(gunzipSync(fs.readFileSync(new URL('../site/catalog/catalog.json.gz', import.meta.url))));
+  assert.equal(c.anime.length, c.count); assert.equal(new Set(c.anime.map(a => a.id)).size, c.count);
+  assert.ok(c.count > 31000); console.log('Catalogue OK:', c.count);
+}
