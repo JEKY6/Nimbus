@@ -409,6 +409,22 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
   assert.match(html,/const working=count<50&&\(candidateWarmupPromise\|\|batchFillPromise\)/,'a scheduled retry does not pretend network work is ongoing');
   assert.match(html,/retry scheduled at/,'retry cooldown is explicitly shown');
   assert.match(html,/Unverified MAL #/,'diagnostics show the IDs and errors for unresolved candidates');
+  const resumeCode=html.slice(html.indexOf('function resumeCandidateVerification('),html.indexOf('async function warmRecommendationMetadata('));
+  const resume=new Function(`return ()=>{
+    const document={hidden:false}, currentBatchIds=Array(40).fill(1), results=Array(13132).fill({m:{idMal:1}});
+    const dog={m:{idMal:16385}}, batchFillPendingIds=new Map([[16385,{item:dog,reason:'relations'}]]);
+    const candidateWarmupAttemptsById=new Map(), candidateWarmupItems=results, candidateWarmupCursor=0, candidateWarmupTarget=120, candidateWarmupPromise=null,candidateWarmupRetryTimer=0,batchFillCursor=results.length,batchFillPromise=null;
+    const candidateFilterReadiness=()=> 'relations',candidateDefinitelyRejected=()=>false,NP={render(){}};
+    const started=[];
+    const warmRecommendationMetadata=(items,target)=>started.push({ids:items.map(item=>item.m.idMal),target});
+    const scheduleVisibleBatchFill=()=>{throw Error('must not rescan catalogue');};
+    ${resumeCode}
+    if(!resumeCandidateVerification())throw Error('pending title did not resume');
+    candidateWarmupAttemptsById.set(16385,3);
+    if(resumeCandidateVerification())throw Error('exhausted title was retried');
+    return started;
+  }`)();
+  assert.deepEqual(resume(),[{ids:[16385],target:1}],'after a hidden-tab pause with zero attempts, resume only the outstanding verification');
   assert.ok(result.ids.every(id=>id<=70&&(id<=20||id>35)),'refills exclude wrong genres and unwatched sequels');
 }
 
@@ -1038,7 +1054,7 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 101 smoke tests passed.');
+console.log('Nimbus 102 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

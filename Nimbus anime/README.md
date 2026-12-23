@@ -1,4 +1,4 @@
-# Nimbus Anime 101
+# Nimbus Anime 102
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -144,3 +144,6 @@ Built-in records preserve their genre source. Official MyAnimeList API v2 catego
 
 ## Metadata verification (v101)
 Cached title details cannot overwrite current catalogue eligibility or official categories. Retry cooldown and completed results are distinguished in the progress display, and unresolved title IDs and errors are recorded in System Diagnostics.
+
+## Resume verification (v102)
+When Safari resumes after pausing recommendation metadata work, the app continues the outstanding verification requests, including titles that had no completed attempt. Once the catalogue is fully scanned, only its unresolved IDs are resumed. Diagnostics report hidden candidate counts separately.

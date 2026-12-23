@@ -625,7 +625,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '101.0.0';
+const NIMBUS_BUILD_VERSION = '102.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -699,7 +699,7 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
       document.getElementById('npDetail').textContent=failed?(previous?.error||'Check System Diagnostics for details'):
         working?`${count} of 50 found · ${pending} waiting for verification`:
         retryScheduled?`${count} verified matches · ${pending} unverified · retry scheduled at ${new Date(candidateWarmupNextRetryAt).toLocaleTimeString()}`:
-        shortfall&&pending?`${count} verified matches · ${pending} titles could not be verified; all other candidates checked`:
+        shortfall&&pending?`${count} verified matches · ${pending} ${pending===1?'title':'titles'} could not be verified; all other candidates checked`:
         shortfall?`${count} matching anime available with your current filters (target 50)`:'Ready · change a filter to update recommendations';
       box.setAttribute('aria-valuenow',String(pct));
       if(typeof renderDiagnosticsLive==='function')renderDiagnosticsLive();
@@ -762,38 +762,7 @@ function requestNimbusResume(reason='visible'){
     await new Promise(resolve=>setTimeout(resolve,180));
     if(document.hidden)return;
     if(typeof nimbusModelPromise!=='undefined'&&!nimbusModelPromise)void loadNimbusModel().catch(()=>{});
-    if(typeof candidateWarmupItems!=='undefined'&&candidateWarmupItems.length&&results.length){
-      // Recover only a small window of interrupted records on resume. Walking the
-      // entire catalogue with IndexedDB reads here could freeze Safari on focus.
-      let recovered=0;
-      const recoveredItems=[];
-      const recoverableItems=[...batchFillPendingIds.values()].map(entry=>entry.item);
-      for(const item of recoverableItems){
-        const id=Number(item?.m?.idMal);if(!Number.isSafeInteger(id)||id<=0)continue;
-        const transientPage=Boolean(item?.m?._malPageMetadataTransient||item?._warmupError);
-        const relationFailed=Boolean(item?._relationsError);
-        const detailFailed=Boolean(item?._noMetadata||item?._warmupError);
-        if(!(transientPage||relationFailed||detailFailed))continue;
-        warmedRecommendationIds.delete(id);candidateWarmupAttemptedIds.delete(id);
-        item._warmupRetryAt=0;item._metadataRetryAt=0;
-        if(relationFailed)item._relationsRetryAt=0;
-        if(item.m?._malPageMetadataTransient){
-          item.m._malPageMetadataRetryAt=0;
-          const cached=await malCacheGet('malAnimeDetails',id);
-          if(cached?._malPageMetadataTransient){cached._malPageMetadataRetryAt=0;await malCachePut('malAnimeDetails',id,cached);}
-        }
-        delete item._warmupError;
-        recoveredItems.push(item);
-        if(++recovered>=48)break;
-      }
-      // Do not restart the metadata queue merely because the tab regained focus.
-      // Retry only records that were actually pending when Safari suspended work.
-      if(recoveredItems.length){
-        if(candidateWarmupPromise)candidateWarmupRestartRequested=true;
-        else void warmRecommendationMetadata(recoveredItems,recoveredItems.length);
-        if(!batchFillPromise)void scheduleVisibleBatchFill();
-      }
-    }
+    resumeCandidateVerification();
     // A failed/empty recommendation run is never relaunched automatically on focus or resume.
     // The user controls a new recommendation run with the Refresh Anime button.
   })().catch(error=>console.warn(`Nimbus could not resume background work (${reason}).`,error))
@@ -1048,11 +1017,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 101) {
-    throw new Error('Nimbus 101 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 102) {
+    throw new Error('Nimbus 102 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 101 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 102 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -2511,6 +2480,16 @@ function candidateDefinitelyRejected(item){
     if(formatStates[key]==='include'&&!flags.includes(key))return true;
     if(formatStates[key]==='exclude'&&flags.includes(key))return true;
   }
+  // A known unfinished main-series prequel is conclusive even if another
+  // relation (for example a recap) has not yet been verified.
+  if(m._relationsLoaded&&['TV','TV_SHORT','ONA'].includes(m.format)){
+    const missingMainPrequel=[...(m.relations||[]),...(m._mainPrequelRelations||[])].some(row=>
+      String(row.type||'anime').toLowerCase()==='anime'
+      &&String(row.relation||'').toLowerCase()==='prequel'
+      &&['TV','TV_SHORT','ONA'].includes(window.NimbusCatalog.normalizeMALFormat(row.mediaType))
+      &&!completed.has(Number(row.malId)));
+    if(missingMainPrequel)return true;
+  }
   for(const category of allCategories){
     const state=categoryStates[category.key];
     if(state!=='include'&&state!=='exclude')continue;
@@ -2622,7 +2601,10 @@ async function fillVisibleBatchInner({nextBatch=false}={}){
     if(needsRelations){
       let relationReady=false;
       try{relationReady=await ensureCandidateRelations(item,{allowRemote:false});}catch{}
-      if(!relationReady){batchFillPendingIds.set(id,{item,reason:'relations'});continue;}
+      if(!relationReady){
+        if(candidateDefinitelyRejected(item)){stats.filtered++;continue;}
+        batchFillPendingIds.set(id,{item,reason:'relations'});continue;
+      }
     }
     const readiness=candidateFilterReadiness(item);
     if(readiness!=='ready'){
@@ -2668,6 +2650,8 @@ function scheduleVisibleBatchFill(nextBatch=false){
     if(batchFillRequested&&currentBatchIds.length<50&&!document.hidden){
       batchFillRequested=false;
       void scheduleVisibleBatchFill();
+    }else if(batchFillCursor>=results.length){
+      resumeCandidateVerification();
     }
   });
   batchFillPromise=active;
@@ -2717,6 +2701,32 @@ async function hydrateCandidateDetailsFromCache(items=results.slice(0,RECOMMENDA
       tx.onerror=tx.onabort=()=>resolve(0);
     }catch{resolve(0);}
   });
+}
+function resumeCandidateVerification(){
+  if(document.hidden||currentBatchIds.length>=50||!results.length||candidateWarmupPromise||candidateWarmupRetryTimer)return false;
+  const pending=[...batchFillPendingIds.values()].map(entry=>entry.item);
+  if(batchFillCursor>=results.length){
+    // A completed catalogue scan needs only its unresolved candidates, even when
+    // Safari suspended the warm-up before it attempted its first request.
+    const ready=pending.some(item=>candidateFilterReadiness(item)==='ready'||candidateDefinitelyRejected(item));
+    if(ready&&!batchFillPromise){
+      void scheduleVisibleBatchFill();
+      return true;
+    }
+    const retryable=pending.filter(item=>(candidateWarmupAttemptsById.get(Number(item.m.idMal))||0)<3
+      &&candidateFilterReadiness(item)!=='ready'&&!candidateDefinitelyRejected(item));
+    if(!retryable.length)return false;
+    void warmRecommendationMetadata(retryable,retryable.length);
+    NP.render();
+    return true;
+  }
+  if(candidateWarmupCursor<candidateWarmupItems.length){
+    const target=Math.min(candidateWarmupItems.length,Math.max(candidateWarmupTarget,candidateWarmupCursor+RECOMMENDATION_METADATA_WARMUP_BATCH));
+    void warmRecommendationMetadata(candidateWarmupItems,target);
+    NP.render();
+    return true;
+  }
+  return false;
 }
 async function warmRecommendationMetadata(items=results,target=120){
   if(candidateWarmupItems!==items){candidateWarmupItems=items;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();warmedRecommendationIds=new Set();}
@@ -3579,6 +3589,7 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `Fallback candidates checked in current batch: ${diagNumber(batchFillStats.fallbackChecked)}`,
     `Persistent fill cursor: ${diagNumber(batchFillCursor)} / ${diagNumber(results.length)}`,
     `Unique candidate IDs scanned this filter generation: ${diagNumber(batchFillScannedIds.size)}`,
+    `Hidden candidates skipped during scan: ${diagNumber(batchFillStats.dismissed)}`,
     `Candidates deferred for metadata: ${diagNumber(batchFillPendingIds.size)}`,
     `Candidate metadata warm-up cursor: ${diagNumber(candidateWarmupCursor)} / ${diagNumber(candidateWarmupItems.length)}`,
     `Candidate metadata warm-up attempted IDs: ${diagNumber(candidateWarmupAttemptedIds.size)}`,
@@ -3588,6 +3599,7 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `Fallback titles included in current batch: ${diagNumber(batchFillStats.fallbackMatched)}`,
     `Candidates with unresolved metadata: ${diagNumber(batchFillStats.metadataMissing)}`,
     `Candidates confirmed rejected by filters: ${diagNumber(batchFillStats.filtered)}`,
+    `Hidden candidates matching local filters (before season verification): ${(()=>{const hidden=dismissed();return results.filter(item=>hidden.has(Number(item.m.idMal))&&!candidateDefinitelyRejected(item)).map(item=>`#${item.m.idMal} ${animeDisplayTitle(item.m)}`).join(' | ')||'none';})()}`,
     `Candidates with unresolved MAL relations: ${diagNumber(batchFillStats.relationMetadataMissing)}`,
     `Next metadata retry: ${candidateWarmupNextRetryAt?diagDate(candidateWarmupNextRetryAt):'not scheduled'}`,
     ...[...batchFillPendingIds.entries()].slice(0,20).map(([id,{item,reason}])=>`Unverified MAL #${id} · ${animeDisplayTitle(item.m)} · ${reason} · attempts ${candidateWarmupAttemptsById.get(id)||0}/3 · ${safeDiagnosticError(item._relationsError||item._warmupError||'metadata missing')}`),
