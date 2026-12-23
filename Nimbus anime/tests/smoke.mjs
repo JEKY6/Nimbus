@@ -43,7 +43,7 @@ assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!document\.hidden&&!nimbusRun
 assert.doesNotMatch(html, /window\.__nimbusRun\(true\)/, 'resume and BFCache handlers never auto-run recommendations');
 assert.match(html, /load\(\$\('#user'\)\.value\.trim\(\),isRefresh,runToken\)/, 'run generation tokens prevent old requests from overwriting a resumed page');
 assert.match(html, /Cloud catalogue: not checked yet/, 'diagnostic panel always shows a cloud status placeholder');
-assert.match(html, /border-top:12px solid #8b78d3/, 'release-year callout is a filled marker connected to the range thumb');
+assert.match(html, /border-top:\s*8px solid #44454c/, 'release-year callout is a filled marker connected to the range thumb');
 assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,var\(--blue\) var\(--year-progress\)/, 'release-year range track has no unexpected gradient');
 assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
@@ -55,8 +55,8 @@ assert.match(html, /isNimbusDoFreeTierRowLimit/);
 assert.match(html, /Cloudflare's daily Durable Object row quota was reached/);
 assert.match(html, /recommendationStarted:false/, 'recommendation progress state is tracked across idle gaps');
 assert.match(html, /Recommendations ready/, 'the home progress area stays visible and reports a ready state after completion');
-assert.match(html, /change a filter to update recommendations/, 'idle progress explains that recommendations are ready');
-assert.match(html, /margin-bottom:13px/, 'the progress heading has additional spacing above the track');
+assert.match(html, /matching anime ready to explore/, 'completed state reports its result count');
+assert.match(html, /margin-bottom:\s*13px/, 'the progress heading has additional spacing above the track');
 assert.match(html, /if\(key==='search'\|\|key==='fill'\)this\.recommendationStarted=true/, 'the progress area becomes persistent on the first recommendation task');
 assert.match(html, /let batchFillCursor = 0;/, 'candidate fill uses a persistent single-pass cursor');
 assert.match(html, /if\(stats.checked===1\|\|stats.checked%48===0\|\|performance\.now\(\)-lastProgressAt>=220\)\{[\s\S]*?await yieldToBrowser\(\);/, 'candidate fill yields to Safari even when no candidates pass the filters');
@@ -549,23 +549,22 @@ const cardPillRender = html.match(/const genres=document\.createElement\('div'\)
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
 assert.ok(cardPillRender.indexOf('genres.append(sourcePill)') > cardPillRender.indexOf('allPills'), 'recommendation source marker is placed beside the genre and theme pills');
-assert.match(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\):not\(\.recommendation-source-pill\)\s*\{[^}]*background:transparent/s, 'genre and theme pills use outline-only styling');
-assert.match(html, /\.genre-pill\.format-match-pill\s*\{[^}]*background:#8a72d6/s, 'format pills use a solid purple accent');
-assert.match(html, /\.genre-pill\.year-pill\s*\{[^}]*background:#7183d1/s, 'year pills use a solid violet-blue accent');
+assert.match(html, /\.genre-pill\s*\{[^}]*border:\s*0;\s*background:\s*transparent/s, 'genre metadata has no decorative outline or fill');
+assert.match(html, /\.genre-pill\.format-match-pill,\s*\.genre-pill\.year-pill\s*\{[^}]*font-weight:\s*640/s, 'format and year have restrained typographic emphasis');
 assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
 assert.match(html, /sourceInfo=\{kind:'neural',symbol:'N'/, 'card source marker identifies neural recommendations');
 assert.match(html, /sourceInfo=\{kind:'algorithm',symbol:'A'/, 'card source marker identifies algorithm recommendations');
 assert.match(html, /kind:'supplement',symbol:'\+'/ , 'card source marker identifies supplementary recommendations');
 assert.match(html, /--year-thumb-centre/, 'release-year callout follows the slider thumb position in pixels');
-assert.doesNotMatch(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\):not\(\.recommendation-source-pill\)\s*\{[^}]*background:linear-gradient/s, 'genre and theme chips do not use gradients');
-assert.match(html, /#grid\{align-items:stretch\}/, 'desktop grid rows stretch siblings to equal height');
+assert.doesNotMatch(html, /\.genre-pill\s*\{[^}]*background:\s*linear-gradient/s, 'genre and theme chips do not use gradients');
+assert.match(html, /#grid\s*\{[^}]*align-items:\s*stretch/, 'desktop grid rows stretch siblings to equal height');
 assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
 assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:'include',movie:'exclude',ova:'exclude',ona:'exclude',special:'exclude',music:'exclude',sequel:'none',multiseason:'none'\}\)/, 'season filters are reduced to Sequels & Later Seasons and 2+ Seasons');
 assert.match(html, /delete states\.unwatchedsequel/, 'the old duplicate Unwatched Sequels setting is migrated away');
 assert.match(html, /const legacyExtra = states\.extra/, 'old combined OVA / ONA / Specials preferences are migrated');
 assert.match(html, /function isEligibleCatalogAnime\(anime\)/, 'the local persistent index enforces finished status and MAL 6.0 score');
 assert.match(html, /items = \(items \|\| \[\]\)\.filter\(isEligibleCatalogAnime\)/, 'invalid old local cache entries are not used in recommendations');
-assert.match(html, /@media\(max-width:520px\)\{#grid\{align-items:stretch\}\.recommendation-wrap>\.card\{flex:0 0 auto\}\}/, 'mobile card heights remain content-sized');
+assert.match(html, /@media\(max-width:520px\)\s*\{[\s\S]*?\.recommendation-wrap\s*>\s*\.card\s*\{\s*flex:\s*0 0 auto/, 'mobile card heights remain content-sized');
 
 const taxonomy = catalog.categoryTaxonomyOptions({ key: 'isekai', values: ['Isekai'], kind: 'tag' }, [
   { id: 62, malId: 62, name: 'Isekai', type: 'genres' }
@@ -1036,25 +1035,52 @@ try {
 
 assert.match(html, /const indexReady=await loadFilterMatchedMALCandidates\(\)/, 'candidate filling awaits shared theme index');
 assert.match(html, /await themeIndexTask/, 'initial load awaits shared theme index');
-assert.match(html, /drawer-backdrop\{[^}]*pointer-events:none/, 'closed backdrop cannot block click targets');
+assert.match(html, /drawer-backdrop\s*\{[^}]*pointer-events:\s*none/, 'closed backdrop cannot block click targets');
 assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render fallback content on errors');
 
 const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /Supplementary recommendation/);
-assert.match(htmlSource, /source-neural/);
+assert.match(htmlSource, /source-\$\{sourceInfo.kind\}/);
 assert.match(htmlSource, /year-range-wrap/);
-assert.match(htmlSource, /genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)/);
+assert.match(htmlSource, /\.genre-pill:not\(:first-child\)::before/);
 
-assert.match(html, /np\.is-complete \.np-fill\{background:linear-gradient\(90deg,#238f63,#59d18c\)/, 'the completed recommendation progress bar turns green');
-assert.match(html, /classList\.toggle\('is-complete',known&&pct>=100\)/, 'progress turns green when the live task reaches 100 percent');
+assert.match(html, /\.np\.is-complete \.np-track\s*\{\s*display:\s*none/, 'completed state replaces the progress track with a confirmation');
+assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finished recommendation process enters the completed state');
+{
+  const progressCode=html.slice(html.indexOf('const NP='),html.indexOf('// A Worker timer avoids',html.indexOf('const NP=')));
+  const testProgress=new Function(`
+    const window={},nodes=new Map();
+    const make=()=>{const classes=new Set(),attributes=new Map();return {style:{},textContent:'',hidden:false,classes,attributes,classList:{toggle:(key,flag)=>flag?classes.add(key):classes.delete(key),remove:key=>classes.delete(key)},setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key)};};
+    const document={getElementById(id){if(!nodes.has(id))nodes.set(id,make());return nodes.get(id);}};
+    const currentBatchIds=Array(40).fill(1),batchFillPendingIds=new Map(),candidateWarmupAttemptsById=new Map();
+    let candidateWarmupPromise=null,batchFillPromise=null,candidateWarmupRetryTimer=0,candidateWarmupNextRetryAt=Date.now()+1000;
+    ${progressCode}
+    const snapshot=()=>({done:document.getElementById('nimbusProgress').classes.has('is-complete'),label:document.getElementById('npPct').textContent,role:document.getElementById('nimbusProgress').attributes.get('role')});
+    NP.update('fill','Finding recommendations',1);
+    const active=snapshot();
+    batchFillPendingIds.set(123,{item:{m:{idMal:123}}});
+    candidateWarmupRetryTimer=1;
+    NP.finish('fill');
+    const retry=snapshot();
+    candidateWarmupRetryTimer=0;candidateWarmupAttemptsById.set(123,3);
+    NP.render();
+    return {active,retry,done:snapshot()};
+  `);
+  assert.deepEqual(testProgress(),{
+    active:{done:false,label:'99 %',role:'progressbar'},
+    retry:{done:false,label:'Paused',role:'progressbar'},
+    done:{done:true,label:'Done',role:'status'}
+  },'100% is reserved for an actually completed search, with a separate confirmation presentation');
+}
+
 assert.match(html, /existingById=new Map\(\[\.\.\.grid\.querySelectorAll\(/, 'render reuses keyed recommendation card nodes');
 assert.match(html, /grid\.insertBefore\(node,current\)/, 'card reconciliation preserves existing DOM nodes rather than replacing the entire grid');
 assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not wholesale replace cards and reset hover state');
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 103 smoke tests passed.');
+console.log('Nimbus 104 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

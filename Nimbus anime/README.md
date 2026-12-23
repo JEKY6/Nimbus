@@ -1,4 +1,4 @@
-# Nimbus Anime 103
+# Nimbus Anime 104
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -147,3 +147,6 @@ Cached title details cannot overwrite current catalogue eligibility or official 
 
 ## Resume verification (v102)
 When Safari resumes after pausing recommendation metadata work, the app continues the outstanding verification requests, including titles that had no completed attempt. Once the catalogue is fully scanned, only its unresolved IDs are resumed. Diagnostics report hidden candidate counts separately.
+
+## Visual refresh (v104)
+Nimbus uses a restrained charcoal palette, a subtle gradient, poster-led rounded cards, uncluttered text metadata and neutral controls. Completed recommendation runs switch from the active progress track to a result confirmation. Pending verification and scheduled retries retain an active status.
