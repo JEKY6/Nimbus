@@ -1,4 +1,4 @@
-# Cloudflare Builds settings — Nimbus Anime 93
+# Cloudflare Builds settings — Nimbus Anime 95
 
 - Production branch: `main`
 - Root directory: the Nimbus project folder containing `wrangler.jsonc`
@@ -57,9 +57,9 @@ Deploy from the project folder containing `wrangler.jsonc` with `npm run deploy`
 The Worker wraps Durable Object invocation and SQLite request handling in structured error responses. If the cloud catalogue fails, the browser continues using a previously saved IndexedDB catalogue and reports the cloud error in System Diagnostics. No Durable Object binding, class, migration, or Cron Trigger changes are introduced.
 
 
-## Nimbus 92 category scan repair
+## Nimbus 95 category index update
 
-No Cloudflare binding or migration changes are required. The Worker now accepts MyAnimeList genre pages through page 150, matching the browser's bounded category index. The frontend cache namespace is `genre-membership-v3`; old incomplete v2 page indexes are intentionally ignored. Partial indexes persist every five pages and resume after temporary failures. The hard cap is 150 pages / up to 7,500 category IDs to prevent unbounded scans.
+No Cloudflare binding or migration changes are required. The Worker now accepts MyAnimeList genre pages through page 200, matching the browser's bounded category index. The frontend cache namespace is `genre-membership-v4`; old positive-only indexes are intentionally ignored because all active included and excluded themes now share one membership index. Partial indexes persist every five pages and resume after temporary failures. The hard cap is 200 pages / up to 10,000 category IDs to prevent unbounded scans.
 
 If the Durable Objects free-tier row limit is reached, the browser records a cooldown until the next UTC daily reset and uses its saved IndexedDB catalogue in the meantime. This is a client-side fallback only; it does not clear or expand Cloudflare's quota.
 

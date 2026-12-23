@@ -19,8 +19,34 @@ const script = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
 assert.ok(script, 'frontend inline JavaScript exists');
 new Function(script);
 
+assert.match(html, /function activeTagFilterCategories\(\)/, 'active page-backed theme filters are tracked as one set');
+assert.match(html, /function currentCategoryFilterKey\(\)[\s\S]*?activeTagFilterCategories\(\)/, 'the shared category index key covers included and excluded page-backed filters');
+assert.match(html, /const active=activeTagFilterCategories\(\)/, 'MAL membership indexing resolves included and excluded theme filters in one reusable index');
+assert.match(html, /return active\.every\(category=>resolved\.has\(category\.key\)\)/, 'a candidate is ready only after the shared index resolves every active theme filter');
+assert.match(html, /recommendationTier==='fallback'/, 'fallback recommendations remain available after the primary shortlist');
+assert.doesNotMatch(html, /#grid\.is-refreshing\{[^}]*pointer-events:none/, 'refreshing the results grid does not disable card buttons');
+assert.match(html, /sourcePill\.dataset\.tooltip=sourceInfo.title/, 'source badges have visible explanatory hover text');
+assert.match(html, /pill\.title=categoryTooltip\(genre\);pill\.dataset\.tooltip=pill\.title/, 'genre and theme chips have explanatory hover text');
+assert.match(html, /yearPill\.dataset\.tooltip=yearPill\.title;yearPill\.tabIndex=0/, 'release-year card pill has a keyboard-accessible tooltip');
+assert.match(html, /pill\.dataset\.tooltip=pill\.title;pill\.tabIndex=0/, 'genre and format card pills expose hover/focus tooltips');
+assert.match(html, /diagnosticTimeout\(readNimbusCacheDiagnostics\(\),6000,'IndexedDB diagnostics'\)/, 'diagnostic collection has bounded IndexedDB waits');
+
+assert.match(html, /if\(document\.hidden\)return;[\s\S]*?candidateWarmupRetryTimer=setTimeout\(/, 'metadata warm-up does not spin retries while Safari has suspended a background tab');
+const warmupFunction = html.slice(html.indexOf('async function warmRecommendationMetadata('), html.indexOf('async function load(user', html.indexOf('async function warmRecommendationMetadata(')));
+assert.doesNotMatch(warmupFunction, /candidateWarmupAttemptsById=new Map\(\)/, 'retry attempts remain persistent when moving to a retry subset');
+assert.match(html, /const retryAt=Math\.min\(\.\.\.retryable\.map\(item=>Math\.max\(Date\.now\(\)\+1000,Number\(item\?\._warmupRetryAt\)\|\|Date\.now\(\)\+60000\)\)\)/, 'metadata retries wait until the earliest due candidate instead of spinning or silently dropping retries');
+assert.match(html, /\.finally\(\(\)=>\{if\(timer\)clearTimeout\(timer\);\}\)/, 'diagnostic timeout timers are cleared when requests settle');
+
+assert.match(html, /makeImmediateDiagnosticSnapshot/, 'diagnostics display a copyable local snapshot before remote checks finish');
+assert.match(html, /Soft-restarting a stalled recommendation run/, 'stalled recommendations recover without reloading the document');
+assert.match(html, /load\(\$\('#user'\)\.value\.trim\(\),isRefresh,runToken\)/, 'run generation tokens prevent old requests from overwriting a resumed page');
+assert.match(html, /Cloud catalogue: not checked yet/, 'diagnostic panel always shows a cloud status placeholder');
+assert.match(html, /border-top:12px solid #8b78d3/, 'release-year callout is a filled marker connected to the range thumb');
+assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,var\(--blue\) var\(--year-progress\)/, 'release-year range track has no unexpected gradient');
+assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
+
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 93/);
+assert.match(html, /Number\(payload\?\.version\) !== 95/);
 assert.match(html, /requestNimbusCatalog/);
 assert.match(html, /NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY/);
 assert.match(html, /nimbusNextUtcQuotaReset/);
@@ -94,7 +120,7 @@ assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
 assert.match(html, /const needsRelations=\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/);
 assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+10\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retry after a ten-minute cooldown');
 assert.match(html, /const pagePaused=Boolean\(includeThemes&&Date\.now\(\)<=pageScrapePausedUntil&&\(!tagAttempted\|\|retryTagMetadata\)\)/, 'global MAL page pause must not trigger repeated requests');
-const loadFunction = html.match(/async function load\(user,isRefresh=false\)\{([\s\S]*?)\n\}\n\nfunction matchesSelectedCategories/)?.[1] || '';
+const loadFunction = html.match(/async function load\(user,isRefresh=false(?:,runToken=nimbusRunGeneration)?\)\{([\s\S]*?)\n\}\n\nfunction matchesSelectedCategories/)?.[1] || '';
 assert.ok(loadFunction.includes("fetchMALUserStatus(username,'watching')"), 'Watching list must be loaded separately');
 assert.match(loadFunction, /sources=\[\.\.\.sourceMap\.values\(\)\]/, 'only Completed and Dropped train the model');
 assert.match(loadFunction, /seen=new Set\(\[\.\.\.sources\.map\(item=>item\.id\),\.\.\.watchingRows\.map\(item=>item\.id\)\]\)/, 'Watching titles are excluded from recommendations');
@@ -120,9 +146,10 @@ assert.match(html, /fallbackMatched/);
 assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',symbol:'\+'/ , 'fallback cards show a small supplementary-source marker without a separate section');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
 assert.match(localFilterFn, /loadMALGenreMembership/);
-assert.match(html, /genre-membership-v3:/, 'old v2 membership indexes are discarded because the previous Worker clamped pages at 20');
-assert.match(html, /MAX_CATEGORY_PAGES=150/, 'the cached category index covers at least the full 6k candidate pool and stops at a hard cap');
-assert.match(workerSource, /Math\.min\(150, Number\(url\.searchParams\.get\('page'\)\) \|\| 1\)/, 'the Worker page limit matches the frontend category index limit');
+assert.match(html, /genre-membership-v4:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
+assert.match(html, /cached\?\.version===4/, 'only shared v4 indexes can satisfy active positive and negative theme filters');
+assert.match(html, /MAX_CATEGORY_PAGES=200/, 'the cached category index covers the full 10k catalogue target and stops at a hard cap');
+assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('page'\)\) \|\| 1\)/, 'the Worker page limit matches the frontend category index limit');
 // The Worker must preserve page numbers above the old page-20 clamp.
 {
   const originalFetch = globalThis.fetch;
@@ -167,7 +194,7 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '93.0.0');
+assert.equal(packageJson.version, '95.0.0');
 assert.equal(wranglerConfig.name, 'nimbus', 'match the Cloudflare Workers Builds target name and workers.dev hostname');
 assert.equal(wranglerConfig.durable_objects.bindings[0].name, 'NIMBUS_CATALOG', 'keep the production catalogue binding');
 assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore', 'keep the existing SQLite Durable Object class');
@@ -379,15 +406,16 @@ assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
-assert.match(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)\s*\{[^}]*background:transparent/s, 'genre and theme pills use outline-only styling');
-assert.match(html, /\.genre-pill\.format-match-pill\s*\{[^}]*background:#88b9d0/s, 'format pills use the Nimbus blue accent');
-assert.match(html, /\.genre-pill\.year-pill\s*\{[^}]*background:#d8b979/s, 'year pills use the Nimbus gold accent');
+assert.ok(cardPillRender.indexOf('genres.append(sourcePill)') > cardPillRender.indexOf('allPills'), 'recommendation source marker is placed beside the genre and theme pills');
+assert.match(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\):not\(\.recommendation-source-pill\)\s*\{[^}]*background:transparent/s, 'genre and theme pills use outline-only styling');
+assert.match(html, /\.genre-pill\.format-match-pill\s*\{[^}]*background:#8a72d6/s, 'format pills use a solid purple accent');
+assert.match(html, /\.genre-pill\.year-pill\s*\{[^}]*background:#7183d1/s, 'year pills use a solid violet-blue accent');
 assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
 assert.match(html, /sourceInfo=\{kind:'neural',symbol:'N'/, 'card source marker identifies neural recommendations');
 assert.match(html, /sourceInfo=\{kind:'algorithm',symbol:'A'/, 'card source marker identifies algorithm recommendations');
 assert.match(html, /kind:'supplement',symbol:'\+'/ , 'card source marker identifies supplementary recommendations');
-assert.match(html, /year-range-wrap.*--year-progress/s, 'release-year callout follows the slider thumb position');
-assert.doesNotMatch(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)\s*\{[^}]*background:linear-gradient/s, 'genre and theme chips do not use gradients');
+assert.match(html, /--year-thumb-centre/, 'release-year callout follows the slider thumb position in pixels');
+assert.doesNotMatch(html, /\.genre-pill:not\(\.format-match-pill\):not\(\.year-pill\):not\(\.recommendation-source-pill\)\s*\{[^}]*background:linear-gradient/s, 'genre and theme chips do not use gradients');
 assert.match(html, /#grid\{align-items:stretch\}/, 'desktop grid rows stretch siblings to equal height');
 assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
 assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:'include',movie:'exclude',ova:'exclude',ona:'exclude',special:'exclude',music:'exclude',sequel:'none',multiseason:'none'\}\)/, 'season filters are reduced to Sequels & Later Seasons and 2+ Seasons');
@@ -485,7 +513,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 93);
+  assert.equal(payload.version, 95);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -863,13 +891,19 @@ try {
   assert.ok(!out.some((o) => o.id === null), 'null mapping slots must not be returned');
 }
 
-console.log('Nimbus 93 smoke tests passed.');
+
+assert.match(html, /const indexReady=await loadFilterMatchedMALCandidates\(\)/, 'candidate filling awaits shared theme index');
+assert.match(html, /const indexComplete=await themeIndexTask/, 'initial load awaits shared theme index');
+assert.match(html, /drawer-backdrop\{[^}]*pointer-events:none/, 'closed backdrop cannot block click targets');
+assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render fallback content on errors');
 
 const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '93\.0\.0'/);
-assert.match(htmlSource, /version\) !== 93/);
+assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '95\.0\.0'/);
+assert.match(htmlSource, /version\) !== 95/);
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /Supplementary recommendation/);
 assert.match(htmlSource, /source-neural/);
 assert.match(htmlSource, /year-range-wrap/);
 assert.match(htmlSource, /genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)/);
+
+console.log('Nimbus 95 smoke tests passed.');

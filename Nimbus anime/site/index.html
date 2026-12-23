@@ -17,14 +17,14 @@ button,input{font:inherit}button{color:inherit;cursor:pointer}
 .userform{display:flex;align-items:center;gap:9px;margin-left:auto;background:#191c29;border:1px solid var(--line);border-radius:13px;padding:7px 8px 7px 12px;box-shadow:var(--shadow)}.userform label{font-size:11px;color:var(--dim);white-space:nowrap}.userform input[type=text]{width:132px;margin-left:7px;background:#111421;border:1px solid #393e59;border-radius:8px;padding:8px 10px;color:var(--fg);outline:none}.userform input:focus{border-color:#667383;box-shadow:0 0 0 3px #66738324}.userform button{background:#394451;border:1px solid #4b5664;color:#edf1f6;font-weight:650;padding:9px 14px;border-radius:9px;box-shadow:none}.userform button:hover{background:#465361}
 .filter-section{background:#1b2029;border:1px solid var(--line);border-radius:17px;padding:17px 18px 16px;margin-bottom:18px;box-shadow:0 8px 24px #0002}.filter-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:12px}.filter-title{font-size:13px;font-weight:700;letter-spacing:.1px}.filter-help{font-size:11px;color:var(--dim);margin-top:3px}.legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#aeb3c8;font-size:10px}.legend span{display:inline-flex;align-items:center;gap:4px}.legend b{width:17px;height:17px;display:inline-grid;place-items:center;border-radius:6px;font-size:11px}.legend .yes{background:#344a3e;color:#d9e8dd}.legend .no{background:#503b41;color:#eadde0}.category-groups{display:grid;grid-template-columns:1fr 1.65fr;gap:18px}.category-group+.category-group{border-left:1px solid #ffffff10;padding-left:18px}.group-label{font-size:10px;text-transform:uppercase;letter-spacing:1.05px;color:#8f95b0;margin-bottom:9px}.chips{display:flex;flex-wrap:wrap;gap:8px}.filter-chip{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 14px;border-radius:12px;border:1px solid #363b53;background:#202436;color:#c1c6d8;font-size:14px;line-height:1.25;font-weight:550;transition:background .15s,border-color .15s,color .15s;touch-action:manipulation}.filter-chip:hover{border-color:#596575;background:#2c3540}.filter-chip .state-icon{width:22px;height:22px;flex:0 0 22px;border-radius:7px;display:inline-grid;place-items:center;background:#34394d;color:#9da4ba;font-size:14px;font-weight:800}.filter-chip[data-state="include"]{background:#30453a;border-color:#526b5b;color:#dce8df}.filter-chip[data-state="include"] .state-icon{background:#4b6252;color:#edf5ef}.filter-chip[data-state="exclude"]{background:#49383e;border-color:#70525c;color:#eadde1}.filter-chip[data-state="exclude"] .state-icon{background:#674b55;color:#f5e9ec}
 .status{color:var(--dim);font-size:12px;margin:12px 2px 18px;min-height:18px}.status:empty{display:none}.sectionhead{display:flex;justify-content:space-between;align-items:center;margin:25px 0 15px}.sectionhead h2{font-size:18px;margin:0;font-weight:680;letter-spacing:-.4px}.refresh-button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 13px;border:1px solid #536879;border-radius:10px;background:#263743;color:#d8e9f2;font-size:12px;font-weight:720;letter-spacing:.05px;white-space:nowrap;box-shadow:0 5px 16px #0002;transition:background .16s,border-color .16s,transform .16s}.refresh-button:hover{background:#304858;border-color:#7893a6;transform:translateY(-1px)}.refresh-button:focus-visible{outline:2px solid #8eb6cf;outline-offset:3px}.refresh-button svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}.refresh-button:disabled{opacity:.6;cursor:wait;transform:none}.refresh-button[aria-busy="true"] svg{animation:refresh-spin .9s linear infinite}@keyframes refresh-spin{to{transform:rotate(360deg)}}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:20px}#grid.is-refreshing{opacity:.76;pointer-events:none;transition:opacity .18s}.card{position:relative;display:flex;gap:16px;padding:17px;background:#202630;border:1px solid #353e49;border-radius:16px;align-items:stretch;box-shadow:0 7px 22px #0003;transition:transform .18s,border-color .18s}.card:hover{transform:translateY(-2px);border-color:#566170}.cover-trigger{position:relative;display:block;width:142px;min-width:142px;flex:0 0 142px;align-self:stretch;min-height:0;padding:0;border:0;border-radius:11px;overflow:hidden;background:#292d40;box-shadow:0 8px 20px #0005;cursor:pointer;line-height:0;isolation:isolate}.cover-trigger:focus-visible{outline:3px solid #9a8bdf;outline-offset:3px}.cover{display:block;width:100%;height:100%;min-width:0;object-fit:cover;border-radius:0;background:#292d40;box-shadow:none;transition:transform .28s ease}.cover-trigger:hover .cover{transform:scale(1.035)}.cover-play{position:absolute;left:50%;top:50%;width:52px;height:52px;display:grid;place-items:center;transform:translate(-50%,-50%);border:1px solid #ffffff70;border-radius:50%;background:#090d13bd;color:#fff;box-shadow:0 6px 22px #0008;backdrop-filter:blur(8px);transition:background .18s,transform .18s,border-color .18s;pointer-events:none}.cover-play svg{width:22px;height:22px;fill:currentColor;margin-left:3px}.cover-trigger:hover .cover-play{background:#5e54a5e8;border-color:#d7d0ff;transform:translate(-50%,-50%) scale(1.08)}.info{min-width:0;flex:1;display:flex;flex-direction:column;padding-right:0}.cardhead{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin:1px 0 11px}.info h2{font-size:18px;line-height:1.28;margin:0;font-weight:720;letter-spacing:-.3px;overflow-wrap:anywhere}.rating{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid #716247;border-radius:9px;background:#39352d;color:#f0d49a;box-shadow:none;white-space:nowrap}.rating-star{font-size:15px;line-height:1}.rating-value{font-size:17px;font-weight:800;letter-spacing:-.5px;line-height:1}.rating-outof{font-size:9px;color:#d0bd98;align-self:flex-end;margin-bottom:1px}.recommendation-source-pill{display:inline-flex;align-items:center;align-self:flex-start;padding:5px 8px;border:1px solid #536a60;border-radius:8px;background:#293b34;color:#cfe6d8;font-size:9px;font-weight:750;letter-spacing:.25px;white-space:nowrap}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr));gap:20px}#grid.is-refreshing{opacity:.84;pointer-events:auto;transition:opacity .18s}.card{position:relative;display:flex;gap:16px;padding:17px;background:#202630;border:1px solid #353e49;border-radius:16px;align-items:stretch;box-shadow:0 7px 22px #0003;transition:transform .18s,border-color .18s}.card:hover{transform:translateY(-2px);border-color:#566170}.cover-trigger{position:relative;display:block;width:142px;min-width:142px;flex:0 0 142px;align-self:stretch;min-height:0;padding:0;border:0;border-radius:11px;overflow:hidden;background:#292d40;box-shadow:0 8px 20px #0005;cursor:pointer;line-height:0;isolation:isolate}.cover-trigger:focus-visible{outline:3px solid #9a8bdf;outline-offset:3px}.cover{display:block;width:100%;height:100%;min-width:0;object-fit:cover;border-radius:0;background:#292d40;box-shadow:none;transition:transform .28s ease}.cover-trigger:hover .cover{transform:scale(1.035)}.cover-play{position:absolute;left:50%;top:50%;width:52px;height:52px;display:grid;place-items:center;transform:translate(-50%,-50%);border:1px solid #ffffff70;border-radius:50%;background:#090d13bd;color:#fff;box-shadow:0 6px 22px #0008;backdrop-filter:blur(8px);transition:background .18s,transform .18s,border-color .18s;pointer-events:none}.cover-play svg{width:22px;height:22px;fill:currentColor;margin-left:3px}.cover-trigger:hover .cover-play{background:#5e54a5e8;border-color:#d7d0ff;transform:translate(-50%,-50%) scale(1.08)}.info{min-width:0;flex:1;display:flex;flex-direction:column;padding-right:0}.cardhead{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;margin:1px 0 11px}.info h2{font-size:18px;line-height:1.28;margin:0;font-weight:720;letter-spacing:-.3px;overflow-wrap:anywhere}.rating{flex:0 0 auto;display:flex;align-items:center;gap:5px;padding:6px 9px;border:1px solid #716247;border-radius:9px;background:#39352d;color:#f0d49a;box-shadow:none;white-space:nowrap}.rating-star{font-size:15px;line-height:1}.rating-value{font-size:17px;font-weight:800;letter-spacing:-.5px;line-height:1}.rating-outof{font-size:9px;color:#d0bd98;align-self:flex-end;margin-bottom:1px}.recommendation-source-pill{display:inline-flex;align-items:center;align-self:flex-start;padding:5px 8px;border:1px solid #536a60;border-radius:8px;background:#293b34;color:#cfe6d8;font-size:9px;font-weight:750;letter-spacing:.25px;white-space:nowrap}
 .genres{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.genre-pill{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;border:1px solid #46515e;background:#303945;color:#d0d7e0;font-size:10px;font-weight:560;line-height:1.2}
 .actions{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr) 34px 34px;align-items:center;gap:6px;margin-top:auto;padding-top:5px;width:100%;flex-wrap:nowrap}.detail-btn,.mal-link,.dismiss,.watch-toggle{display:inline-flex;align-items:center;justify-content:center;min-width:0;min-height:36px;padding:7px 5px;border-radius:8px;font-size:10px;font-weight:700;line-height:1.2;white-space:nowrap;box-shadow:none;transition:background .16s,border-color .16s,color .16s;overflow:hidden}.detail-btn{width:100%;border:1px solid #655579;background:#342d42;color:#e2d6f1}.detail-btn:hover{background:#453957;border-color:#927bad;color:#fff;transform:none}.mal-link{width:100%;border:1px solid #3c667c;background:#253947;color:#cdeafa;text-decoration:none}.mal-link:hover{background:#304d60;border-color:#6390a7;color:#fff;transform:none}.dismiss,.watch-toggle{width:34px;min-width:34px;height:36px;padding:0;cursor:pointer}.dismiss{border:1px solid #80505b;background:#432e35;color:#f1cbd2;font-size:19px;font-weight:500}.dismiss:hover{background:#5b3742;border-color:#ad7180;color:#fff;transform:none}.watch-toggle{border:1px solid #756744;background:#383528;color:#e9d39b}.watch-toggle:hover{background:#4b442f;border-color:#aa945d;color:#fff;transform:none}.watch-toggle svg{width:17px;height:17px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.watch-toggle[aria-pressed="true"]{background:#594b2e;border-color:#a98d4f;color:#ffe4a3}.watch-toggle[aria-pressed="true"] svg{fill:currentColor}
 .recommendation-wrap{min-width:0;display:flex;flex-direction:column;gap:8px;align-self:stretch}.description-panel{font-size:13px;line-height:1.7;color:#d0d6df;padding:15px 16px;border:1px solid #39434f;border-radius:12px;background:#191f27;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 6px 18px #0002}.description-panel[hidden]{display:none}
 .trailer-modal{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px}.trailer-modal[hidden]{display:none}.trailer-backdrop{position:absolute;inset:0;background:#05070bdc;backdrop-filter:blur(9px)}.trailer-dialog{position:relative;z-index:1;width:min(940px,100%);max-height:calc(100vh - 48px);overflow:auto;padding:20px;border:1px solid #3c4653;border-radius:19px;background:linear-gradient(145deg,#202832,#151b23);box-shadow:0 28px 90px #000b}.trailer-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;margin-bottom:15px}.trailer-heading{min-width:0}.trailer-kicker{display:block;margin-bottom:4px;color:#929bad;font-size:10px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase}.trailer-title{margin:0;color:#f2f4f8;font-size:19px;line-height:1.3;font-weight:720;letter-spacing:-.3px;overflow-wrap:anywhere}.trailer-close{width:38px;height:38px;flex:0 0 38px;border:1px solid #414c59;border-radius:11px;background:#29323d;color:#e8edf3;font-size:23px;line-height:1}.trailer-close:hover{background:#3a4653}.trailer-options{display:flex;gap:7px;overflow-x:auto;padding:1px 1px 12px}.trailer-options[hidden]{display:none}.trailer-option{flex:0 0 auto;max-width:230px;padding:8px 11px;border:1px solid #424c58;border-radius:9px;background:#242d37;color:#cbd3dd;font-size:11px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trailer-option[aria-pressed="true"]{border-color:#8374bf;background:#39334d;color:#f0eaff}.trailer-player{position:relative;width:100%;aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;border:1px solid #313b47;border-radius:13px;background:#05070a}.trailer-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.trailer-message{max-width:520px;padding:28px;color:#aab3c0;text-align:center;font-size:13px;line-height:1.6}.trailer-external{display:inline-flex;align-items:center;justify-content:center;margin-top:12px;padding:10px 14px;border:1px solid #5b6d84;border-radius:9px;background:#263747;color:#d9ecfb;font-size:12px;font-weight:700;text-decoration:none}.trailer-external[hidden]{display:none}.trailer-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:13px}.trailer-status{margin:0;color:#929eac;font-size:11px;line-height:1.5}.trailer-mal-link{flex:0 0 auto;color:#aeb8c7;font-size:11px;text-decoration:none}.trailer-mal-link:hover{color:#fff;text-decoration:underline}
 @media(max-width:600px){.trailer-modal{padding:12px}.trailer-dialog{padding:14px;border-radius:15px;max-height:calc(100vh - 24px)}.trailer-title{font-size:16px}.trailer-player{border-radius:10px}.trailer-foot{align-items:flex-start;flex-direction:column;gap:7px}.cover-play{width:44px;height:44px}.cover-play svg{width:19px;height:19px}}
 .empty{grid-column:1/-1;padding:38px 25px;text-align:center;border:1px dashed var(--line);border-radius:15px;color:var(--dim);background:#191c294d}
-.drawer-backdrop{position:fixed;inset:0;background:#05060bb8;z-index:20;opacity:0;transition:opacity .2s}.drawer-backdrop.open{opacity:1}.drawer{position:fixed;inset:0 auto 0 0;width:min(390px,90vw);z-index:21;background:#1b212a;border-right:1px solid #3d4652;box-shadow:18px 0 60px #0008;transform:translateX(-105%);transition:transform .24s ease;display:flex;flex-direction:column}.drawer.open{transform:translateX(0)}.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:21px 20px 17px;border-bottom:1px solid #ffffff12}.drawer-brand{display:flex;align-items:center;font-size:17px;font-weight:730;letter-spacing:-.25px}.drawer-close{width:32px;height:32px;border:1px solid #414b58;background:#2b333e;border-radius:9px;font-size:19px}.drawer-content{overflow:auto;padding:17px 18px 25px}.drawer-section-title{display:flex;align-items:center;justify-content:space-between;color:#aeb4ca;font-size:10px;text-transform:uppercase;letter-spacing:1px;margin:2px 1px 11px}.count{min-width:22px;height:20px;padding:0 6px;display:inline-grid;place-items:center;border-radius:7px;background:#394451;color:#e1e6ed;font-size:10px;font-weight:700}.drawer-description{font-size:11px;color:#868da8;line-height:1.5;margin:0 1px 14px}.hidden-list{display:flex;flex-direction:column;gap:9px}.hidden-item{display:flex;gap:10px;align-items:center;padding:9px;background:#ffffff07;border:1px solid #ffffff12;border-radius:12px}.hidden-cover{width:42px;height:58px;object-fit:cover;border-radius:6px;background:#292d40;flex:0 0 auto}.hidden-info{min-width:0;flex:1}.hidden-title{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}.hidden-link{display:block;color:#9d9fbd;font-size:10px;text-decoration:none;margin-top:4px}.restore-one{border:1px solid #46515e;background:#303945;color:#e0e5ec;padding:6px 8px;border-radius:8px;font-size:10px;white-space:nowrap}.restore-one:hover{background:#3d4855}.drawer-empty{padding:22px 14px;border:1px dashed #454a60;border-radius:12px;color:#939ab1;text-align:center;font-size:12px}.drawer-actions{display:flex;gap:8px;margin-top:15px}.drawer-action{flex:1;border:1px solid #46515e;background:#303945;color:#e0e5ec;border-radius:9px;padding:9px 10px;font-size:11px}.drawer-action.primary{border-color:#596777;background:#394451;color:#f0f3f7}.drawer-divider{border:0;border-top:1px solid #ffffff12;margin:18px 0}.drawer-footer{font-size:10px;color:#747c98;padding:14px 1px 0}
+.drawer-backdrop{position:fixed;inset:0;background:#05060bb8;z-index:20;opacity:0;pointer-events:none;transition:opacity .2s}.drawer-backdrop.open{opacity:1;pointer-events:auto}.drawer-backdrop[hidden]{display:none!important}.drawer{position:fixed;inset:0 auto 0 0;width:min(390px,90vw);z-index:21;background:#1b212a;border-right:1px solid #3d4652;box-shadow:18px 0 60px #0008;transform:translateX(-105%);transition:transform .24s ease;display:flex;flex-direction:column;pointer-events:none}.drawer.open{transform:translateX(0);pointer-events:auto}.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:21px 20px 17px;border-bottom:1px solid #ffffff12}.drawer-brand{display:flex;align-items:center;font-size:17px;font-weight:730;letter-spacing:-.25px}.drawer-close{width:32px;height:32px;border:1px solid #414b58;background:#2b333e;border-radius:9px;font-size:19px}.drawer-content{overflow:auto;padding:17px 18px 25px}.drawer-section-title{display:flex;align-items:center;justify-content:space-between;color:#aeb4ca;font-size:10px;text-transform:uppercase;letter-spacing:1px;margin:2px 1px 11px}.count{min-width:22px;height:20px;padding:0 6px;display:inline-grid;place-items:center;border-radius:7px;background:#394451;color:#e1e6ed;font-size:10px;font-weight:700}.drawer-description{font-size:11px;color:#868da8;line-height:1.5;margin:0 1px 14px}.hidden-list{display:flex;flex-direction:column;gap:9px}.hidden-item{display:flex;gap:10px;align-items:center;padding:9px;background:#ffffff07;border:1px solid #ffffff12;border-radius:12px}.hidden-cover{width:42px;height:58px;object-fit:cover;border-radius:6px;background:#292d40;flex:0 0 auto}.hidden-info{min-width:0;flex:1}.hidden-title{font-size:12px;font-weight:650;line-height:1.3;overflow-wrap:anywhere}.hidden-link{display:block;color:#9d9fbd;font-size:10px;text-decoration:none;margin-top:4px}.restore-one{border:1px solid #46515e;background:#303945;color:#e0e5ec;padding:6px 8px;border-radius:8px;font-size:10px;white-space:nowrap}.restore-one:hover{background:#3d4855}.drawer-empty{padding:22px 14px;border:1px dashed #454a60;border-radius:12px;color:#939ab1;text-align:center;font-size:12px}.drawer-actions{display:flex;gap:8px;margin-top:15px}.drawer-action{flex:1;border:1px solid #46515e;background:#303945;color:#e0e5ec;border-radius:9px;padding:9px 10px;font-size:11px}.drawer-action.primary{border-color:#596777;background:#394451;color:#f0f3f7}.drawer-divider{border:0;border-top:1px solid #ffffff12;margin:18px 0}.drawer-footer{font-size:10px;color:#747c98;padding:14px 1px 0}
 /* Keep the drawer flat: section headings, separators and whitespace do the grouping instead of nested cards. */
 .drawer-filter-section{margin:0 0 17px}
 .year-filter{margin:17px 0 4px;padding:0 2px 17px;border:0;border-bottom:1px solid #ffffff14;border-radius:0;background:transparent}
@@ -445,39 +445,27 @@ body::before{
 .format-match-pill {font-weight:760;letter-spacing:.01em}
 
 
-/* Filter drawer hierarchy, slider callout and centered accordion controls. */
 .drawer-filter-section{margin:0 0 25px}
-.drawer-filter-heading{
-  margin:2px 1px 19px!important;padding:0 0 2px;color:#edf2f6!important;
-  font-size:17px!important;font-weight:820!important;letter-spacing:.02em!important;
-  text-transform:none!important;line-height:1.25;
-}
-.drawer-filter-heading>span:first-child{font-size:17px;font-weight:820}
-.drawer-filter-heading .count{min-width:28px;height:24px;padding:0 7px;font-size:12px;border-radius:8px}
+.drawer-filter-section>.drawer-section-title{display:flex;align-items:center;justify-content:space-between;margin:2px 1px 14px;color:#aeb4ca;font-size:10px;font-weight:750;letter-spacing:1px;text-transform:uppercase;}
 .year-filter{margin:0 0 13px;padding:0 2px 19px}
 .year-filter-top{margin:0 0 1px;min-height:20px}
 .year-filter-top label{font-size:14px;font-weight:720;letter-spacing:.01em}
-.year-range-wrap{position:relative;padding-top:25px;--year-progress:50%}
+.year-range-wrap{position:relative;padding-top:32px}
 .year-range-wrap>#releaseYearValue{
-  position:absolute;top:0;left:clamp(36px,var(--year-progress),calc(100% - 36px));
-  z-index:2;transform:translateX(-50%);min-width:72px;padding:5px 10px;
-  border:1px solid #7565a8;border-radius:9px;background:#342e48;color:#e8e0ff;
-  font-size:12px;font-weight:780;font-variant-numeric:tabular-nums;white-space:nowrap;
-  box-shadow:0 3px 10px #0003;
+  position:absolute;top:0;left:var(--year-thumb-centre,50%);
+  z-index:3;transform:translateX(-50%);min-width:72px;padding:6px 12px;
+  border:0;border-radius:9px;background:#8b78d3;color:#151927;
+  font-size:12px;font-weight:820;font-variant-numeric:tabular-nums;white-space:nowrap;
+  box-shadow:0 3px 10px #0004;
 }
 .year-range-wrap>#releaseYearValue::after{
-  content:"";position:absolute;left:50%;bottom:-9px;width:2px;height:9px;
-  transform:translateX(-50%);background:var(--hot);border-radius:2px;
+  content:"";position:absolute;left:50%;bottom:-11px;width:0;height:0;
+  transform:translateX(-50%);border-left:8px solid transparent;border-right:8px solid transparent;
+  border-top:12px solid #8b78d3;filter:drop-shadow(0 2px 1px #0003);
 }
-.year-range{height:27px;margin:0}
-.year-range::-webkit-slider-runnable-track{
-  height:6px;border-radius:999px;
-  background:linear-gradient(to right,var(--hot) 0%,var(--blue) var(--year-progress),#3c4855 var(--year-progress),#3c4855 100%);
-}
-.year-range::-moz-range-track{
-  height:6px;border-radius:999px;
-  background:linear-gradient(to right,var(--hot) 0%,var(--blue) var(--year-progress),#3c4855 var(--year-progress),#3c4855 100%);
-}
+.year-range{height:30px;margin:0}
+.year-range::-webkit-slider-runnable-track{height:6px;border-radius:999px;background:#3c4855}
+.year-range::-moz-range-track{height:6px;border-radius:999px;background:#3c4855}
 .year-range::-webkit-slider-thumb{width:21px;height:21px;margin-top:-7.5px;border:2px solid #e4dcfa;border-radius:50%;background:#9887d5;box-shadow:0 2px 7px #0007;-webkit-appearance:none;appearance:none}
 .year-range::-moz-range-thumb{width:19px;height:19px;border:2px solid #e4dcfa;border-radius:50%;background:#9887d5;box-shadow:0 2px 7px #0007}
 .year-range-scale{margin-top:3px;font-size:12px;color:#9eabb7}
@@ -498,34 +486,52 @@ body::before{
 .filter-disclosure .chips{padding-top:16px}
 .drawer-filter-help,.drawer-filter-note{font-size:11.5px;line-height:1.55}
 
-/* Metadata chips use three visibly distinct Nimbus palette roles. */
-.genre-pill:not(.format-match-pill):not(.year-pill){
-  border:1px solid #a18ce6;background:transparent;color:#d8cdf8;
+/* Card metadata palette: format purple, year violet-blue, source blue, genres quiet blue outline. */
+.genre-pill:not(.format-match-pill):not(.year-pill):not(.recommendation-source-pill){
+  border:1px solid #456b83;background:transparent;color:#a8c5d8;
   box-shadow:none;font-weight:590;
 }
 .genre-pill.format-match-pill{
-  border:1px solid #88b9d0;background:#88b9d0;color:#12202a;
+  border:1px solid #8a72d6;background:#8a72d6;color:#151523;
   box-shadow:0 2px 6px #0002;font-weight:760;
 }
 .genre-pill.year-pill{
-  border:1px solid #d8b979;background:#d8b979;color:#211b0d;
+  border:1px solid #7183d1;background:#7183d1;color:#111927;
   box-shadow:0 2px 6px #0002;font-weight:780;
 }
-
-/* Tiny, colour-coded source marker: N = neural, A = algorithm, + = supplement. */
 .cardhead h2{flex:1;min-width:0}
 .recommendation-source-pill{
   display:inline-flex;align-items:center;justify-content:center;align-self:flex-start;
-  flex:0 0 auto;min-width:20px;height:20px;margin-top:1px;padding:0 4px;
-  border-radius:7px;border:1px solid transparent;font-size:10px;font-weight:850;
-  letter-spacing:-.02em;line-height:1;white-space:nowrap;cursor:help;
+  flex:0 0 auto;min-width:22px;height:22px;margin:0;padding:0 6px;
+  border-radius:7px;border:1px solid #55a6d2;background:#55a6d2;color:#102334;
+  font-size:10px;font-weight:900;letter-spacing:-.02em;line-height:1;white-space:nowrap;cursor:help;
+  box-shadow:0 2px 6px #0002;
 }
-.recommendation-source-pill.source-neural{background:#332c4b;border-color:#8572c1;color:#d8ccff}
-.recommendation-source-pill.source-algorithm{background:#233b47;border-color:#5e91a8;color:#bfe4f2}
-.recommendation-source-pill.source-hybrid{min-width:31px;background:#35334b;border-color:#8b83c6;color:#e0d9ff;font-size:9px}
-.recommendation-source-pill.source-supplement{background:#403822;border-color:#9c8750;color:#f1d99b;font-size:13px}
+.recommendation-source-pill.source-neural{background:#55a6d2;border-color:#55a6d2;color:#102334}
+.recommendation-source-pill.source-algorithm{background:#55a6d2;border-color:#55a6d2;color:#102334}
+.recommendation-source-pill.source-hybrid{min-width:31px;background:#55a6d2;border-color:#55a6d2;color:#102334;font-size:9px}
+.recommendation-source-pill.source-supplement{background:#55a6d2;border-color:#55a6d2;color:#102334;font-size:13px}
+/* Native title remains as fallback; this custom tooltip is consistent in Safari and desktop browsers. */
+[data-tooltip]{position:relative;cursor:help}
+[data-tooltip]::after{
+  content:attr(data-tooltip);position:absolute;left:50%;bottom:calc(100% + 9px);z-index:120;
+  width:max-content;max-width:min(270px,calc(100vw - 42px));padding:8px 10px;
+  border:1px solid #465d70;border-radius:8px;background:#111d29;color:#e5edf5;
+  font-size:11px;font-weight:540;line-height:1.45;letter-spacing:0;text-align:left;white-space:normal;
+  box-shadow:0 8px 24px #0008;opacity:0;visibility:hidden;pointer-events:none;
+  transform:translate(-50%,4px);transition:opacity .12s,transform .12s,visibility .12s;
+}
+[data-tooltip]:hover::after,[data-tooltip]:focus-visible::after{
+  opacity:1;visibility:visible;transform:translate(-50%,0);
+}
+.recommendation-source-pill::after{max-width:min(300px,calc(100vw - 42px));}
+@media(hover:none){[data-tooltip]::after{display:none}}
+.genres{position:relative;overflow:visible}
+.card:hover{z-index:10}
+.genres [data-tooltip]:hover,.genres [data-tooltip]:focus-visible{z-index:8}
+.card .genres [data-tooltip]::after{z-index:140}
+
 @media(max-width:520px){
-  .drawer-filter-heading,.drawer-filter-heading>span:first-child{font-size:16px!important}
   .filter-disclosure summary{height:54px;min-height:54px;font-size:14px}
   .filter-count{font-size:11.5px}
   .year-range-scale{font-size:11.5px}
@@ -558,7 +564,7 @@ body::before{
     </section>
     <hr class="drawer-divider">
     <section class="drawer-filter-section" aria-label="Recommendation filters">
-      <div class="drawer-section-title drawer-filter-heading"><span>Filters</span><span id="activeFilterCount" class="count" title="Total active filters">0</span></div>
+      <div class="drawer-section-title"><span>Filters</span><span id="activeFilterCount" class="count" title="Total active filters">0</span></div>
       <div class="year-filter">
         <div class="year-filter-top"><label for="releaseYear" title="Earliest release year to include.">Release year</label></div>
         <div class="year-range-wrap" id="yearRangeWrap">
@@ -616,7 +622,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '93.0.0';
+const NIMBUS_BUILD_VERSION = '95.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -774,7 +780,17 @@ function requestNimbusResume(reason='visible'){
   })().catch(error=>console.warn(`Nimbus could not resume background work (${reason}).`,error))
     .finally(()=>{nimbusResumeTask=null;});
 }
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(recoverStalledNimbusRun('visibilitychange'))return;requestNimbusResume('visibilitychange');}});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){window.__nimbusHiddenAt=Date.now();return;}
+  const hiddenAt=Number(window.__nimbusHiddenAt)||0;
+  window.__nimbusLastHiddenDurationMs=hiddenAt?Math.max(0,Date.now()-hiddenAt):0;
+  window.__nimbusHiddenAt=0;
+  // Safari can freeze the close animation timer while the page is in the background.
+  // Clear the transparent backdrop before any interaction can be blocked.
+  try{resetNimbusTransientOverlays();}catch(error){recordNimbusDiagnostic('resume-overlay-reset-error',error?.message||error);}
+  if(recoverStalledNimbusRun('visibilitychange'))return;
+  requestNimbusResume('visibilitychange');
+});
 window.addEventListener('focus',()=>requestNimbusResume('focus'));
 window.addEventListener('online',()=>requestNimbusResume('online'));
 function resetNimbusTransientOverlays(){
@@ -788,12 +804,12 @@ function resetNimbusTransientOverlays(){
 window.addEventListener('pagehide',()=>{try{resetNimbusTransientOverlays();}catch{}});
 window.addEventListener('pageshow',event=>{
   try{
-    if(event.persisted&&recoverStalledNimbusRun('pageshow'))return;
+    // Always clear stale drawer/modal/scroll locks before attempting process recovery.
     resetNimbusTransientOverlays();
-    // Safari can restore a page with stale overlay/scroll-lock state after switching apps.
     NP.render();
     if(typeof results!=='undefined'&&results.length&&currentBatchIds.length&&!document.getElementById('grid')?.children.length)render();
-    else if(event.persisted&&typeof results!=='undefined'&&!results.length&&typeof window.__nimbusRun==='function'){if(!nimbusRunInProgress)window.__nimbusRun(true);else recoverStalledNimbusRun('empty-pageshow');}
+    if(event.persisted)recoverStalledNimbusRun('pageshow');
+    if(event.persisted&&typeof results!=='undefined'&&!results.length&&typeof window.__nimbusRun==='function'&&!nimbusRunInProgress){window.__nimbusRun(true);}
   }catch(error){recordNimbusDiagnostic('pageshow-restore-error',error?.message||error);}
   requestNimbusResume('pageshow');
 });
@@ -1013,11 +1029,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 93) {
-    throw new Error('Nimbus 93 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 95) {
+    throw new Error('Nimbus 95 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 93 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 95 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1299,7 +1315,12 @@ function updateReleaseYearMarker(value=minReleaseYear){
   const max=Number(slider.max)||MAX_RELEASE_YEAR;
   const current=Math.max(min,Math.min(max,Number(value)||min));
   const percent=max>min?((current-min)/(max-min))*100:0;
-  wrap?.style.setProperty('--year-progress',`${percent}%`);
+  const width=Number(slider.getBoundingClientRect?.().width)||0;
+  const thumbWidth=21;
+  const usable=Math.max(0,width-thumbWidth);
+  const centre=width?thumbWidth/2+usable*(percent/100):percent+'%';
+  if(typeof centre==='number')wrap?.style.setProperty('--year-thumb-centre',`${centre}px`);
+  else wrap?.style.setProperty('--year-thumb-centre',centre);
   $('#releaseYearValue').textContent=`${current}+`;
   $('#releaseYearValue').title=`Include anime released in ${current} or later.`;
 }
@@ -2182,18 +2203,19 @@ async function loadCandidateMetadataBatch(targetItem){
     metadataBatchIndex+=selectedPending.length;
   }
 }
+function isPageBackedTagCategory(category){
+  return CATEGORY_GROUPS.theme.includes(category)||category.key==='magicalgirl';
+}
 function activeTagFilterCategories(){
-  // Only actual theme/demographic filters need MAL page enrichment.
-  // Mecha and Music in the genre group are already represented by the MAL API genres.
-  return allCategories.filter(category=>{
-    const needsPage=CATEGORY_GROUPS.theme.includes(category)||category.key==='magicalgirl';
-    return needsPage&&(categoryStates[category.key]||'none')!=='none';
-  });
+  // Only themes/demographics need MAL page enrichment; genre data is in the catalogue.
+  return allCategories.filter(category=>isPageBackedTagCategory(category)&&(categoryStates[category.key]||'none')!=='none');
 }
 function currentCategoryFilterKey(){
-  return JSON.stringify(activeTagFilterCategories()
-    .map(category=>[category.key,categoryStates[category.key]||'none'])
-    .sort((a,b)=>a[0].localeCompare(b[0])));
+  // One cached MAL membership index resolves both positive and negative theme filters.
+  return JSON.stringify(activeTagFilterCategories().map(category=>category.key).sort());
+}
+function currentCategoryMetadataKey(){
+  return JSON.stringify(activeTagFilterCategories().map(category=>[category.key,categoryStates[category.key]||'none']).sort((a,b)=>a[0].localeCompare(b[0])));
 }
 function clearServerFilterMatches(){
   for(const item of results){
@@ -2210,25 +2232,23 @@ function hasCoreCandidateMetadata(item){
 }
 function hasRequiredCandidateMetadata(item){
   const m=item?.m;
-  // The permanent catalogue already supplies the fields needed for normal filtering.
-  // Do not demand a second MAL detail request just to read genres, format, year or score.
+  // The permanent catalogue already supplies title, year, score, format and MAL genres.
   if(!hasCoreCandidateMetadata(item))return false;
-  const activeTags=activeTagFilterCategories();
-  if(!activeTags.length)return true;
+  const active=activeTagFilterCategories();
+  if(!active.length)return true;
   const verifiedThemes=Boolean(m._malPageMetadataSchema>=2&&m._malPageMetadataLoaded)
     ||Boolean(m._malPageThemesFound===true)
     ||Boolean(m._malPageMetadataLoaded&&Array.isArray(m.tags));
   if(verifiedThemes)return true;
-  // Server-resolved theme IDs are definitive; a failed page fetch remains unknown.
+  // One cached membership index resolves every active green/red theme filter.
   const resolved=new Set([...(m._serverResolvedCategories||[]),...(m._serverMatchedCategories||[]),...(m._serverExcludedCategories||[])]);
-  return activeTags.every(category=>resolved.has(category.key));
+  return active.every(category=>resolved.has(category.key));
 }
 const animeThemePromises=new Map();
 async function ensureCandidateThemes(item,{allowRemote=!cacheOnlyFilterRefresh}={}){
   const id=Number(item?.m?.idMal);if(!Number.isSafeInteger(id)||id<=0)return false;
   if(hasRequiredCandidateMetadata(item))return true;
-  const filterKey=currentCategoryFilterKey();
-  const cacheCheckedKey=`${filterKey}|${id}`;
+  const cacheCheckedKey=`${currentCategoryMetadataKey()}|${id}`;
   if(!allowRemote&&item._themeCacheCheckedForKey===cacheCheckedKey)return false;
   const key=`${id}:${allowRemote?'remote':'cache'}`;
   if(animeThemePromises.has(key))return await animeThemePromises.get(key);
@@ -2310,15 +2330,21 @@ async function loadMALGenreMembership(option){
   const id=Number(option?.id);
   if(!Number.isSafeInteger(id)||id<=0)throw new Error('The selected MAL category has no valid taxonomy ID.');
   // v2 could loop forever: the Worker silently clamped page >20 to page 20.
-  // v3 starts clean, resumes partial downloads and has a hard candidate-pool ceiling.
-  const cacheKey=`genre-membership-v3:${id}`;
+  // v4 indexes every active positive/negative filter and covers up to 10k candidates.
+  const cacheKey=`genre-membership-v4:${id}`;
   const cached=await malCacheGet('malCatalog',cacheKey);
-  if(cached?.version===3&&Array.isArray(cached.ids)&&(cached.complete||cached.capped))return cached;
+  if(cached?.version===4&&Array.isArray(cached.ids)&&(cached.complete||cached.capped))return cached;
   const ids=new Set((Array.isArray(cached?.ids)?cached.ids:[]).map(Number).filter(value=>Number.isSafeInteger(value)&&value>0));
   let complete=false,capped=false,pages=Number(cached?.pages)||0;
-  const MAX_CATEGORY_PAGES=150; // Up to 7,500 MAL category entries, exceeding Nimbus' current candidate pool.
-  const persist=async()=>malCachePut('malCatalog',cacheKey,{version:3,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped});
-  NP.update('taxonomy','Indexing MAL filter matches',Math.min(0.99,pages/MAX_CATEGORY_PAGES),`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`);
+  const MAX_CATEGORY_PAGES=200; // Up to 10,000 MAL category entries, covering the catalogue target.
+  const persist=async()=>malCachePut('malCatalog',cacheKey,{version:4,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped});
+  const pageProgress=Math.min(0.99,pages/MAX_CATEGORY_PAGES);
+  const pageDetail=`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`;
+  NP.update('taxonomy','Indexing MAL filter matches',pageProgress,pageDetail);
+  if(NP.tasks.has('fill')){
+    const overall=(Math.max(0,activeFilterIndexProgress.categoryIndex-1)+pageProgress)/Math.max(1,activeFilterIndexProgress.totalCategories);
+    NP.update('fill','Preparing filter data',overall,`${activeFilterIndexProgress.categoryLabel||option.value||'Category'} · ${pageDetail}`);
+  }
   try{
     for(let page=pages+1;page<=MAX_CATEGORY_PAGES;page++){
       const payload=await requestMALCatalog(`/genre/${id}?name=${encodeURIComponent(option.value||'Anime')}&page=${page}`,{retries:1});
@@ -2326,7 +2352,17 @@ async function loadMALGenreMembership(option){
       for(const row of rows){const animeId=Number(row?.id??row?.mal_id??row?.node?.id);if(Number.isSafeInteger(animeId)&&animeId>0)ids.add(animeId);}
       pages=page;
       if(rows.length<45){complete=true;await persist();break;}
-      if(page%5===0){await persist();NP.update('taxonomy','Indexing MAL filter matches',Math.min(0.99,pages/MAX_CATEGORY_PAGES),`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`);await yieldToBrowser();}
+      if(page%5===0){
+        await persist();
+        const pageProgress=Math.min(0.99,pages/MAX_CATEGORY_PAGES);
+        const pageDetail=`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`;
+        NP.update('taxonomy','Indexing MAL filter matches',pageProgress,pageDetail);
+        if(NP.tasks.has('fill')){
+          const overall=(Math.max(0,activeFilterIndexProgress.categoryIndex-1)+pageProgress)/Math.max(1,activeFilterIndexProgress.totalCategories);
+          NP.update('fill','Preparing filter data',overall,`${activeFilterIndexProgress.categoryLabel||option.value||'Category'} · ${pageDetail}`);
+        }
+        await yieldToBrowser();
+      }
       if(page===MAX_CATEGORY_PAGES){
         // The cap covers more IDs than the current 6k candidate pool. Stop explicitly
         // instead of retrying the same exhausted range forever; report the bounded index.
@@ -2338,7 +2374,7 @@ async function loadMALGenreMembership(option){
     await persist().catch(()=>{});
     throw error;
   }
-  const result={version:3,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped};
+  const result={version:4,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped};
   await malCachePut('malCatalog',cacheKey,result);
   NP.update('taxonomy','MAL filter index ready',1,`${ids.size.toLocaleString()} titles indexed${capped?' · maximum page range reached':''}`);
   return result;
@@ -2355,6 +2391,7 @@ function addServerCategoryResult(item,categoryKey,matched,resolved){
   item.m._serverExcludedCategories=[...currentExcluded];
   item.m._serverResolvedCategories=[...currentResolved];
 }
+let activeFilterIndexProgress={categoryIndex:0,totalCategories:0,categoryLabel:''};
 async function loadFilterMatchedMALCandidates(){
   const key=currentCategoryFilterKey();
   if(key!==filterCatalogKey){
@@ -2373,7 +2410,10 @@ async function loadFilterMatchedMALCandidates(){
     NP.update('taxonomy','Loading MAL filter taxonomy',0,'Reading the cached category list');
     let allComplete=true;
     const taxonomy=await loadMALGenreTaxonomy();
+    activeFilterIndexProgress={categoryIndex:0,totalCategories:active.length,categoryLabel:''};
     for(const category of active){
+      activeFilterIndexProgress={categoryIndex:activeFilterIndexProgress.categoryIndex+1,totalCategories:active.length,categoryLabel:category.label};
+      NP.update('fill','Preparing filter data',(activeFilterIndexProgress.categoryIndex-1)/Math.max(1,active.length),`${category.label} · starting category index`);
       const options=categoryTaxonomyOptions(category,taxonomy);
       if(!options.length){
         allComplete=false;
@@ -2392,10 +2432,11 @@ async function loadFilterMatchedMALCandidates(){
         const id=Number(item?.m?.idMal);
         if(!Number.isSafeInteger(id)||id<=0)continue;
         const matched=ids.has(id);
-        // A complete index or the bounded 7,500-title pool resolves this candidate.
+        // A complete index or the bounded 10,000-title pool resolves this candidate.
         addServerCategoryResult(item,category.key,matched,matched||categoryComplete);
       }
       recordNimbusDiagnostic('mal-category-index',`${category.label}: ${ids.size.toLocaleString()} MAL IDs indexed across ${options.length} taxonomy option(s); ${categoryComplete?'resolved for Nimbus candidate pool':'partial'}.`);
+      NP.update('fill','Preparing filter data',activeFilterIndexProgress.categoryIndex/Math.max(1,active.length),`${category.label} · ${activeFilterIndexProgress.categoryIndex} of ${active.length} theme filters indexed`);
     }
     return allComplete;
   })().then(complete=>{
@@ -2466,10 +2507,15 @@ function evaluateReadyCandidate(item,currentIds,stats){
 async function fillVisibleBatchInner({nextBatch=false}={}){
   if(nextBatch){currentBatchIds=[];resetBatchFillTracking([]);}
   if(formatStates.sequel==='include')await discoverCompletedSequelCandidates();
+  // Resolve the shared MAL theme index before checking individual candidates. Without
+  // this await, the fill loop races the taxonomy task and starts thousands of page lookups.
   if(activeTagFilterCategories().length){
-    if(filterCatalogResolvedKey!==currentCategoryFilterKey()&&!filterCatalogPromise)void loadFilterMatchedMALCandidates().then(()=>{batchFillRequested=true;if(!batchFillPromise)void scheduleVisibleBatchFill();});
-  }else{
-    await loadFilterMatchedMALCandidates();
+    NP.update('fill','Preparing filter data',0,'Resolving selected MAL themes and exclusions');
+    const indexReady=await loadFilterMatchedMALCandidates();
+    if(!indexReady){
+      recordNimbusDiagnostic('theme-index-fallback','MAL theme index is unavailable; candidate metadata warm-up will continue in bounded batches.');
+      if(!candidateWarmupPromise)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+    }
   }
   const generation=batchFillGeneration;
   const currentIds=new Set(currentBatchIds.map(Number));
@@ -2538,8 +2584,9 @@ async function fillVisibleBatchInner({nextBatch=false}={}){
       : `Showing ${currentBatchIds.length} recommendations from your saved MyAnimeList catalogue and Nimbus recommendations.`;
   else if(batchFillPendingIds.size)$('#msg').textContent=`No results yet. ${batchFillPendingIds.size.toLocaleString()} candidates are waiting for metadata; the scan has checked ${stats.checked.toLocaleString()} unique titles and will resume when they are ready.`;
   else if(stats.checked===0&&stats.dismissed)$('#msg').textContent='All available recommendations are currently hidden. Restore a title or series from Hidden Anime.';
-  else if(stats.checked>0&&stats.filtered===stats.checked)$('#msg').textContent=`None of the ${stats.checked.toLocaleString()} checked titles passed the current filters. Clear filters or lower the release-year limit.`;
-  else if(results.length)$('#msg').textContent='No more anime passed the current filters in the available catalogue. Press Refresh Anime to recalculate recommendations.';
+  else if(stats.checked>0&&stats.filtered===stats.checked)$('#msg').textContent=`None of the ${stats.checked.toLocaleString()} fully checked titles passed the current filters. Candidates with missing metadata are not counted as rejected.`;
+  else if(results.length&&stats.checked>=results.length)$('#msg').textContent=`Found ${currentBatchIds.length} matching anime. The available catalogue contains no more titles that pass all current filters.`;
+  else if(results.length)$('#msg').textContent=`Found ${currentBatchIds.length} matching anime so far. Nimbus is continuing through the remaining catalogue.`;
   else $('#msg').textContent='No unseen anime are available in the current catalogue.';
 }
 function scheduleVisibleBatchFill(nextBatch=false){
@@ -2610,7 +2657,7 @@ async function hydrateCandidateDetailsFromCache(items=results.slice(0,RECOMMENDA
   });
 }
 async function warmRecommendationMetadata(items=results,target=120){
-  if(candidateWarmupItems!==items){candidateWarmupItems=items;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();candidateWarmupAttemptsById=new Map();warmedRecommendationIds=new Set();}
+  if(candidateWarmupItems!==items){candidateWarmupItems=items;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();warmedRecommendationIds=new Set();}
   const available=Math.max(0,Array.isArray(items)?items.length:0);
   const requested=Math.min(available,Math.max(1,Number(target)||available));
   candidateWarmupTarget=Math.max(Math.min(candidateWarmupTarget,available),requested);
@@ -2664,16 +2711,23 @@ async function warmRecommendationMetadata(items=results,target=120){
   })().catch(error=>console.warn('Background recommendation metadata warm-up stopped; it can resume when Nimbus is visible again.',error))
     .finally(()=>{
       candidateWarmupPromise=null;
+      // A background tab must not create an immediate retry loop. Safari may
+      // throttle or suspend timers while hidden; resume from visibilitychange.
+      if(document.hidden)return;
       if(candidateWarmupRestartRequested){candidateWarmupRestartRequested=false;void warmRecommendationMetadata(candidateWarmupItems,candidateWarmupTarget);return;}
       if(currentBatchIds.length<50&&candidateWarmupCursor<candidateWarmupItems.length){
         const nextTarget=Math.min(candidateWarmupItems.length,Math.max(candidateWarmupTarget,candidateWarmupCursor)+RECOMMENDATION_METADATA_WARMUP_BATCH);
         if(nextTarget>candidateWarmupTarget)void warmRecommendationMetadata(candidateWarmupItems,nextTarget);
       }else if(currentBatchIds.length<50&&batchFillPendingIds.size&&candidateWarmupCursor>=candidateWarmupItems.length){
+        // Retry only transiently failed candidates, preserving their attempt
+        // counters across the retry window. Permanent failures stop after 3 tries.
         const retryable=[...batchFillPendingIds.values()].map(entry=>entry.item).filter(item=>{
           const id=Number(item?.m?.idMal);
-          return id>0&&(candidateWarmupAttemptsById.get(id)||0)<3;
+          return Number.isSafeInteger(id)&&id>0&&(candidateWarmupAttemptsById.get(id)||0)<3;
         });
         if(retryable.length&&!candidateWarmupRetryTimer){
+          const retryAt=Math.min(...retryable.map(item=>Math.max(Date.now()+1000,Number(item?._warmupRetryAt)||Date.now()+60000)));
+          const delay=Math.max(1000,Math.min(10*60*1000,retryAt-Date.now()));
           candidateWarmupRetryTimer=setTimeout(()=>{
             candidateWarmupRetryTimer=0;
             if(document.hidden||currentBatchIds.length>=50)return;
@@ -2682,13 +2736,15 @@ async function warmRecommendationMetadata(items=results,target=120){
             candidateWarmupAttemptedIds=new Set();
             candidateWarmupTarget=retryable.length;
             void warmRecommendationMetadata(retryable,retryable.length);
-          },60000);
+          },delay);
         }
       }
     });
   run.generation=generation;candidateWarmupPromise=run;return run;
 }
-async function load(user,isRefresh=false){
+async function load(user,isRefresh=false,runToken=nimbusRunGeneration){
+  const runIsStale=()=>runToken!==nimbusRunGeneration;
+  if(runIsStale())return;
   clearLegacyShownHistory(user);
   cacheOnlyFilterRefresh=false;
   candidateWarmupGeneration++;
@@ -2704,10 +2760,11 @@ async function load(user,isRefresh=false){
   if(!/^[A-Za-z0-9_-]{1,32}$/.test(username)) throw new Error('Enter a valid public MyAnimeList username.');
   $('#msg').textContent='Checking Nimbus service…';
   await verifyNimbusWorker();
+  if(runIsStale())return;
   $('#msg').textContent='Loading your Completed + Dropped MyAnimeList titles…';
-  const completedRows=await fetchMALUserStatus(username,'completed');
-  const droppedRows=await fetchMALUserStatus(username,'dropped');
-  const watchingRows=await fetchMALUserStatus(username,'watching');
+  const completedRows=await fetchMALUserStatus(username,'completed');if(runIsStale())return;
+  const droppedRows=await fetchMALUserStatus(username,'dropped');if(runIsStale())return;
+  const watchingRows=await fetchMALUserStatus(username,'watching');if(runIsStale())return;
   const sourceMap=new Map();
   for(const item of [...completedRows,...droppedRows]) if(item.id>0&&!sourceMap.has(item.id)) sourceMap.set(item.id,item);
   const sources=[...sourceMap.values()];
@@ -2722,6 +2779,7 @@ async function load(user,isRefresh=false){
   recommendationScanStats={total:sources.length,processed:0,cached:0,failed:0,candidates:0,stale:false};
   try{
     const ranked=await fetchNimbusRecommendations(sources);
+    if(runIsStale())return;
     recommendationScanStats.processed=sources.length;
     recommendationScanInProgress=false;
     const needsOptionalMetadata=activeTagFilterCategories().length>0||['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
@@ -2732,19 +2790,20 @@ async function load(user,isRefresh=false){
     const needsRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
     let themeIndexTask=null;
     if(needsThemeIndex){
-      // Let the first local pass run immediately. A full MAL category membership
-      // index is assembled in the background, then pending IDs are re-evaluated once.
+      NP.update('fill','Preparing filter data',0,'Indexing the selected MAL genres and themes');
+      // Start a single shared theme index. Candidate fills await the same promise,
+      // so they never launch duplicate page requests while the index is incomplete.
       themeIndexTask=loadFilterMatchedMALCandidates();
-      themeIndexTask.then(complete=>{
-        if(!complete)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
-        if(needsRelations)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
-        batchFillRequested=true;
-        if(!batchFillPromise)void scheduleVisibleBatchFill();
-      }).catch(error=>recordNimbusDiagnostic('mal-category-index-error',error?.message||error));
+      const indexComplete=await themeIndexTask;
+      if(runIsStale())return;
+      if(!indexComplete||needsRelations){
+        void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+      }
     }else if(needsRelations){
       void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
     }
     await scheduleVisibleBatchFill(isRefresh);
+    if(runIsStale())return;
     renderDrawer();
     if(ranked.total && currentBatchIds.length && !batchFillLastError){
       const modelText=ranked.modelAvailable?`${ranked.modelCount.toLocaleString()} trained-model titles`:'trained model files not uploaded (new-title discovery active)';
@@ -3068,16 +3127,13 @@ async function refreshCurrentBatchForFilters(){
   const needsThemeIndex=activeTagFilterCategories().length>0;
   const needsRelations=['sequel','multiseason'].some(key=>isFilterActive(formatStates[key]));
   if(needsThemeIndex){
-    const indexTask=loadFilterMatchedMALCandidates();
-    void indexTask.then(complete=>{
-      if(!complete||needsRelations)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
-      batchFillRequested=true;
-      if(!batchFillPromise)void scheduleVisibleBatchFill();
-    });
-    scheduleVisibleBatchFill();
+    NP.update('fill','Preparing filter data',0,'Updating MAL theme matches for the selected filters');
+    const complete=await loadFilterMatchedMALCandidates();
+    if(needsRelations||!complete)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+    await scheduleVisibleBatchFill();
   }else{
-    scheduleVisibleBatchFill();
     if(needsRelations)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+    await scheduleVisibleBatchFill();
   }
 }
 function render() {
@@ -3153,19 +3209,20 @@ function render() {
       sourceInfo={kind:'algorithm',symbol:'A',label:'Recommendation algorithm',title:'Algorithm recommendation — ranked using your MAL profile, genres, themes, studio and catalogue quality data.'};
     }
     const sourcePill=document.createElement('span');sourcePill.className=`recommendation-source-pill source-${sourceInfo.kind}`;
-    sourcePill.textContent=sourceInfo.symbol;sourcePill.title=sourceInfo.title;sourcePill.setAttribute('role','img');sourcePill.setAttribute('aria-label',sourceInfo.label);cardhead.append(sourcePill);
+    sourcePill.textContent=sourceInfo.symbol;sourcePill.title=sourceInfo.title;sourcePill.dataset.tooltip=sourceInfo.title;sourcePill.tabIndex=0;sourcePill.setAttribute('role','img');sourcePill.setAttribute('aria-label',sourceInfo.label);
     cardhead.append(rating);
     const genres=document.createElement('div');genres.className='genres';
     const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
     const matchedFormatLabels=window.NimbusCatalog.matchingFormatKeys(m,completedTv)
       .filter(key=>formatStates[key]==='include')
       .map(key=>FORMATS.find(item=>item.key===key)?.label).filter(Boolean);
-    for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;genres.append(pill);}
+    for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}
     const releaseYear=Number(m.startDate?.year);
-    if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;genres.append(yearPill);}
+    if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;yearPill.dataset.tooltip=yearPill.title;yearPill.tabIndex=0;genres.append(yearPill);}
     const allPills=[...(m.genres||[]),...(m.tags||[]),...(m.demographics||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
-    if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);genres.append(pill);}}
-    else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';genres.append(pill);}
+    if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}}
+    else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';pill.dataset.tooltip='No genre or theme metadata is listed for this title.';pill.tabIndex=0;genres.append(pill);}
+    genres.append(sourcePill);
     const actions=document.createElement('div');actions.className='actions';
     const detailBtn=document.createElement('button');detailBtn.type='button';detailBtn.className='detail-btn';detailBtn.title='Show description';detailBtn.setAttribute('aria-label','Show description');detailBtn.setAttribute('aria-expanded','false');
     detailBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h10"/></svg>';
@@ -3238,7 +3295,7 @@ function renderDiagnosticsLive(force=false){
   const recent=[...NP.history.entries()].filter(([key])=>key!=='catalog').sort((a,b)=>(b[1].completedAt||b[1].updatedAt||0)-(a[1].completedAt||a[1].updatedAt||0)).slice(0,3)
     .map(([key,item])=>`${key}: ${item.status.toUpperCase()}${item.completedAt?` at ${new Date(item.completedAt).toLocaleTimeString()}`:''}${item.error?` — ${item.error}`:''}`);
   const status=active.length?active.join(' · '):'No active browser process';
-  const cloudStatus=nimbusLastCloudStatus?`Cloud catalogue: ${processStateForCloud(nimbusLastCloudStatus)} · ${diagNumber(nimbusLastCloudStatus.catalogCount)} saved · ${nimbusLastCloudStatus.seedStatus||'unknown'}`:'Cloud catalogue: refresh report to check';
+  const cloudStatus=nimbusLastCloudStatus?`Cloud catalogue: ${processStateForCloud(nimbusLastCloudStatus)} · ${diagNumber(nimbusLastCloudStatus.catalogCount)} saved · ${nimbusLastCloudStatus.seedStatus||'unknown'}`:'Cloud catalogue: not checked yet';
   node.textContent=[status,cloudStatus,catalog?`Last catalog browser task: ${catalog.status.toUpperCase()}`:'Catalog browser task: not started',...recent].join('\n');
 }
 async function readNimbusCacheDiagnostics(){
@@ -3294,6 +3351,7 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `Language: ${navigator.language||'unknown'}`,
     `Online: ${navigator.onLine?'yes':'no'}`,
     `Visibility: ${document.visibilityState}`,
+    `Last background duration: ${Number(window.__nimbusLastHiddenDurationMs)?`${Math.round(Number(window.__nimbusLastHiddenDurationMs)/1000)} seconds`:'not recorded'}` ,
     `Viewport: ${innerWidth}x${innerHeight} @ ${devicePixelRatio||1}x`,
     `Hardware concurrency: ${navigator.hardwareConcurrency||'unknown'}`,
     `Device memory: ${navigator.deviceMemory?`${navigator.deviceMemory} GB`:'not exposed'}`,
@@ -3431,17 +3489,39 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
   ];
   return lines.join('\n');
 }
+function diagnosticTimeout(promise,ms,label){
+  let timer=0;
+  return Promise.race([Promise.resolve(promise),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(`${label} timed out after ${ms} ms`)),ms);})])
+    .finally(()=>{if(timer)clearTimeout(timer);});
+}
+function makeImmediateDiagnosticSnapshot(){
+  try{
+    const cache={localCatalog:memoryPersistentCatalog.size,malDetails:memoryMalCache.malAnimeDetails.size,malLookups:memoryMalCache.malCatalog.size,meta:memoryPersistentCatalogState||null,dbAvailable:typeof indexedDB!=='undefined',storeNames:[],storeCounts:{}};
+    const health=window.__nimbusLastHealth||null;
+    const report=makeNimbusDiagnosticReport({cache,cloud:nimbusLastCloudStatus,health,storage:null,failures:{local:'',cloud:'',storage:'',health:''},localError:'',cloudError:'',healthError:'',storageError:''});
+    return `${report}\n\nDiagnostic refresh: detailed checks are still running.`;
+  }catch(error){
+    const message=safeDiagnosticError(error);
+    return `NIMBUS ANIME — DIAGNOSTIC REPORT\nGenerated: ${new Date().toISOString()}\nApp version: ${NIMBUS_BUILD_VERSION}\nImmediate diagnostic snapshot failed: ${message}\n\nRecent client errors:\n${NIMBUS_DIAG_EVENTS.slice(-20).map(item=>`${new Date(item.time).toISOString()} · ${item.kind} · ${safeDiagnosticError(item.message)}`).join('\n')}`;
+  }
+}
 async function refreshNimbusDiagnostics(){
   if(nimbusDiagnosticsPromise)return nimbusDiagnosticsPromise;
   const refreshButton=document.getElementById('refreshDiagnostics'),copyButton=document.getElementById('copyDiagnostics');
   if(refreshButton){refreshButton.disabled=true;refreshButton.textContent='Checking…';}
-  if(copyButton)copyButton.disabled=true;
-  const reportNode=document.getElementById('diagReport');if(reportNode)reportNode.textContent='Collecting diagnostics…';
-  renderDiagnosticsLive();
+  const reportNode=document.getElementById('diagReport');
+  nimbusLastDiagnosticReport=makeImmediateDiagnosticSnapshot();
+  if(reportNode)reportNode.textContent=nimbusLastDiagnosticReport;
+  if(copyButton)copyButton.disabled=false;
+  const footImmediate=document.getElementById('diagFoot');if(footImmediate)footImmediate.textContent='Showing live local diagnostics while cloud and storage checks run…';
+  renderDiagnosticsLive(true);
   nimbusDiagnosticsPromise=(async()=>{
-    const healthPromise=(async()=>{const started=performance.now();let response;try{response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(10000)});}catch(error){recordNimbusApiCall('Worker health','/api/health',0,performance.now()-started,safeDiagnosticError(error));throw error;}const payload=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(payload?.message||`Health endpoint HTTP ${response.status}`);recordNimbusApiCall('Worker health','/api/health',response.status,performance.now()-started,error.message);throw error;}recordNimbusApiCall('Worker health','/api/health',response.status,performance.now()-started);return payload;})();
+    const healthPromise=(async()=>{const started=performance.now();let response;try{response=await fetch('/api/health',{cache:'no-store',signal:AbortSignal.timeout(7000)});}catch(error){recordNimbusApiCall('Worker health','/api/health',0,performance.now()-started,safeDiagnosticError(error));throw error;}const payload=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(payload?.message||`Health endpoint HTTP ${response.status}`);recordNimbusApiCall('Worker health','/api/health',response.status,performance.now()-started,error.message);throw error;}recordNimbusApiCall('Worker health','/api/health',response.status,performance.now()-started);window.__nimbusLastHealth=payload;return payload;})();
     const [cacheResult,cloudResult,storageResult,healthResult]=await Promise.allSettled([
-      readNimbusCacheDiagnostics(),requestNimbusCatalog('/status',{timeout:15000}),navigator.storage?.estimate?navigator.storage.estimate().then(async value=>({...value,persisted:await navigator.storage.persisted?.().catch(()=>null)})):Promise.resolve(null),healthPromise
+      diagnosticTimeout(readNimbusCacheDiagnostics(),6000,'IndexedDB diagnostics'),
+      diagnosticTimeout(requestNimbusCatalog('/status',{timeout:7000}),8000,'Cloud catalogue diagnostics'),
+      diagnosticTimeout(navigator.storage?.estimate?navigator.storage.estimate().then(async value=>({...value,persisted:await navigator.storage.persisted?.().catch(()=>null)})):Promise.resolve(null),4000,'Storage estimate'),
+      diagnosticTimeout(healthPromise,8000,'Worker health check')
     ]);
     const cache=cacheResult.status==='fulfilled'?cacheResult.value:null;
     const cloud=cloudResult.status==='fulfilled'?cloudResult.value:null;
@@ -3479,7 +3559,23 @@ async function copyNimbusDiagnostics(){
     if(button)button.textContent='Copied';const foot=document.getElementById('diagFoot');if(foot)foot.textContent='Diagnostic report copied. Paste it into your ChatGPT conversation.';
   }catch(error){const foot=document.getElementById('diagFoot');if(foot)foot.textContent=`Could not copy automatically: ${safeDiagnosticError(error)}. Select the report text and copy it manually.`;}
 }
-function openDrawer(){const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');backdrop.hidden=false;requestAnimationFrame(()=>backdrop.classList.add('open'));drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');$('#menuButton').setAttribute('aria-expanded','true');document.body.style.overflow='hidden';$('#drawerClose').focus();void refreshNimbusDiagnostics();}
+function openDrawer(){
+  const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');
+  backdrop.hidden=false;backdrop.classList.add('open');drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');
+  $('#menuButton').setAttribute('aria-expanded','true');document.body.style.overflow='hidden';$('#drawerClose').focus();
+  try{
+    if(!nimbusLastDiagnosticReport)nimbusLastDiagnosticReport=makeImmediateDiagnosticSnapshot();
+    $('#diagReport').textContent=nimbusLastDiagnosticReport||'Diagnostic report unavailable. Press Refresh to try again.';
+    $('#copyDiagnostics').disabled=!Boolean(nimbusLastDiagnosticReport);
+    renderDiagnosticsLive(true);
+    void refreshNimbusDiagnostics();
+  }catch(error){
+    const message=safeDiagnosticError(error);recordNimbusDiagnostic('drawer-diagnostics-open-error',message);
+    nimbusLastDiagnosticReport=`NIMBUS ANIME — DIAGNOSTIC REPORT\nGenerated: ${new Date().toISOString()}\nMenu opened, but diagnostics could not render: ${message}`;
+    $('#diagReport').textContent=nimbusLastDiagnosticReport;$('#copyDiagnostics').disabled=false;
+    $('#diagFoot').textContent=`Diagnostics error: ${message}`;
+  }
+}
 function closeDrawer(){const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.classList.remove('open');$('#menuButton').setAttribute('aria-expanded','false');document.body.style.overflow='';setTimeout(()=>{if(!drawer.classList.contains('open'))backdrop.hidden=true;},220);$('#menuButton').focus();}
 $('#menuButton').onclick=openDrawer;$('#drawerClose').onclick=closeDrawer;$('#drawerBackdrop').onclick=closeDrawer;$('#refreshDiagnostics').onclick=()=>refreshNimbusDiagnostics();$('#copyDiagnostics').onclick=()=>void copyNimbusDiagnostics();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#trailerModal').hidden){closeTrailerModal();return;}if($('#drawer').classList.contains('open'))closeDrawer();}});
@@ -3554,15 +3650,50 @@ $('#settingsBackupFile').addEventListener('change',async event=>{
 let nimbusLastLoadError='';
 let nimbusRunInProgress=false;
 let nimbusRunStartedAt=0;
+let nimbusRunGeneration=0;
+function releaseRecommendationUiLock(){
+  const grid=$('#grid'),button=$('#refreshAnime');
+  grid?.classList.remove('is-refreshing');grid?.removeAttribute('aria-busy');
+  if(button){button.disabled=false;button.setAttribute('aria-busy','false');}
+}
 function recoverStalledNimbusRun(reason='resume'){
   if(document.hidden||!nimbusRunInProgress)return false;
   const lastActivity=Math.max(Number(window.__nimbusLastActivityAt)||0,Number(nimbusRunStartedAt)||0);
   if(!lastActivity||Date.now()-lastActivity<180000)return false;
-  recordNimbusDiagnostic('stalled-run-recovery',`Reloading a stalled recommendation run after Safari restored the page (${reason}).`);
-  window.location.reload();
+  recordNimbusDiagnostic('stalled-run-recovery',`Soft-restarting a stalled recommendation run after Safari restored the page (${reason}).`);
+  // Invalidate all callbacks from the stalled run; do not reload the page or lose the UI.
+  nimbusRunGeneration++;
+  nimbusRunInProgress=false;
+  batchFillGeneration++;
+  candidateWarmupGeneration++;
+  candidateWarmupTarget=0;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();
+  candidateWarmupRestartRequested=false;batchFillRequested=false;
+  releaseRecommendationUiLock();
+  NP.fail('search',new Error('The previous recommendation run was interrupted and will be restarted.'));
+  setTimeout(()=>{if(!document.hidden&&!nimbusRunInProgress)run(true);},120);
   return true;
 }
-const run=(isRefresh=false)=>{if(nimbusRunInProgress)return; nimbusRunInProgress=true;nimbusRunStartedAt=Date.now();window.__nimbusLastActivityAt=nimbusRunStartedAt; const newUser=currentUser();const refreshButton=$('#refreshAnime');if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}categoryStates=loadFilterStates();formatStates=loadFormatStates(newUser);minReleaseYear=loadMinReleaseYear();syncReleaseYearControl();renderFilterChips();renderDrawer();nimbusLastLoadError='';$('#msg').textContent=isRefresh?'Refreshing recommendations…':'Starting…';$('#grid').classList.add('is-refreshing');$('#grid').setAttribute('aria-busy','true');load($('#user').value.trim(), isRefresh).catch(e=>{nimbusLastLoadError=e?.message||'Nimbus loading failed';recordNimbusDiagnostic('recommendation-load-error',nimbusLastLoadError);NP.fail('search',e);$('#msg').textContent='Error: '+nimbusLastLoadError;$('#grid').classList.remove('is-refreshing');$('#grid').removeAttribute('aria-busy');renderDrawer();}).finally(()=>{nimbusRunInProgress=false;if(refreshButton){refreshButton.disabled=false;refreshButton.setAttribute('aria-busy','false');}});};
+const run=(isRefresh=false)=>{
+  if(nimbusRunInProgress)return;
+  const runToken=++nimbusRunGeneration;
+  nimbusRunInProgress=true;nimbusRunStartedAt=Date.now();window.__nimbusLastActivityAt=nimbusRunStartedAt;
+  const newUser=currentUser(),refreshButton=$('#refreshAnime');
+  if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}
+  try{localStorage.setItem(USER_STORAGE_KEY,$('#user').value.trim()||'JEKY06');saveLocalSettingsMirror();}catch{}
+  categoryStates=loadFilterStates();formatStates=loadFormatStates(newUser);minReleaseYear=loadMinReleaseYear();
+  syncReleaseYearControl();renderFilterChips();renderDrawer();nimbusLastLoadError='';
+  $('#msg').textContent=isRefresh?'Refreshing recommendations…':'Starting…';
+  $('#grid').classList.add('is-refreshing');$('#grid').setAttribute('aria-busy','true');
+  load($('#user').value.trim(),isRefresh,runToken).catch(error=>{
+    if(runToken!==nimbusRunGeneration)return;
+    nimbusLastLoadError=error?.message||'Nimbus loading failed';
+    recordNimbusDiagnostic('recommendation-load-error',nimbusLastLoadError);NP.fail('search',error);
+    $('#msg').textContent='Error: '+nimbusLastLoadError;releaseRecommendationUiLock();renderDrawer();
+  }).finally(()=>{
+    if(runToken!==nimbusRunGeneration)return;
+    nimbusRunInProgress=false;releaseRecommendationUiLock();
+  });
+};
 window.__nimbusRun=run;
 $('#user').addEventListener('change',()=>{try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}});
 $('#form').onsubmit=e=>{e.preventDefault();run();};

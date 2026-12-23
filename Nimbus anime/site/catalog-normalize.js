@@ -222,7 +222,7 @@
     const excluded = Array.isArray(m?._serverExcludedCategories) && m._serverExcludedCategories.includes(key);
     const resolved = Array.isArray(m?._serverResolvedCategories) && m._serverResolvedCategories.includes(key);
     if (state === 'include' && matched) return true;
-    if (state === 'exclude' && excluded) return true;
+    if (state === 'exclude' && (matched || excluded)) return true;
     if (resolved) return false;
     const names = [ ...(m?.genres || []), ...(m?.tags || []), ...(m?.demographics || []) ]
       .map(item => String(typeof item === 'string' ? item : item?.name || item?.title || '').trim().toLowerCase()).filter(Boolean);
