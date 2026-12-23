@@ -38,7 +38,9 @@ assert.match(html, /const retryAt=Math\.min\(\.\.\.retryable\.map\(item=>Math\.m
 assert.match(html, /\.finally\(\(\)=>\{if\(timer\)clearTimeout\(timer\);\}\)/, 'diagnostic timeout timers are cleared when requests settle');
 
 assert.match(html, /makeImmediateDiagnosticSnapshot/, 'diagnostics display a copyable local snapshot before remote checks finish');
-assert.match(html, /Soft-restarting a stalled recommendation run/, 'stalled recommendations recover without reloading the document');
+assert.match(html, /The previous recommendation run was interrupted\. Press Refresh Anime to start it again\./, 'stalled recommendations require an explicit user refresh');
+assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!document\.hidden&&!nimbusRunInProgress\)run\(true\);\},120\)/, 'stalled recovery never automatically reruns recommendations');
+assert.doesNotMatch(html, /window\.__nimbusRun\(true\)/, 'resume and BFCache handlers never auto-run recommendations');
 assert.match(html, /load\(\$\('#user'\)\.value\.trim\(\),isRefresh,runToken\)/, 'run generation tokens prevent old requests from overwriting a resumed page');
 assert.match(html, /Cloud catalogue: not checked yet/, 'diagnostic panel always shows a cloud status placeholder');
 assert.match(html, /border-top:12px solid #8b78d3/, 'release-year callout is a filled marker connected to the range thumb');
@@ -46,7 +48,7 @@ assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,
 assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 95/);
+assert.match(html, /Number\(payload\?\.version\) !== 96/);
 assert.match(html, /requestNimbusCatalog/);
 assert.match(html, /NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY/);
 assert.match(html, /nimbusNextUtcQuotaReset/);
@@ -91,7 +93,8 @@ assert.doesNotMatch(html, /objectStore\('malAnimeDetails'\)\.getAll\(\)/, 'refre
 assert.match(html, /store\.get\(key\)/, 'detail hydration uses bounded ID-keyed IndexedDB reads');
 assert.match(html, /items\.slice\(0,RECOMMENDATION_METADATA_WARMUP_BATCH\)/, 'only a small candidate window is hydrated from detail cache');
 assert.match(html, /function queueFilterRefresh\(\)/, 'rapid filter taps are debounced into one recommendation refill');
-assert.match(html, /grid\.replaceChildren\(fragment\)/, 'card lists are attached in one DOM batch');
+assert.match(html, /existingById=new Map\(\[\.\.\.grid\.querySelectorAll\(/, 'card rendering reuses existing keyed DOM nodes');
+assert.match(html, /grid\.insertBefore\(node,current\)/, 'card reconciliation only moves nodes when the desired order changes');
 assert.match(html, /\$\('#grid'\)\.classList\.add\('is-refreshing'\)/, 'refresh keeps the previous recommendations visible while recalculating');
 assert.match(html, /recoverStalledNimbusRun/, 'Safari restoration detects and recovers a stale in-flight run');
 assert.match(html, /stats\.checked%48===0/, 'candidate scan throttles progress writes while still yielding to the browser');
@@ -194,7 +197,7 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '95.0.0');
+assert.equal(packageJson.version, '96.0.0');
 assert.equal(wranglerConfig.name, 'nimbus', 'match the Cloudflare Workers Builds target name and workers.dev hostname');
 assert.equal(wranglerConfig.durable_objects.bindings[0].name, 'NIMBUS_CATALOG', 'keep the production catalogue binding');
 assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore', 'keep the existing SQLite Durable Object class');
@@ -513,7 +516,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 95);
+  assert.equal(payload.version, 96);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -898,12 +901,20 @@ assert.match(html, /drawer-backdrop\{[^}]*pointer-events:none/, 'closed backdrop
 assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render fallback content on errors');
 
 const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '95\.0\.0'/);
-assert.match(htmlSource, /version\) !== 95/);
+assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '96\.0\.0'/);
+assert.match(htmlSource, /version\) !== 96/);
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /Supplementary recommendation/);
 assert.match(htmlSource, /source-neural/);
 assert.match(htmlSource, /year-range-wrap/);
 assert.match(htmlSource, /genre-pill:not\(\.format-match-pill\):not\(\.year-pill\)/);
 
-console.log('Nimbus 95 smoke tests passed.');
+assert.match(html, /np\.is-complete \.np-fill\{background:linear-gradient\(90deg,#238f63,#59d18c\)/, 'the completed recommendation progress bar turns green');
+assert.match(html, /classList\.toggle\('is-complete',known&&pct>=100\)/, 'progress turns green when the live task reaches 100 percent');
+assert.match(html, /existingById=new Map\(\[\.\.\.grid\.querySelectorAll\(/, 'render reuses keyed recommendation card nodes');
+assert.match(html, /grid\.insertBefore\(node,current\)/, 'card reconciliation preserves existing DOM nodes rather than replacing the entire grid');
+assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not wholesale replace cards and reset hover state');
+assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
+assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
+assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
+console.log('Nimbus 96 smoke tests passed.');

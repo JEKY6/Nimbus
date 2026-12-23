@@ -403,7 +403,10 @@ body::before{
 .np{margin:12px 0 4px}.np[hidden]{display:none}
 .np-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:13px}.np-head #npLabel{font-size:14px;font-weight:650;color:var(--fg)}.np-head #npPct{font-size:13px;font-weight:650;color:var(--blue);font-variant-numeric:tabular-nums}.np-detail{margin-top:6px;min-height:18px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}.np:not([hidden])+#msg{display:none}
 .np-track{height:8px;border-radius:99px;background:#252a3d;overflow:hidden}
-.np-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--hot),var(--blue));transition:width .25s ease}
+.np-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--hot),var(--blue));transition:width .25s ease,background .25s ease,box-shadow .25s ease}
+.np.is-complete .np-fill{background:linear-gradient(90deg,#238f63,#59d18c);box-shadow:0 0 14px #45c78635}
+.np.is-complete .np-head #npLabel{color:#c3f4d7}
+.np.is-complete .np-head #npPct{color:#59d18c}
 .np.indeterminate .np-fill{width:35%;transition:none;animation:npslide 1.3s ease-in-out infinite}
 @keyframes npslide{0%{margin-left:-35%}100%{margin-left:100%}}
 @media (prefers-reduced-motion:reduce){.np.indeterminate .np-fill{animation:none;width:100%;opacity:.45}}
@@ -622,7 +625,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '95.0.0';
+const NIMBUS_BUILD_VERSION = '96.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -653,6 +656,7 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
     const now=Date.now(),previous=this.tasks.get(key),value=Number(fraction);
     window.__nimbusLastActivityAt=now;
     if(key==='search'||key==='fill')this.recommendationStarted=true;
+    if(key==='search'||key==='fill')document.getElementById('nimbusProgress')?.classList.remove('is-complete');
     this.tasks.set(key,{label,fraction:value,detail,at:performance.now(),startedAt:previous?.startedAt||now,updatedAt:now});
     this.history.set(key,{status:'running',label,startedAt:previous?.startedAt||now,updatedAt:now,detail,error:'',fraction:value});
     this.render();
@@ -661,6 +665,7 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
     const task=this.tasks.get(key),now=Date.now();
     window.__nimbusLastActivityAt=now;
     if(key==='search'||key==='fill'||key==='recommendations')this.recommendationStarted=true;
+    if(key==='search'||key==='fill'||key==='recommendations')document.getElementById('nimbusProgress')?.classList.remove('is-complete');
     this.tasks.delete(key);
     this.history.set(key,{status:'error',label:task?.label||key,startedAt:task?.startedAt||now,completedAt:now,updatedAt:now,detail:task?.detail||'',fraction:task?.fraction??0,error:String(error?.message||error||'Unknown error').slice(0,500)});
     this.render();
@@ -682,6 +687,7 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
       box.hidden=false;box.classList.remove('indeterminate');
       const failed=previous?.status==='error';
       const pct=failed?Math.round(15+85*Math.max(0,Math.min(1,Number(previous?.fraction)||0))):100;
+      box.classList.toggle('is-complete',!failed&&pct>=100);
       document.getElementById('npFill').style.width=pct+'%';
       document.getElementById('npLabel').textContent=failed?'Recommendation process needs attention':'Recommendations ready';
       document.getElementById('npPct').textContent=pct+' %';
@@ -694,7 +700,7 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
     const known=Number.isFinite(task.fraction);
     const [from,to]=this.ranges[key]||[0,1];
     const pct=known?Math.round((from+(to-from)*Math.max(0,Math.min(1,task.fraction)))*100):0;
-    box.hidden=false;box.classList.toggle('indeterminate',!known);
+    box.hidden=false;box.classList.toggle('indeterminate',!known);box.classList.toggle('is-complete',known&&pct>=100);
     document.getElementById('npFill').style.width=known?pct+'%':'';
     document.getElementById('npLabel').textContent=task.label;
     document.getElementById('npPct').textContent=known?pct+' %':'';
@@ -751,6 +757,7 @@ function requestNimbusResume(reason='visible'){
       // Recover only a small window of interrupted records on resume. Walking the
       // entire catalogue with IndexedDB reads here could freeze Safari on focus.
       let recovered=0;
+      const recoveredItems=[];
       const recoverableItems=[...batchFillPendingIds.values()].map(entry=>entry.item);
       for(const item of recoverableItems){
         const id=Number(item?.m?.idMal);if(!Number.isSafeInteger(id)||id<=0)continue;
@@ -767,16 +774,19 @@ function requestNimbusResume(reason='visible'){
           if(cached?._malPageMetadataTransient){cached._malPageMetadataRetryAt=0;await malCachePut('malAnimeDetails',id,cached);}
         }
         delete item._warmupError;
+        recoveredItems.push(item);
         if(++recovered>=48)break;
       }
-      if(candidateWarmupPromise)candidateWarmupRestartRequested=true;
-      else void warmRecommendationMetadata(candidateWarmupItems,Math.max(RECOMMENDATION_METADATA_WARMUP_BATCH,candidateWarmupTarget||0));
-      if(!batchFillPromise&&recovered)void scheduleVisibleBatchFill();
+      // Do not restart the metadata queue merely because the tab regained focus.
+      // Retry only records that were actually pending when Safari suspended work.
+      if(recoveredItems.length){
+        if(candidateWarmupPromise)candidateWarmupRestartRequested=true;
+        else void warmRecommendationMetadata(recoveredItems,recoveredItems.length);
+        if(!batchFillPromise)void scheduleVisibleBatchFill();
+      }
     }
-    if(typeof nimbusLastLoadError!=='undefined'&&nimbusLastLoadError&&!results.length&&Date.now()-Number(window.__nimbusLastResumeRetry||0)>30000){
-      window.__nimbusLastResumeRetry=Date.now();
-      if(typeof window.__nimbusRun==='function')window.__nimbusRun(true);
-    }
+    // A failed/empty recommendation run is never relaunched automatically on focus or resume.
+    // The user controls a new recommendation run with the Refresh Anime button.
   })().catch(error=>console.warn(`Nimbus could not resume background work (${reason}).`,error))
     .finally(()=>{nimbusResumeTask=null;});
 }
@@ -809,7 +819,7 @@ window.addEventListener('pageshow',event=>{
     NP.render();
     if(typeof results!=='undefined'&&results.length&&currentBatchIds.length&&!document.getElementById('grid')?.children.length)render();
     if(event.persisted)recoverStalledNimbusRun('pageshow');
-    if(event.persisted&&typeof results!=='undefined'&&!results.length&&typeof window.__nimbusRun==='function'&&!nimbusRunInProgress){window.__nimbusRun(true);}
+    // Restoring a discarded page must not silently launch a new recommendation scan.
   }catch(error){recordNimbusDiagnostic('pageshow-restore-error',error?.message||error);}
   requestNimbusResume('pageshow');
 });
@@ -1029,11 +1039,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 95) {
-    throw new Error('Nimbus 95 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 96) {
+    throw new Error('Nimbus 96 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 95 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 96 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -2498,6 +2508,9 @@ function evaluateReadyCandidate(item,currentIds,stats){
   const id=Number(item?.m?.idMal);
   if(!Number.isSafeInteger(id)||id<=0)return false;
   const m=item.m;
+  // The hidden list can change while detail requests are in flight. Re-read it at
+  // the moment a candidate is accepted, so a newly hidden title never occupies a slot.
+  if(dismissed().has(id)){stats.dismissed++;return false;}
   if(!isEligibleCatalogAnime(m)||!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){
     stats.filtered++;return false;
   }
@@ -3145,20 +3158,32 @@ function render() {
     .filter(item => {const m=item.m;return !hidden.has(Number(m.idMal)) && matchesSelectedCategories(m) && formatMatches(m) && releaseYearMatches(m);});
   const grid=$('#grid');
   grid.classList.remove('is-refreshing');grid.removeAttribute('aria-busy');
-  const fragment=document.createDocumentFragment();
+  const existingById=new Map([...grid.querySelectorAll('.recommendation-wrap[data-anime-id]')].map(node=>[Number(node.dataset.animeId),node]));
+  const desiredNodes=[];
   if(!show.length) {
-    const empty=document.createElement('div'); empty.className='empty';
+    let empty=grid.querySelector('.empty');
+    if(!empty){empty=document.createElement('div');empty.className='empty';}
     if(batchFillLastError) empty.textContent='Nimbus prepared recommendations, but MyAnimeList details could not be loaded. See the status message above.';
     else if(batchFillStats.themeMetadataMissing>0) empty.textContent='MyAnimeList theme metadata is incomplete. Nimbus cannot conclude that there are no matches yet; it will retry the missing data.';
     else if(batchFillStats.checked>0 && batchFillStats.metadataMissing===batchFillStats.checked) empty.textContent='MyAnimeList did not return details for the ranked candidates. Check the public catalogue connection.';
     else if(batchFillStats.checked>0 && batchFillStats.filtered+batchFillStats.metadataMissing===batchFillStats.checked) empty.textContent='No ranked anime passed the current filters. Clear filters or lower the release-year limit.';
     else if(results.length) empty.textContent='No anime to display in this batch. Press Refresh Anime for more recommendations.';
     else empty.textContent='There are no recommendations yet.';
-    fragment.append(empty);
+    desiredNodes.push(empty);
   }
   for(const item of show) {
     const {m}=item;
+    const id=Number(m.idMal);
+    const signature=JSON.stringify([
+      animeDisplayTitle(m),m.coverImage?.large||'',m.averageScore||0,m.format||'',m.startDate?.year||0,
+      m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
+      item.recommendationTier||'',item.recommendationSource||m._recommendationSource||'',
+      m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
+    ]);
+    const existing=existingById.get(id);
+    if(existing&&existing.dataset.renderSignature===signature){desiredNodes.push(existing);existingById.delete(id);continue;}
     const recommendation=document.createElement('div'); recommendation.className='recommendation-wrap';
+    recommendation.dataset.animeId=String(id);recommendation.dataset.renderSignature=signature;
     const card=document.createElement('article'); card.className='card';
     const dismissBtn=document.createElement('button'); dismissBtn.type='button'; dismissBtn.className='dismiss'; dismissBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>'; dismissBtn.title='Not Interested'; dismissBtn.setAttribute('aria-label','Not Interested');
     dismissBtn.onclick=async()=>{
@@ -3170,17 +3195,23 @@ function render() {
       try {
         const family=await fetchMALAnimeFranchise(Number(m.idMal));
         saveHiddenAnime(m, family.ids);
-        render(); renderDrawer();
+        render();
+        // Removing a title from the visible grid must also remove it from the
+        // 50-slot batch and scan further candidates to replace the empty slot(s).
+        await refreshCurrentBatchForFilters();
+        renderDrawer();
         const count=family.ids.length;
         $('#msg').textContent=count>1
-          ? `Hidden ${count} connected titles, including ${title}.`
-          : `Hidden ${title}. MAL has no linked anime for this title.`;
+          ? `Hidden ${count} connected titles, including ${title}. Showing ${currentBatchIds.length} recommendations.`
+          : `Hidden ${title}. Showing ${currentBatchIds.length} recommendations.`;
       } catch(error) {
         // Never pretend that the whole franchise was hidden if MAL did not
         // provide the complete relation graph; retain the exact-title action.
         saveHiddenAnime(m, [Number(m.idMal)]);
-        render(); renderDrawer();
-        $('#msg').textContent=`Hidden ${title} only. Could not load its related anime from MAL.`;
+        render();
+        await refreshCurrentBatchForFilters();
+        renderDrawer();
+        $('#msg').textContent=`Hidden ${title} only. Could not load its related anime from MAL. Showing ${currentBatchIds.length} recommendations.`;
         console.warn('Nimbus franchise hide could not load MAL relations:', error?.message || error);
       }
     };
@@ -3237,9 +3268,16 @@ function render() {
     detailBtn.setAttribute('aria-controls',desc.id);
     detailBtn.onclick=()=>{desc.hidden=!desc.hidden;detailBtn.title=desc.hidden?'Show description':'Hide description';detailBtn.setAttribute('aria-label',detailBtn.title);detailBtn.setAttribute('aria-expanded',String(!desc.hidden));};
     watchBtn.onclick=()=>togglePlan(m,watchBtn);
-    actions.append(malLink,detailBtn,watchBtn,dismissBtn);info.append(cardhead,genres,actions);card.append(coverButton,info);recommendation.append(card,desc);fragment.append(recommendation);
+    actions.append(malLink,detailBtn,watchBtn,dismissBtn);info.append(cardhead,genres,actions);card.append(coverButton,info);recommendation.append(card,desc);desiredNodes.push(recommendation);
   }
-  grid.replaceChildren(fragment);
+  // Keep unchanged card DOM nodes mounted. Replacing the whole grid on each
+  // progress/fill update discarded :hover and caused visible flashing in Safari.
+  const desiredSet=new Set(desiredNodes);
+  for(const child of [...grid.children])if(!desiredSet.has(child))child.remove();
+  for(let index=0;index<desiredNodes.length;index++){
+    const node=desiredNodes[index],current=grid.children[index]||null;
+    if(current!==node)grid.insertBefore(node,current);
+  }
   if(!recommendationScanInProgress && results.length && show.length && !$('#msg').textContent.startsWith('Showing ') && !$('#msg').textContent.startsWith('You have reached ') && !$('#msg').textContent.startsWith('No unseen ') && !$('#msg').textContent.startsWith('Hiding ')) $('#msg').textContent='';
 }
 function renderDrawer() {
@@ -3273,7 +3311,7 @@ function renderDrawer() {
     if(familyCount>1){const meta=document.createElement('div');meta.className='hidden-link';meta.textContent=`Series · ${familyCount} titles hidden`;info.append(name,meta);}
     const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';
     info.append(link);
-    const restore=document.createElement('button');restore.type='button';restore.className='restore-one';restore.textContent='Restore';restore.onclick=()=>{saveDismissed(dismissedEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();};
+    const restore=document.createElement('button');restore.type='button';restore.className='restore-one';restore.textContent='Restore';restore.onclick=async()=>{saveDismissed(dismissedEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
     row.append(img,info,restore);list.append(row);
   }
 }
@@ -3580,7 +3618,7 @@ function closeDrawer(){const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');d
 $('#menuButton').onclick=openDrawer;$('#drawerClose').onclick=closeDrawer;$('#drawerBackdrop').onclick=closeDrawer;$('#refreshDiagnostics').onclick=()=>refreshNimbusDiagnostics();$('#copyDiagnostics').onclick=()=>void copyNimbusDiagnostics();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#trailerModal').hidden){closeTrailerModal();return;}if($('#drawer').classList.contains('open'))closeDrawer();}});
 $('#trailerClose').onclick=closeTrailerModal;$('#trailerBackdrop').onclick=closeTrailerModal;
-$('#restoreAll').onclick=()=>{saveDismissed([]);render();renderDrawer();};
+$('#restoreAll').onclick=async()=>{saveDismissed([]);render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
 $('#clearFilters').onclick=()=>{categoryStates=makeDefaultCategoryStates();formatStates=makeDefaultFormatStates();minReleaseYear=DEFAULT_MIN_RELEASE_YEAR;saveFilterStates();try{localStorage.setItem(filterDefaultsKey(currentUser()),String(DEFAULT_EXCLUSIONS_VERSION));localStorage.setItem(formatDefaultsKey(currentUser()),String(DEFAULT_FORMATS_VERSION));localStorage.setItem(releaseYearKey(currentUser()),String(minReleaseYear));}catch{}saveLocalSettingsMirror();syncReleaseYearControl();renderFilterChips();refreshCurrentBatchForFilters();};
 function validateBackupSetting(key, value) {
   if (!isNimbusSettingsKey(key) || typeof value !== 'string' || value.length > 2000000) return false;
@@ -3660,7 +3698,7 @@ function recoverStalledNimbusRun(reason='resume'){
   if(document.hidden||!nimbusRunInProgress)return false;
   const lastActivity=Math.max(Number(window.__nimbusLastActivityAt)||0,Number(nimbusRunStartedAt)||0);
   if(!lastActivity||Date.now()-lastActivity<180000)return false;
-  recordNimbusDiagnostic('stalled-run-recovery',`Soft-restarting a stalled recommendation run after Safari restored the page (${reason}).`);
+  recordNimbusDiagnostic('stalled-run-recovery',`Stopped a stalled recommendation run after Safari restored the page (${reason}); waiting for the user to refresh.`);
   // Invalidate all callbacks from the stalled run; do not reload the page or lose the UI.
   nimbusRunGeneration++;
   nimbusRunInProgress=false;
@@ -3669,8 +3707,12 @@ function recoverStalledNimbusRun(reason='resume'){
   candidateWarmupTarget=0;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();
   candidateWarmupRestartRequested=false;batchFillRequested=false;
   releaseRecommendationUiLock();
-  NP.fail('search',new Error('The previous recommendation run was interrupted and will be restarted.'));
-  setTimeout(()=>{if(!document.hidden&&!nimbusRunInProgress)run(true);},120);
+  recommendationScanInProgress=false;
+  const message='The previous recommendation run was interrupted. Press Refresh Anime to start it again.';
+  nimbusLastLoadError=message;
+  NP.fail('search',new Error(message));
+  if(NP.tasks.has('fill'))NP.fail('fill',new Error(message));
+  $('#msg').textContent=message;
   return true;
 }
 const run=(isRefresh=false)=>{
