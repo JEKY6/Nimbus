@@ -625,7 +625,7 @@ body::before{
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '96.0.0';
+const NIMBUS_BUILD_VERSION = '97.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -1039,11 +1039,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(10000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 96) {
-    throw new Error('Nimbus 96 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 97) {
+    throw new Error('Nimbus 97 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 96 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 97 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -2340,14 +2340,14 @@ async function loadMALGenreMembership(option){
   const id=Number(option?.id);
   if(!Number.isSafeInteger(id)||id<=0)throw new Error('The selected MAL category has no valid taxonomy ID.');
   // v2 could loop forever: the Worker silently clamped page >20 to page 20.
-  // v4 indexes every active positive/negative filter and covers up to 10k candidates.
-  const cacheKey=`genre-membership-v4:${id}`;
+  // v5 rebuilds every category index because earlier versions could stop on a short page.
+  const cacheKey=`genre-membership-v5:${id}`;
   const cached=await malCacheGet('malCatalog',cacheKey);
-  if(cached?.version===4&&Array.isArray(cached.ids)&&(cached.complete||cached.capped))return cached;
+  if(cached?.version===5&&Array.isArray(cached.ids)&&(cached.complete||cached.capped))return cached;
   const ids=new Set((Array.isArray(cached?.ids)?cached.ids:[]).map(Number).filter(value=>Number.isSafeInteger(value)&&value>0));
   let complete=false,capped=false,pages=Number(cached?.pages)||0;
   const MAX_CATEGORY_PAGES=200; // Up to 10,000 MAL category entries, covering the catalogue target.
-  const persist=async()=>malCachePut('malCatalog',cacheKey,{version:4,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped});
+  const persist=async()=>malCachePut('malCatalog',cacheKey,{version:5,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped});
   const pageProgress=Math.min(0.99,pages/MAX_CATEGORY_PAGES);
   const pageDetail=`${String(option.value||'Category')} · ${ids.size.toLocaleString()} titles indexed · page ${pages}/${MAX_CATEGORY_PAGES}`;
   NP.update('taxonomy','Indexing MAL filter matches',pageProgress,pageDetail);
@@ -2359,9 +2359,16 @@ async function loadMALGenreMembership(option){
     for(let page=pages+1;page<=MAX_CATEGORY_PAGES;page++){
       const payload=await requestMALCatalog(`/genre/${id}?name=${encodeURIComponent(option.value||'Anime')}&page=${page}`,{retries:1});
       const rows=collectMALAnimeRows(payload);
+      // MAL can return short non-final pages (or Nimbus can parse only part of a
+      // page after a markup change). Never infer end-of-list from a row threshold.
+      // An empty page is terminal only when the Worker confirms that it received
+      // a real MAL genre page and no later page link exists.
+      if(!rows.length&&(payload?.pageValid!==true||payload?.hasNextPage===true)){
+        throw new Error(`MyAnimeList returned an empty, unrecognised, or incomplete ${String(option.value||'category')} page ${page}; the index remains incomplete and will retry.`);
+      }
       for(const row of rows){const animeId=Number(row?.id??row?.mal_id??row?.node?.id);if(Number.isSafeInteger(animeId)&&animeId>0)ids.add(animeId);}
       pages=page;
-      if(rows.length<45){complete=true;await persist();break;}
+      if(rows.length===0){complete=true;await persist();break;}
       if(page%5===0){
         await persist();
         const pageProgress=Math.min(0.99,pages/MAX_CATEGORY_PAGES);
@@ -2384,7 +2391,7 @@ async function loadMALGenreMembership(option){
     await persist().catch(()=>{});
     throw error;
   }
-  const result={version:4,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped};
+  const result={version:5,genreId:id,name:String(option.value||''),ids:[...ids],complete,capped,pages,updatedAt:Date.now(),truncated:capped};
   await malCachePut('malCatalog',cacheKey,result);
   NP.update('taxonomy','MAL filter index ready',1,`${ids.size.toLocaleString()} titles indexed${capped?' · maximum page range reached':''}`);
   return result;

@@ -48,7 +48,7 @@ assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,
 assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
 // Browser and release configuration.
-assert.match(html, /Number\(payload\?\.version\) !== 96/);
+assert.match(html, /Number\(payload\?\.version\) !== 97/);
 assert.match(html, /requestNimbusCatalog/);
 assert.match(html, /NIMBUS_CATALOG_QUOTA_COOLDOWN_KEY/);
 assert.match(html, /nimbusNextUtcQuotaReset/);
@@ -149,9 +149,13 @@ assert.match(html, /fallbackMatched/);
 assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',symbol:'\+'/ , 'fallback cards show a small supplementary-source marker without a separate section');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
 assert.match(localFilterFn, /loadMALGenreMembership/);
-assert.match(html, /genre-membership-v4:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
-assert.match(html, /cached\?\.version===4/, 'only shared v4 indexes can satisfy active positive and negative theme filters');
+assert.match(html, /genre-membership-v5:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
+assert.match(html, /cached\?\.version===5/, 'only rebuilt v5 indexes can satisfy active positive and negative theme filters');
 assert.match(html, /MAX_CATEGORY_PAGES=200/, 'the cached category index covers the full 10k catalogue target and stops at a hard cap');
+assert.doesNotMatch(html, /if\(rows\.length<45\)/, 'short non-empty MAL pages must not terminate category pagination');
+assert.match(html, /if\(rows\.length===0\)\{complete=true/, 'only an empty MAL category page can complete a membership index');
+assert.match(html, /payload\?\.pageValid!==true\|\|payload\?\.hasNextPage===true/, 'an empty parse is not accepted unless the Worker confirms a real terminal MAL genre page');
+assert.match(workerSource, /pageValid = data\.length > 0 \\|\| \(hasMALTitle && genrePath\.test\(html\)\)/, 'the Worker distinguishes a genuine empty genre page from an unrecognised response');
 assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('page'\)\) \|\| 1\)/, 'the Worker page limit matches the frontend category index limit');
 // The Worker must preserve page numbers above the old page-20 clamp.
 {
@@ -168,6 +172,34 @@ assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('pag
     const payload = await response.json();
     assert.equal(payload.page, 21);
     assert.equal(requestedGenrePage, 21, 'MAL genre page 21 must not be clamped back to page 20');
+
+    globalThis.fetch = async () => new Response(
+      '<html><head><title>Anime Genre - MyAnimeList.net</title><link rel="canonical" href="https://myanimelist.net/anime/genre/23/Action" /></head><body>No anime entries</body></html>',
+      { status: 200, headers: { 'Content-Type': 'text/html' } }
+    );
+    const emptyValidResponse = await worker.fetch(new Request('https://nimbus.workers.dev/api/mal-catalog/genre/23?name=Action&page=99'), {});
+    const emptyValidPayload = await emptyValidResponse.json();
+    assert.equal(emptyValidPayload.data.length, 0);
+    assert.equal(emptyValidPayload.pageValid, true, 'a real empty MAL genre page is an explicit end-of-list signal');
+    assert.equal(emptyValidPayload.hasNextPage, false, 'a real terminal genre page has no later page link');
+
+    globalThis.fetch = async () => new Response(
+      '<html><head><title>Anime Genre - MyAnimeList.net</title><link rel="canonical" href="https://myanimelist.net/anime/genre/23/Action" /></head><body><a href="?page=101">Next</a></body></html>',
+      { status: 200, headers: { 'Content-Type': 'text/html' } }
+    );
+    const nextPageResponse = await worker.fetch(new Request('https://nimbus.workers.dev/api/mal-catalog/genre/23?name=Action&page=100'), {});
+    const nextPagePayload = await nextPageResponse.json();
+    assert.equal(nextPagePayload.pageValid, true);
+    assert.equal(nextPagePayload.hasNextPage, true, 'an empty parse with a later page link must not be treated as the end of the category');
+
+    globalThis.fetch = async () => new Response(
+      '<html><head><title>Access Denied</title></head><body>Request blocked</body></html>',
+      { status: 200, headers: { 'Content-Type': 'text/html' } }
+    );
+    const invalidResponse = await worker.fetch(new Request('https://nimbus.workers.dev/api/mal-catalog/genre/23?name=Action&page=100'), {});
+    const invalidPayload = await invalidResponse.json();
+    assert.equal(invalidPayload.data.length, 0);
+    assert.equal(invalidPayload.pageValid, false, 'a challenge or unrecognised page must not be cached as a completed category index');
   } finally { globalThis.fetch = originalFetch; }
 }
 assert.match(html, /if\(page===MAX_CATEGORY_PAGES\)\{[\s\S]*?capped=true/, 'the category index has an explicit terminal cap and cannot loop forever');
@@ -197,7 +229,7 @@ assert.match(workerSource, /function parseMALVideoPage/);
 assert.match(workerSource, /TENRAI_API_ORIGIN = 'https:\/\/api\.tenrai\.org\/v1'/);
 assert.match(workerSource, /async function handleAnimeTrailers/);
 assert.match(workerSource, /requestJson\(\`\/anime\/\$\{id\}\/full\`\)/, 'Tenrai full-record trailer fallback is tried when video collection is empty or fails');
-assert.equal(packageJson.version, '96.0.0');
+assert.equal(packageJson.version, '97.0.0');
 assert.equal(wranglerConfig.name, 'nimbus', 'match the Cloudflare Workers Builds target name and workers.dev hostname');
 assert.equal(wranglerConfig.durable_objects.bindings[0].name, 'NIMBUS_CATALOG', 'keep the production catalogue binding');
 assert.equal(wranglerConfig.durable_objects.bindings[0].class_name, 'NimbusCatalogStore', 'keep the existing SQLite Durable Object class');
@@ -516,7 +548,7 @@ try {
   let response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), env);
   assert.equal(response.status, 200);
   let payload = await response.json();
-  assert.equal(payload.version, 96);
+  assert.equal(payload.version, 97);
   assert.equal(payload.malApiConfigured, true);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
@@ -901,8 +933,8 @@ assert.match(html, /drawer-backdrop\{[^}]*pointer-events:none/, 'closed backdrop
 assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render fallback content on errors');
 
 const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '96\.0\.0'/);
-assert.match(htmlSource, /version\) !== 96/);
+assert.match(htmlSource, /NIMBUS_BUILD_VERSION = '97\.0\.0'/);
+assert.match(htmlSource, /version\) !== 97/);
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /Supplementary recommendation/);
 assert.match(htmlSource, /source-neural/);
@@ -917,4 +949,4 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 96 smoke tests passed.');
+console.log('Nimbus 97 smoke tests passed.');

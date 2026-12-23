@@ -1,15 +1,15 @@
-// Nimbus Anime 96 — Cloudflare Worker.
+// Nimbus Anime 97 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-96';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-97';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/96.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/97.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -91,6 +91,23 @@ function parseMALGenrePageHtml(html) {
     output.set(id, existing);
   }
   return [...output.values()];
+}
+function hasMALGenreNextPage(html, genreId, currentPage) {
+  const source = String(html || '');
+  const anchorRe = /<a\b([^>]*)>/gi;
+  let match;
+  while ((match = anchorRe.exec(source))) {
+    const attributes = match[1] || '';
+    const hrefMatch = attributes.match(/href\s*=\s*([\"'])(.*?)\1/i);
+    if (!hrefMatch) continue;
+    try {
+      const target = new URL(hrefMatch[2], `${MAL_SITE_ORIGIN}/anime/genre/${genreId}/`);
+      if (target.origin !== MAL_SITE_ORIGIN || !target.pathname.startsWith(`/anime/genre/${genreId}/`)) continue;
+      const targetPage = Number(target.searchParams.get('page')) || 1;
+      if (targetPage > currentPage) return true;
+    } catch {}
+  }
+  return false;
 }
 function getSeasonAt(date, delta = 0) {
   const month = date.getUTCMonth();
@@ -193,7 +210,7 @@ async function malApiFetch(path, params, env, onAttempt = null, maxAttempts = 4)
     try {
       if (typeof onAttempt === 'function') await onAttempt();
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/96.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/97.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -314,7 +331,7 @@ async function handleMALGenrePage(id, url) {
   const page = Math.max(1, Math.min(200, Number(url.searchParams.get('page')) || 1));
   const name = String(url.searchParams.get('name') || '').slice(0, 80);
   const slug = safeSlug(name) || 'Anime';
-  return maybeCached(`mal-genre-page-v3-${id}-${page}`, MAL_GENRE_PAGE_TTL, async () => {
+  return maybeCached(`mal-genre-page-v4-${id}-${page}`, MAL_GENRE_PAGE_TTL, async () => {
     try {
       const upstream = await fetch(`${MAL_SITE_ORIGIN}/anime/genre/${id}/${slug}?page=${page}`, {
         headers: { Accept: 'text/html', 'User-Agent': MAL_LIST_USER_AGENT },
@@ -323,8 +340,14 @@ async function handleMALGenrePage(id, url) {
       if (!upstream.ok) return json({ message: `MyAnimeList genre page returned HTTP ${upstream.status}.` }, upstream.status);
       const html = await upstream.text();
       const data = parseMALGenrePageHtml(html);
-      // Empty category pages are the normal end-of-list signal for exhaustive membership indexes.
-      return json({ data, page, genreId: id, genreName: name, empty: data.length === 0, source: 'MyAnimeList genre page' }, 200, { 'Cache-Control': `public, max-age=${MAL_GENRE_PAGE_TTL}` });
+      // A zero-row parse is not automatically an end-of-list: MAL can serve a
+      // challenge/error shell after a layout change or rate limit. Require the
+      // expected genre-page identity before the browser accepts an empty page.
+      const genrePath = new RegExp(`/anime/genre/${id}/`, 'i');
+      const hasMALTitle = /<title\b[^>]*>[\s\S]*?myanimelist/i.test(html);
+      const pageValid = data.length > 0 || (hasMALTitle && genrePath.test(html));
+      const hasNextPage = hasMALGenreNextPage(html, id, page);
+      return json({ data, page, genreId: id, genreName: name, empty: data.length === 0, pageValid, hasNextPage, source: 'MyAnimeList genre page' }, 200, { 'Cache-Control': `public, max-age=${MAL_GENRE_PAGE_TTL}` });
     } catch {
       return json({ message: 'Could not load the selected genre directly from MyAnimeList.' }, 502);
     }
@@ -420,7 +443,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/96.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/97.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -1178,7 +1201,7 @@ export default {
     let response;
     if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
-      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 96 package.' }, 503);
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 97 package.' }, 503);
       else {
         try {
           const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
@@ -1194,7 +1217,7 @@ export default {
                 code: 'NIMBUS_CATALOG_DO_HTTP_ERROR',
                 upstreamStatus: response.status,
                 upstreamMessage: String(body || 'The Durable Object returned an empty error response.').slice(0, 500),
-                workerVersion: 96,
+                workerVersion: 97,
                 durableObjectClass: 'NimbusCatalogStore'
               }, 503);
             }
@@ -1207,7 +1230,7 @@ export default {
             code: 'NIMBUS_CATALOG_DO_EXCEPTION',
             errorName: String(error?.name || 'Error'),
             detail,
-            workerVersion: 96,
+            workerVersion: 97,
             durableObjectClass: 'NimbusCatalogStore',
             binding: 'NIMBUS_CATALOG'
           }, 503);
@@ -1217,7 +1240,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 96,
+        version: 97,
         recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
         catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
         catalogueStoreConfigured: Boolean(env?.NIMBUS_CATALOG),

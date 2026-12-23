@@ -1,6 +1,6 @@
-# Nimbus Anime 96
+# Nimbus Anime 97
 
-Nimbus 96 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
+Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
 Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudflare SQLite catalogue stores only anime with MAL mean **6.0 or higher** and MAL status **Finished Airing**. The first build uses the trained model mapping and monthly refresh adds up to **10,000** newly discovered, finished titles that meet the score threshold. Existing saved titles are not rescored. The expanded v5 feed is refreshed once after upgrading from the previous 5,500-title catalogue. A one-time migration removes older non-finished catalogue entries.
 
@@ -114,9 +114,9 @@ The Wrangler Worker name is set to `nimbus`, matching the Cloudflare Workers Bui
 If the Cloudflare Durable Object catalogue is temporarily unavailable, Nimbus continues recommendations from the permanent local IndexedDB catalogue already saved on the device. It records the cloud error in Diagnostics and automatically retries cloud synchronization on a later page load/refresh. The Worker now returns structured errors for Durable Object initialization failures and SQLite exceptions instead of an opaque HTTP 500. The frontend and Worker version checks are aligned at 89.
 
 
-## Nimbus 96 MAL category indexing and quota handling
+## Nimbus 97 MAL category indexing and quota handling
 
-The MAL theme index now resolves both included and excluded page-backed filters in one reusable lookup. It is cached per category for 30 days and is applied locally to all model candidates, avoiding a separate theme-page request for every anime. The Worker accepts category pages 1–200 (up to 10,000 entries). The browser uses the `genre-membership-v4` IndexedDB namespace so older positive-only indexes are not mistaken for complete results. Partial v4 indexes are saved every five pages and resume after temporary errors. Reaching the 200-page ceiling is recorded as a capped terminal result instead of looping.
+The MAL theme index now resolves both included and excluded page-backed filters in one reusable lookup. It is cached per category for 30 days and is applied locally to all model candidates, avoiding a separate theme-page request for every anime. The Worker accepts category pages 1–200 (up to 10,000 entries). The browser uses the `genre-membership-v5` IndexedDB namespace so older positive-only or threshold-terminated indexes are not mistaken for complete results. Short non-empty MAL pages never terminate the scan. An empty page is accepted only when the Worker confirms a valid MAL genre page; unrecognised empty responses remain incomplete and retry later. Partial v5 indexes are saved every five pages and resume after temporary errors. Reaching the 200-page ceiling is recorded as a capped terminal result instead of looping.
 
 The browser also detects the Durable Objects free-tier row-limit error and pauses cloud catalogue requests until the next UTC daily reset. Existing IndexedDB catalogue data remains available and recommendation scans continue locally during that cooldown. This avoids repeated failing status requests; it does not increase Cloudflare's free-tier quota. Cloudflare's scheduled task and the existing Durable Object binding / SQLite migration are unchanged.
 
@@ -126,7 +126,7 @@ The browser also detects the Durable Objects free-tier row-limit error and pause
 The Release year slider includes the upcoming calendar year as a selectable minimum. In 2026, the slider reaches 2027; in later years it rolls forward to include the next calendar year automatically. Saved settings and imported backups accept that next-year value. This only changes the filter range; it does not make unreleased or currently airing titles eligible, because the catalogue still requires MAL status Finished Airing.
 
 
-## Nimbus 96 recommendation UI stability
+## Nimbus 97 recommendation UI stability
 
 - Recommendation cards use keyed DOM reconciliation. Unchanged cards remain mounted across progress and candidate-fill updates, preserving hover state and avoiding whole-grid flashes.
 - Hidden Anime entries are excluded again at candidate-accept time, including titles hidden while a MAL details request is in flight. Hiding a title or a linked franchise refills the removed slots from the remaining ranked candidate pool; restoring hidden titles re-runs the local fill against the updated hidden list.
