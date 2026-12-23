@@ -117,7 +117,7 @@ assert.doesNotMatch(html, /Math\.min\(600,Number\(target\)\|\|120\)/, 'metadata 
 assert.match(html, /item\._noMetadata=false;\s*item\._metadataRetryAt=0;\s*return true;/, 'successful cached metadata clears stale transient failure flags');
 assert.match(html, /stats\.metadataMissing=pending\.length;[\s\S]*?stats\.relationMetadataMissing=pending\.filter\(entry=>entry\.reason==='relations'\)\.length;/, 'missing MAL metadata and relation data remain pending rather than being counted as definite filter rejections');
 assert.match(html, /batchFillStats=stats;\s*syncBatchPendingCounters\(stats\);\s*reportScan\(\);/, 'diagnostics receive live candidate counters while fill is running');
-assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
+assert.match(html, /if\(!hasRequiredCandidateMetadata\(item\)\)\{/);
 assert.match(html, /const needsRelations=needsCandidateRelations\(item\)/);
 assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+10\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retry after a ten-minute cooldown');
 assert.match(html, /const pagePaused=Boolean\(includeThemes&&Date\.now\(\)<=pageScrapePausedUntil&&\(!tagAttempted\|\|retryTagMetadata\)\)/, 'global MAL page pause must not trigger repeated requests');
@@ -319,7 +319,7 @@ assert.equal(missingThemesMetadata._malPageMetadataLoaded, false, 'Genres alone 
 assert.equal(missingThemesMetadata._malPageThemesFound, false, 'missing Themes section is explicitly recorded');
 const officialDetail = catalog.normalizeMALAnime({
   id: 778, title: 'Detail', media_type: 'tv', mean: 8,
-  genres: [{ id: 1, name: 'Action' }], ...pageMetadata,
+  ...pageMetadata, genres: [{ id: 1, name: 'Action' }, { id: 62, name: 'Isekai' }],
   _malPageMetadataLoaded: true
 }, { isDetail: true });
 assert.equal(officialDetail._detailsLoaded, true);
@@ -327,28 +327,32 @@ const apiOnlyDetail = catalog.normalizeMALAnime({ id: 7799, title: 'API-only det
 assert.equal(apiOnlyDetail._detailsLoaded, true, 'official API genres are sufficient for a usable card when the optional MAL page is unavailable');
 const fantasyIsekaiDetail = catalog.normalizeMALAnime({
   id: 7781, title: 'Fantasy Isekai Test', media_type: 'tv', mean: 8.2,
-  genres: [{ id: 10, name: 'Fantasy' }], ...pageMetadata
+  ...pageMetadata, genres: [{ id: 10, name: 'Fantasy' }, { id: 62, name: 'Isekai' }]
 }, { isDetail: true });
 assert.equal(catalog.matchesSelectedCategories(fantasyIsekaiDetail, [
   { key: 'fantasy', values: ['Fantasy'] },
   { key: 'isekai', values: ['Isekai'], kind: 'tag' }
 ], { fantasy: 'include', isekai: 'include' }), true, 'Fantasy + Isekai include filters require and accept both categories');
-assert.equal(catalog.matchesSelectedCategories({ ...fantasyIsekaiDetail, tags: [] }, [
+assert.equal(catalog.matchesSelectedCategories({ ...fantasyIsekaiDetail, _officialMALCategories: ['Fantasy'], tags: ['Isekai'] }, [
   { key: 'fantasy', values: ['Fantasy'] },
   { key: 'isekai', values: ['Isekai'], kind: 'tag' }
 ], { fantasy: 'include', isekai: 'include' }), false, 'both included categories must be present');
 assert.equal(catalog.matchesSelectedCategories(officialDetail, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'include' }), true);
 assert.equal(catalog.matchesSelectedCategories(officialDetail, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
 assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, _serverExcludedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
-assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, tags: [], _serverResolvedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'include' }), false);
-assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, tags: [], _serverResolvedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), true);
-assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, tags: [], _serverExcludedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
+assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, _officialMALCategories:undefined, genres: ['Action'], tags: [], _serverResolvedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'include' }), false);
+assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, _officialMALCategories:undefined, genres: ['Action'], tags: [], _serverResolvedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), true);
+assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, _officialMALCategories:undefined, genres: ['Action'], tags: [], _serverExcludedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
 
 const strictCategories = [
   { key: 'fantasy', values: ['Fantasy'] },
   { key: 'isekai', values: ['Isekai'], kind: 'tag' }
 ];
 const strictStates = { fantasy: 'include', isekai: 'include' };
+const officialLocal = catalog.normalizeMALAnime({id:9000,genre_source:'MyAnimeList API v2',genres:['Fantasy','Isekai'],themes:['community tag']});
+assert.equal(catalog.matchesSelectedCategories(officialLocal,strictCategories,strictStates),true,'bundled official MAL categories resolve both selected filters without a network index');
+assert.equal(catalog.matchesSelectedCategories({...officialLocal,_officialMALCategories:['Fantasy'],tags:['Isekai']},strictCategories,strictStates),false,'community tags cannot override official MAL categories');
+assert.equal(catalog.categoryMatches({...officialLocal,_communityTags:['Band']},{key:'band',values:['Band','Bands'],kind:'tag'},'exclude'),true,'community-only exclusions use exact catalogue tags');
 assert.equal(catalog.matchesSelectedCategories({genres:['Fantasy'], tags:['Isekai'], _catalogueTagsUnverified:true}, strictCategories, strictStates), false);
 assert.equal(catalog.matchesSelectedCategories({genres:['Action'], tags:['Fantasy'], _serverMatchedCategories:['isekai']}, strictCategories, strictStates), false);
 assert.equal(catalog.matchesSelectedCategories({genres:['Fantasy'], _serverMatchedCategories:['isekai']}, strictCategories, strictStates), true);
@@ -358,7 +362,7 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
   const fillCode=html.slice(html.indexOf('function needsCandidateRelations('), html.indexOf('function scheduleVisibleBatchFill('));
   const warmupCode=warmupFunction;
   const runDeferredFill=new Function('catalog', `return (async()=>{
-    const window={NimbusCatalog:catalog}, document={hidden:false}, NP={update(){}};
+    const window={NimbusCatalog:catalog}, document={hidden:false}, NP={update(){},render(){}};
     const allCategories=[{key:'fantasy',values:['Fantasy']},{key:'isekai',values:['Isekai'],kind:'tag'}];
     const categoryStates={fantasy:'include',isekai:'include'}, formatStates={tv:'include'};
     const seen=new Set(), completedTv=new Set(), completed=new Set();
@@ -527,7 +531,7 @@ try {
         return new Response(JSON.stringify([{ anime_id: 20, anime_title: 'Profile Anime', score: 9, anime_image_path: 'https://cdn.example/20.jpg', anime_media_type_string: 'TV' }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (url.pathname === '/anime.php') {
-        return new Response('<a href="/anime/genre/1/Action">Action</a><a href="/anime/genre/62/Isekai">Isekai</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+        return new Response('<a href="/anime/genre/1/Action">Action</a><a href="/anime/genre/62/Isekai">Isekai (530)</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
       }
       if (url.pathname === '/anime/genre/62/Isekai') {
         return new Response('<a href="/anime/1234/Recent_Isekai"><img data-src="https://cdn.example/1234.jpg" /></a><a class="link-title" href="/anime/1234/Recent_Isekai">Recent Isekai</a><a href="/anime/4567/Sidebar">Unrelated sidebar title</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
@@ -996,7 +1000,7 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 99 smoke tests passed.');
+console.log('Nimbus 100 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

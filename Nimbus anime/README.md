@@ -1,4 +1,4 @@
-# Nimbus Anime 99
+# Nimbus Anime 100
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -138,3 +138,6 @@ All records are stored in `site/catalog/catalog.json.gz`. Rebuild with `python3 
 
 ## Recommendation filtering (v99)
 Included categories must all match. Genres use catalogue genre fields, and themes require verified MAL category membership or MAL page metadata. TV and ONA candidates require relation data before they can be shown. The recommendation batch continues filling from the ranked and fallback catalogue up to 50 valid matches.
+
+## Local category verification (v100)
+Built-in records preserve their genre source. Official MyAnimeList API v2 category lists cover genres, themes and demographics and are matched locally. Categories outside the official taxonomy use exact community tags. Unverified official records request the individual MAL detail. The recommendation status reports the number of matches and pending verification separately when fewer than 50 are available.

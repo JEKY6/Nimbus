@@ -142,6 +142,8 @@
       startDate: { year },
       averageScore: score > 0 ? Math.round(score * 10) : 0,
       genres: malNames(data?.genres),
+      ...(Array.isArray(data?.genres) && (isDetail || data?.genre_source === 'MyAnimeList API v2')
+        ? { _officialMALCategories: malNames(data.genres) } : {}),
       tags: malNames(Array.isArray(data?.themes) && data.themes.length ? data.themes : data?.tags),
       demographics: malNames(data?.demographics),
       relations,
@@ -216,7 +218,27 @@
     return Object.keys(flags).filter(key => flags[key]);
   }
 
+  // Current MAL taxonomy names. The official v2 anime genres array contains
+  // genres, explicit genres, themes and demographics under these same labels.
+  const officialCategoryNames = new Set(["action", "adventure", "avant garde", "award winning", "boys love", "comedy", "drama", "fantasy", "girls love", "gourmet", "horror", "mystery", "romance", "sci-fi", "slice of life", "sports", "supernatural", "suspense", "ecchi", "erotica", "hentai", "adult cast", "anthropomorphic", "cgdct", "childcare", "combat sports", "crossdressing", "delinquents", "detective", "educational", "gag humor", "gore", "harem", "high stakes game", "historical", "idols (female)", "idols (male)", "isekai", "iyashikei", "love polygon", "love status quo", "magical sex shift", "mahou shoujo", "martial arts", "mecha", "medical", "military", "music", "mythology", "organized crime", "otaku culture", "parody", "performing arts", "pets", "psychological", "racing", "reincarnation", "reverse harem", "samurai", "school", "showbiz", "space", "strategy game", "super power", "survival", "team sports", "time travel", "urban fantasy", "vampire", "video game", "villainess", "visual arts", "workplace", "josei", "kids", "seinen", "shoujo", "shounen"]);
+  function isOfficialCategory(category) {
+    return (category?.values || []).some(value => officialCategoryNames.has(String(value).trim().toLowerCase()));
+  }
+
+  function matchesCategoryNames(names, category) {
+    const available = new Set(malNames(names).map(name => name.toLowerCase()));
+    return (category?.values || []).some(value => available.has(String(value).trim().toLowerCase()));
+  }
+
   function categoryMatches(m, category, state = 'none') {
+    // Official MAL data takes precedence for official categories. Community-only
+    // categories (such as Band) use the catalogue's original exact tag values.
+    if (isOfficialCategory(category) && Array.isArray(m?._officialMALCategories)) {
+      return matchesCategoryNames(m._officialMALCategories, category);
+    }
+    if (!isOfficialCategory(category) && Array.isArray(m?._communityTags)) {
+      return matchesCategoryNames(m._communityTags, category);
+    }
     const key = category?.key;
     const matched = Array.isArray(m?._serverMatchedCategories) && m._serverMatchedCategories.includes(key);
     const excluded = Array.isArray(m?._serverExcludedCategories) && m._serverExcludedCategories.includes(key);
@@ -335,6 +357,7 @@
     relationFormatMatches,
     matchingFormatKeys,
     categoryMatches,
+    isOfficialCategory,
     matchesSelectedCategories,
     categoryTaxonomyOptions,
     buildRecommendationTiers,
