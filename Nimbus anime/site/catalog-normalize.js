@@ -224,7 +224,9 @@
     if (state === 'include' && matched) return true;
     if (state === 'exclude' && (matched || excluded)) return true;
     if (resolved) return false;
-    const names = [ ...(m?.genres || []), ...(m?.tags || []), ...(m?.demographics || []) ]
+    const names = (category?.kind === 'tag'
+      ? (m?._catalogueTagsUnverified || Array.isArray(m?._verifiedMALTags) ? (m?._verifiedMALTags || []) : [...(m?.tags || []), ...(m?.demographics || []), ...(m?.genres || [])])
+      : (m?.genres || []))
       .map(item => String(typeof item === 'string' ? item : item?.name || item?.title || '').trim().toLowerCase()).filter(Boolean);
     const available = new Set(names);
     return (category?.values || []).some(value => available.has(String(value).trim().toLowerCase()));
@@ -290,7 +292,7 @@
       if (typeof state === 'boolean') return state ? 'include' : 'exclude';
       return 'none';
     };
-    const { tvPrequelIds, unknownTvPrequelTypeCount } = relationFormatMatches(m);
+    const { unknownTvPrequelTypeCount } = relationFormatMatches(m);
     const flags = formatMatchFlags(m, completedTvIds);
     const mediaKeys = ['tv', 'movie', 'ova', 'ona', 'special', 'music'];
     const seasonKeys = ['sequel', 'multiseason'];
@@ -308,11 +310,17 @@
     // a later season is only eligible after every prequel is Completed.
     const seen = seenIds instanceof Set ? seenIds : new Set(seenIds || []);
     const completed = completedIds instanceof Set ? completedIds : new Set(completedIds || []);
-    if (m?._relationsLoaded && m?.format === 'TV') {
+    if (['TV','TV_SHORT','ONA'].includes(m?.format)) {
+      if (!m._relationsLoaded) return false;
       // Do not guess whether an unresolved MAL prequel is a full TV season.
       // This prevents a later season slipping through when relation type lookup failed.
-      if (unknownTvPrequelTypeCount > 0 && seasonKeys.some(key => stateFor(key) === 'include')) return false;
-      if (tvPrequelIds.some(id => !seen.has(id) || !completed.has(id))) return false;
+      if (unknownTvPrequelTypeCount > 0) return false;
+      const mainPrequelIds = (m.relations || []).filter(row =>
+        String(row.type || 'anime').toLowerCase() === 'anime'
+        && /^prequel$/i.test(row.relation)
+        && ['TV','TV_SHORT','ONA'].includes(normalizeMALFormat(row.mediaType))
+      ).map(row => Number(row.malId));
+      if (mainPrequelIds.some(id => !seen.has(id) || !completed.has(id))) return false;
     }
     return true;
   }

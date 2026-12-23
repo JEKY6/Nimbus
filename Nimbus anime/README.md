@@ -1,4 +1,4 @@
-# Nimbus Anime 98
+# Nimbus Anime 99
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -135,3 +135,6 @@ The Release year slider includes the upcoming calendar year as a selectable mini
 
 ## Built-in catalogue (v98)
 All records are stored in `site/catalog/catalog.json.gz`. Rebuild with `python3 scripts/build-catalog.py nimbus-anime-catalog.json`, then deploy.
+
+## Recommendation filtering (v99)
+Included categories must all match. Genres use catalogue genre fields, and themes require verified MAL category membership or MAL page metadata. TV and ONA candidates require relation data before they can be shown. The recommendation batch continues filling from the ranked and fallback catalogue up to 50 valid matches.

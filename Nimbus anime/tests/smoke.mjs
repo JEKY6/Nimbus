@@ -105,7 +105,7 @@ assert.match(html, /const key=`\$\{id\}:\$\{remoteAllowed\?'remote':'cache'\}`/,
 assert.match(html, /function hasUnresolvedSeasonRelationTypes\(item\)/, 'season warm-up waits until related title types are known');
 assert.match(html, /if\(!remoteAllowed&&item\._relationsCacheChecked\)return false/, 'a missing relation cache entry is not queried on every filter scan');
 assert.match(html, /item\._themeCacheCheckedForKey===cacheCheckedKey/, 'a missing theme cache entry is not queried on every filter scan');
-assert.match(html, /!\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/, 'both season filters resolve unknown MAL relation media types');
+assert.match(html, /if\(!needsCandidateRelations\(item\)\)return true/, 'both season filters resolve unknown MAL relation media types');
 assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'relation metadata is warmed in the background');
 assert.match(html, /if\(currentBatchIds.length<50&&candidateWarmupCursor<candidateWarmupItems.length\)/, 'metadata warm-up expands in bounded slices until 50 matches are found');
 assert.match(html, /syncBatchPendingCounters\(batchFillStats\);\s*batchFillRequested=true;\s*if\(!batchFillPromise\)void scheduleVisibleBatchFill\(\);/, 'each completed metadata slice triggers another recommendation pass even on the first load');
@@ -118,7 +118,7 @@ assert.match(html, /item\._noMetadata=false;\s*item\._metadataRetryAt=0;\s*retur
 assert.match(html, /stats\.metadataMissing=pending\.length;[\s\S]*?stats\.relationMetadataMissing=pending\.filter\(entry=>entry\.reason==='relations'\)\.length;/, 'missing MAL metadata and relation data remain pending rather than being counted as definite filter rejections');
 assert.match(html, /batchFillStats=stats;\s*syncBatchPendingCounters\(stats\);\s*reportScan\(\);/, 'diagnostics receive live candidate counters while fill is running');
 assert.match(html, /const needThemes=activeTagFilterCategories\(\)\.length>0/);
-assert.match(html, /const needsRelations=\['sequel','multiseason'\]\.some\(key=>isFilterActive\(formatStates\[key\]\)\)/);
+assert.match(html, /const needsRelations=needsCandidateRelations\(item\)/);
 assert.match(html, /_malPageMetadataRetryAt:transient\?Date\.now\(\)\+30000:Math\.max\(Date\.now\(\)\+10\*60\*1000,pageScrapePausedUntil\)/, 'transient hidden-tab timeouts retry quickly; persistent MAL errors retry after a ten-minute cooldown');
 assert.match(html, /const pagePaused=Boolean\(includeThemes&&Date\.now\(\)<=pageScrapePausedUntil&&\(!tagAttempted\|\|retryTagMetadata\)\)/, 'global MAL page pause must not trigger repeated requests');
 const loadFunction = html.match(/async function load\(user,isRefresh=false(?:,runToken=nimbusRunGeneration)?\)\{([\s\S]*?)\n\}\n\nfunction matchesSelectedCategories/)?.[1] || '';
@@ -132,7 +132,7 @@ assert.match(html, /if\(hasRequiredCandidateMetadata\(item\)\)\{\s*item\._noMeta
 assert.match(html, /function candidateFilterReadiness\(item\)\{[\s\S]*?if\(needsRelations&&\(!item\?\.m\?\._relationsLoaded\|\|hasUnresolvedSeasonRelationTypes\(item\)\)\)return 'relations';/, 'warm-up marks a title ready only when the active relation metadata is loaded');
 assert.match(html, /batchFillRequested=true;/, 'each metadata slice triggers another recommendation fill pass');
 assert.match(html, /if\(cacheOnlyFilterRefresh&&!allowRemote\)/, 'initial warm-up can fetch missing core details even when the visible fill is cache-only');
-assert.match(html, /cacheOnlyFilterRefresh=needsOptionalMetadata;[\s\S]*?warmRecommendationMetadata\(results,[\s\S]*?await scheduleVisibleBatchFill\(isRefresh\)/, 'optional metadata warming starts before initial filter matching so results appear without toggling filters');
+assert.match(html, /cacheOnlyFilterRefresh=true;[\s\S]*?warmRecommendationMetadata\(results,[\s\S]*?await scheduleVisibleBatchFill\(isRefresh\)/, 'optional metadata warming starts before initial filter matching so results appear without toggling filters');
 assert.doesNotMatch(html.match(/function hasRequiredCandidateMetadata\(item\)\{([\s\S]*?)\n\}/)?.[1]||'', /_malPageMetadataAttempted\|\|m\._malPageMetadataUnavailable/, 'failed or attempted MAL theme pages must remain unknown, not become negative filter matches');
 assert.match(html, /Number\(cached\?\._malPageMetadataSchema\|\|0\)<2&&!hasVerifiedThemes/, 'legacy theme cache entries are rechecked when needed');
 assert.match(html, /MyAnimeList theme metadata is incomplete\. Nimbus cannot conclude that there are no matches yet/, 'the UI explains that unavailable theme metadata is not a genuine zero-result search');
@@ -147,11 +147,11 @@ assert.match(html, /fallbackMatched/);
 assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',symbol:'\+'/ , 'fallback cards show a small supplementary-source marker without a separate section');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
 assert.match(localFilterFn, /loadMALGenreMembership/);
-assert.match(html, /genre-membership-v5:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
-assert.match(html, /cached\?\.version===5/, 'only rebuilt v5 indexes can satisfy active positive and negative theme filters');
+assert.match(html, /genre-membership-v6:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
+assert.match(html, /cached\?\.version===6/, 'only rebuilt v6 indexes can satisfy active positive and negative theme filters');
 assert.match(html, /MAX_CATEGORY_PAGES=200/, 'the cached category index covers the full 10k catalogue target and stops at a hard cap');
 assert.doesNotMatch(html, /if\(rows\.length<45\)/, 'short non-empty MAL pages must not terminate category pagination');
-assert.match(html, /if\(rows\.length===0\)\{complete=true/, 'only an empty MAL category page can complete a membership index');
+assert.match(html, /if\(rows\.length===0\|\|payload\?\.hasNextPage===false\)\{complete=true/, 'a verified terminal MAL category page can complete a membership index');
 assert.match(html, /payload\?\.pageValid!==true\|\|payload\?\.hasNextPage===true/, 'an empty parse is not accepted unless the Worker confirms a real terminal MAL genre page');
 assert.match(workerSource, /pageValid = data\.length > 0 \\|\| \(hasMALTitle && genrePath\.test\(html\)\)/, 'the Worker distinguishes a genuine empty genre page from an unrecognised response');
 assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('page'\)\) \|\| 1\)/, 'the Worker page limit matches the frontend category index limit');
@@ -162,7 +162,7 @@ assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('pag
   globalThis.fetch = async (input) => {
     const upstreamUrl = new URL(input);
     requestedGenrePage = Number(upstreamUrl.searchParams.get('page'));
-    return new Response('<a href="/anime/12345/example-title">Example title</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+    return new Response('<a class="link-title" href="/anime/12345/example-title">Example title</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
   };
   try {
     const response = await worker.fetch(new Request('https://nimbus.workers.dev/api/mal-catalog/genre/23?name=Isekai&page=21'), {});
@@ -248,7 +248,7 @@ assert.equal(wranglerConfig.migrations[0].new_sqlite_classes[0], 'NimbusCatalogS
 assert.match(workerSource, /franchiseMatch = path\.match/, 'Worker exposes complete MAL franchise relation graphs');
 assert.match(html, /async function fetchMALAnimeFranchise/, 'the browser loads and caches franchise graph data');
 assert.match(html, /const parents=completedAnimeRows\.filter\(row=>row\.mediaType==='TV'/, "sequel discovery starts only from the user Completed full TV seasons");
-assert.match(html, /if\(formatStates\.sequel==='include'\)await discoverCompletedSequelCandidates\(\)/, 'the sequel filter has a model-independent direct MAL discovery path');
+assert.match(html, /if\(formatStates\.sequel==='include'&&batchFillCursor===0\)\{\s*await discoverCompletedSequelCandidates\(\)/, 'the sequel filter has a model-independent direct MAL discovery path');
 assert.match(html, /detail\?\.format!=='TV'\|\|!isEligibleCatalogAnime\(detail\)/, 'direct sequel discovery includes only eligible full TV seasons');
 
 assert.match(html, /familyIds/, 'hidden preferences store related franchise IDs');
@@ -344,6 +344,58 @@ assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, tags: [], _s
 assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, tags: [], _serverResolvedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), true);
 assert.equal(catalog.matchesSelectedCategories({ ...officialDetail, tags: [], _serverExcludedCategories: ['isekai'] }, [{ key: 'isekai', values: ['Isekai'], kind: 'tag' }], { isekai: 'exclude' }), false);
 
+const strictCategories = [
+  { key: 'fantasy', values: ['Fantasy'] },
+  { key: 'isekai', values: ['Isekai'], kind: 'tag' }
+];
+const strictStates = { fantasy: 'include', isekai: 'include' };
+assert.equal(catalog.matchesSelectedCategories({genres:['Fantasy'], tags:['Isekai'], _catalogueTagsUnverified:true}, strictCategories, strictStates), false);
+assert.equal(catalog.matchesSelectedCategories({genres:['Action'], tags:['Fantasy'], _serverMatchedCategories:['isekai']}, strictCategories, strictStates), false);
+assert.equal(catalog.matchesSelectedCategories({genres:['Fantasy'], _serverMatchedCategories:['isekai']}, strictCategories, strictStates), true);
+assert.equal(catalog.matchesSelectedCategories({genres:['Fantasy'], _catalogueTagsUnverified:true, _verifiedMALTags:['Isekai']}, strictCategories, strictStates), true);
+assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-up leaves ready candidates pending for evaluation by the fill loop');
+{
+  const fillCode=html.slice(html.indexOf('function needsCandidateRelations('), html.indexOf('function scheduleVisibleBatchFill('));
+  const warmupCode=warmupFunction;
+  const runDeferredFill=new Function('catalog', `return (async()=>{
+    const window={NimbusCatalog:catalog}, document={hidden:false}, NP={update(){}};
+    const allCategories=[{key:'fantasy',values:['Fantasy']},{key:'isekai',values:['Isekai'],kind:'tag'}];
+    const categoryStates={fantasy:'include',isekai:'include'}, formatStates={tv:'include'};
+    const seen=new Set(), completedTv=new Set(), completed=new Set();
+    const results=Array.from({length:80},(_,i)=>({m:{idMal:i+1,format:'TV',genres:i<70?['Fantasy']:['Action'],_serverMatchedCategories:['isekai'],_serverResolvedCategories:['isekai'],_relationsLoaded:i<20,relations:[]},recommendationTier:i<10?'ranked':'fallback'}));
+    const resultsOrderById=new Map(results.map((item,i)=>[item.m.idMal,i]));
+    let currentBatchIds=[],batchFillCursor=0,batchFillGeneration=1,batchFillPendingIds=new Map(),batchFillScannedIds=new Set(),batchFillStats={checked:0,filtered:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
+    let candidateWarmupItems=[],candidateWarmupTarget=0,candidateWarmupCursor=0,candidateWarmupGeneration=1,candidateWarmupPromise=null,candidateWarmupRestartRequested=false,candidateWarmupRetryTimer=0,candidateWarmupAttemptedIds=new Set(),candidateWarmupAttemptsById=new Map(),warmedRecommendationIds=new Set();
+    let batchFillRequested=false,batchFillPromise=true,cacheOnlyFilterRefresh=true;
+    const RECOMMENDATION_METADATA_WARMUP_BATCH=120;
+    const $=()=>({}),render=()=>{},dismissed=()=>new Set(),yieldToBrowser=async()=>{},recordNimbusDiagnostic=()=>{};
+    const isFilterActive=state=>state==='include'||state==='exclude';
+    const hasCoreCandidateMetadata=()=>true,hasRequiredCandidateMetadata=()=>true,isEligibleCatalogAnime=()=>true,releaseYearMatches=()=>true;
+    const isPageBackedTagCategory=category=>category.kind==='tag',activeTagFilterCategories=()=>[allCategories[1]],loadFilterMatchedMALCandidates=async()=>true;
+    const hasUnresolvedSeasonRelationTypes=()=>false;
+    const matchesSelectedCategories=m=>catalog.matchesSelectedCategories(m,allCategories,categoryStates);
+    const formatMatches=m=>catalog.formatMatches(m,formatStates,seen,completed,completedTv);
+    const ensureCandidateDetails=async()=>true;
+    const ensureCandidateRelations=async(item,{allowRemote})=>{
+      if(allowRemote){item.m._relationsLoaded=true;if(item.m.idMal>20&&item.m.idMal<=35)item.m.relations=[{relation:'prequel',malId:1000,mediaType:'TV'}];}
+      return item.m._relationsLoaded;
+    };
+    const setTimeout=()=>1,scheduleVisibleBatchFill=()=>{};
+    ${fillCode}
+    ${warmupCode}
+    await fillVisibleBatchInner();
+    const first=currentBatchIds.length;
+    await warmRecommendationMetadata(results,results.length);
+    await fillVisibleBatchInner();
+    return {first,ids:currentBatchIds};
+  })()`);
+  const result=await runDeferredFill(catalog);
+  assert.equal(result.first,20);
+  assert.equal(result.ids.length,50,'the actual refill loops reach 50 when metadata becomes available');
+  assert.ok(result.ids.every(id=>id<=70&&(id<=20||id>35)),'refills exclude wrong genres and unwatched sequels');
+}
+
+
 const relations = catalog.malRelations({ related_anime: [
   { relation_type: 'prequel', node: { id: 700, title: 'First Season', media_type: 'tv' } },
   { relation_type: 'sequel', node: { id: 779, title: 'Second Season', media_type: 'tv' } }
@@ -371,6 +423,9 @@ const specialPrequelFirstSeason = { format: 'TV', relations: [
   { relation: 'prequel', malId: 650, type: 'anime', mediaType: 'OVA' },
   { relation: 'sequel', malId: 779, type: 'anime', mediaType: 'TV' }
 ], _relationsLoaded: true };
+assert.equal(catalog.formatMatches({format:'TV'}, {tv:'include'}, [], []), false, 'unknown season relations are never recommended');
+assert.equal(catalog.formatMatches(laterSeason, {tv:'include'}, [], []), false, 'unwatched prequel blocks a later season even with default filters');
+assert.equal(catalog.formatMatches(laterSeason, {tv:'include'}, [700], [700]), true, 'completed prequel unlocks the following season');
 assert.equal(catalog.formatMatches(firstSeason, { multiseason: 'include' }, [], []), true,
   '2+ Seasons includes the first full TV season when it has a TV sequel');
 assert.equal(catalog.formatMatches(laterSeason, { multiseason: 'include' }, [700], [700]), false,
@@ -395,10 +450,10 @@ assert.equal(catalog.formatMatches(tvSequel, { sequel: 'include' }, [700], [], [
   'a sequel is not shown when the previous season is not Completed');
 assert.equal(catalog.formatMatches(laterSeason, { tv: 'include', multiseason: 'include' }, [700], [700], [700]), false,
   'a later season must not be used as the 2+ Seasons first-season preview');
-assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'include' }, [], []), true, 'green TV Series requires a TV title');
-assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'exclude' }, [], []), false, 'red TV Series rejects TV titles');
-assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'none' }, [], []), true, 'grey TV Series applies no filter');
-assert.deepEqual(catalog.matchingFormatKeys({ format: 'TV' }, []), ['tv'], 'card metadata exposes the matching TV Series format');
+assert.equal(catalog.formatMatches({ format: 'TV', _relationsLoaded: true, relations: [] }, { tv: 'include' }, [], []), true, 'green TV Series requires a TV title');
+assert.equal(catalog.formatMatches({ format: 'TV', _relationsLoaded: true, relations: [] }, { tv: 'exclude' }, [], []), false, 'red TV Series rejects TV titles');
+assert.equal(catalog.formatMatches({ format: 'TV', _relationsLoaded: true, relations: [] }, { tv: 'none' }, [], []), true, 'grey TV Series applies no filter');
+assert.deepEqual(catalog.matchingFormatKeys({ format: 'TV', _relationsLoaded: true, relations: [] }, []), ['tv'], 'card metadata exposes the matching TV Series format');
 const tierInput = [
   {m:{idMal:1,averageScore:70,mal:{numListUsers:100,popularity:100},startDate:{year:2020}}},
   {m:{idMal:2,averageScore:80,mal:{numListUsers:80,popularity:90},startDate:{year:2021}}},
@@ -411,14 +466,14 @@ assert.deepEqual(tiered.slice(2).map(item=>item.m.idMal), [3,4], 'fallback candi
 assert.ok(tiered.slice(0,2).every(item=>item.recommendationTier==='ranked'));
 assert.ok(tiered.slice(2).every(item=>item.recommendationTier==='fallback'));
 assert.equal(catalog.formatMatches({ format: 'OVA' }, { tv: 'include', ova: 'include' }, [], []), false, 'green media formats use AND, so one title cannot be both TV and OVA');
-assert.equal(catalog.formatMatches({ format: 'TV' }, { tv: 'include', ova: 'include' }, [], []), false, 'incompatible green media formats reject TV titles too');
+assert.equal(catalog.formatMatches({ format: 'TV', _relationsLoaded: true, relations: [] }, { tv: 'include', ova: 'include' }, [], []), false, 'incompatible green media formats reject TV titles too');
 assert.equal(catalog.formatMatches(laterSeason, { sequel: 'include', multiseason: 'include' }, [700], [700], [700]), false, 'a later season cannot satisfy the first-season 2+ Seasons filter');
 assert.equal(catalog.formatMatches({ format: 'MOVIE' }, { tv: 'include' }, [], []), false, 'green TV Series rejects movies');
 assert.equal(catalog.formatMatches({ format: 'MOVIE' }, { movie: 'exclude' }, [], []), false, 'red Movies rejects movies');
 assert.equal(catalog.formatMatches({ format: 'OVA' }, { ova: 'include' }, [], []), true, 'green OVA requires an OVA');
-assert.equal(catalog.formatMatches({ format: 'ONA' }, { ova: 'include' }, [], []), false, 'OVA and ONA filters are independent');
-assert.equal(catalog.formatMatches({ format: 'ONA' }, { ona: 'exclude' }, [], []), false, 'red ONA rejects only ONA titles');
-assert.equal(catalog.formatMatches({ format: 'ONA' }, { ona: 'none' }, [], []), true, 'grey ONA applies no filter');
+assert.equal(catalog.formatMatches({ format: 'ONA', _relationsLoaded: true, relations: [] }, { ova: 'include' }, [], []), false, 'OVA and ONA filters are independent');
+assert.equal(catalog.formatMatches({ format: 'ONA', _relationsLoaded: true, relations: [] }, { ona: 'exclude' }, [], []), false, 'red ONA rejects only ONA titles');
+assert.equal(catalog.formatMatches({ format: 'ONA', _relationsLoaded: true, relations: [] }, { ona: 'none' }, [], []), true, 'grey ONA applies no filter');
 assert.equal(catalog.formatMatches({ format: 'SPECIAL' }, { special: 'include' }, [], []), true, 'green Specials requires a Special');
 assert.equal(catalog.formatMatches({ format: 'OVA' }, { special: 'exclude' }, [], []), true, 'red Specials does not reject OVA titles');
 assert.equal(catalog.formatMatches({ format: 'MUSIC' }, { music: 'include' }, [], []), true, 'green Music Videos requires music format');
@@ -475,7 +530,7 @@ try {
         return new Response('<a href="/anime/genre/1/Action">Action</a><a href="/anime/genre/62/Isekai">Isekai</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
       }
       if (url.pathname === '/anime/genre/62/Isekai') {
-        return new Response('<a href="/anime/1234/Recent_Isekai"><img data-src="https://cdn.example/1234.jpg" /></a><a href="/anime/1234/Recent_Isekai">Recent Isekai</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
+        return new Response('<a href="/anime/1234/Recent_Isekai"><img data-src="https://cdn.example/1234.jpg" /></a><a class="link-title" href="/anime/1234/Recent_Isekai">Recent Isekai</a><a href="/anime/4567/Sidebar">Unrelated sidebar title</a>', { status: 200, headers: { 'Content-Type': 'text/html' } });
       }
       if (url.pathname === '/anime/999') {
         return new Response('<div><span class="dark_text">Genres:</span> <a>Action</a></div><div><span class="dark_text">Themes:</span> <a>Isekai</a></div><div><span class="dark_text">Demographics:</span> <a>Shounen</a></div>', { status: 200, headers: { 'Content-Type': 'text/html' } });
@@ -565,6 +620,7 @@ try {
   payload = await response.json();
   assert.equal(payload.data[0].id, 1234);
   assert.equal(payload.data[0].title, 'Recent Isekai');
+  assert.deepEqual(payload.data.map(item => item.id), [1234]);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-page/999'), env);
   assert.equal(response.status, 200);
@@ -921,7 +977,7 @@ try {
 
 
 assert.match(html, /const indexReady=await loadFilterMatchedMALCandidates\(\)/, 'candidate filling awaits shared theme index');
-assert.match(html, /const indexComplete=await themeIndexTask/, 'initial load awaits shared theme index');
+assert.match(html, /await themeIndexTask/, 'initial load awaits shared theme index');
 assert.match(html, /drawer-backdrop\{[^}]*pointer-events:none/, 'closed backdrop cannot block click targets');
 assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render fallback content on errors');
 
@@ -940,7 +996,7 @@ assert.doesNotMatch(html, /grid\.replaceChildren\(fragment\)/, 'render does not 
 assert.match(html, /if\(dismissed\(\)\.has\(id\)\)\{stats\.dismissed\+\+;return false;\}/, 'a title hidden during async hydration cannot occupy a recommendation slot');
 assert.match(html, /await refreshCurrentBatchForFilters\(\);\s*renderDrawer\(\);/, 'hiding a title/franchise refills the visible recommendation batch');
 assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime to start it again[\s\S]*?return true;/, 'stalled recovery leaves refresh under explicit user control');
-console.log('Nimbus 98 smoke tests passed.');
+console.log('Nimbus 99 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
