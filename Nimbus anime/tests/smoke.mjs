@@ -7,11 +7,11 @@ import '../site/profile-sync.js';
 import { DatabaseSync } from 'node:sqlite';
 
 const html = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
-assert.match(html, /MAX_RELEASE_YEAR = Math\.max\(2027, CURRENT_YEAR \+ 1\)/, 'the release-year slider includes the upcoming year');
-assert.match(html, /id=\"releaseYear\"[^>]*max=\"2027\"/, 'the initial release-year control includes 2027 before hydration');
-assert.match(html, /Math\.min\(MAX_RELEASE_YEAR, saved\)/, 'saved release-year settings accept the upcoming year');
-assert.match(html, /slider\.max = String\(MAX_RELEASE_YEAR\)/, 'the slider runtime maximum advances with the calendar year');
-assert.match(html, /Number\(value\) <= MAX_RELEASE_YEAR/, 'settings backups accept the upcoming release year');
+assert.match(html, /const OLDEST_ANIME_YEAR = 2000;/);
+assert.match(html, /const MAX_RELEASE_YEAR = 2026;/);
+assert.match(html, /id="releaseYear"[^>]*min="2000"[^>]*max="2026"[^>]*value="2000"/);
+assert.match(html, /Math\.min\(MAX_RELEASE_YEAR, saved\)/, 'saved release-year settings are clamped to the catalogue range');
+assert.match(html, /Number\(value\) <= MAX_RELEASE_YEAR/, 'settings backups accept the newest year');
 const catalogSource = await readFile(new URL('../site/catalog-normalize.js', import.meta.url), 'utf8');
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 const workerSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
@@ -66,12 +66,10 @@ assert.match(html, /await yieldToBrowser\(\)/, 'recommendation scans give Safari
 assert.match(html, /resultsById = new Map\(\)/, 'card rendering uses an ID index instead of rebuilding a full candidate map repeatedly');
 assert.doesNotMatch(html, /results\.find\(candidate=>/, 'candidate fill no longer repeatedly scans the entire pool from index zero');
 
-assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
-assert.match(html, /MAL_RECENT_MIN_SCORE=60/);
 assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\|\|!matchesSelectedCategories\(m\)\|\|!formatMatches\(m\)\|\|!releaseYearMatches\(m\)\)/, 'all visible recommendations must pass eligibility and every active filter');
 assert.match(html, /MAL_PERMANENT_CATALOG_REFRESH_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(html, /loadRecentMALCatalog\(\)\.then/);
-assert.match(html, /currentBatchIds\.length<50/);
+assert.match(html, /currentBatchIds\.length<visibleRecommendationLimit/);
 assert.match(html, /persistentCatalog/);
 assert.match(html, /tx\.oncomplete=\(\)=>resolve\(true\)/);
 assert.match(html, /requestPersistentStorageOnInteraction/);
@@ -109,10 +107,10 @@ assert.match(html, /if\(!remoteAllowed&&item\._relationsCacheChecked\)return fal
 assert.match(html, /item\._themeCacheCheckedForKey===cacheCheckedKey/, 'a missing theme cache entry is not queried on every filter scan');
 assert.match(html, /if\(!needsCandidateRelations\(item\)\)return true/, 'both season filters resolve unknown MAL relation media types');
 assert.match(html, /ensureCandidateRelations\(item,\{allowRemote:true\}\)/, 'relation metadata is warmed in the background');
-assert.match(html, /if\(currentBatchIds.length<50&&candidateWarmupCursor<candidateWarmupItems.length\)/, 'metadata warm-up expands in bounded slices until 50 matches are found');
+assert.match(html, /if\(currentBatchIds.length<visibleRecommendationLimit&&candidateWarmupCursor<candidateWarmupItems.length\)/, 'metadata warm-up expands in bounded slices until 50 matches are found');
 assert.match(html, /syncBatchPendingCounters\(batchFillStats\);\s*batchFillRequested=true;\s*if\(!batchFillPromise\)void scheduleVisibleBatchFill\(\);/, 'each completed metadata slice triggers another recommendation pass even on the first load');
 assert.match(html, /if\(stats.checked===1\|\|stats.checked%48===0\|\|performance\.now\(\)-lastProgressAt>=220\)\{[\s\S]*?await yieldToBrowser\(\);/, 'candidate scan yields to the browser even when there are no matches');
-assert.match(html, /if\(batchFillRequested&&currentBatchIds.length<50&&!document.hidden\)/, 'a refill requested while the previous fill is cleaning up is not lost');
+assert.match(html, /if\(batchFillRequested&&currentBatchIds.length<visibleRecommendationLimit&&!document.hidden\)/, 'a refill requested while the previous fill is cleaning up is not lost');
 assert.match(html, /extendModelAsync\|\|modelBundle\.algo\.extendModel/, 'the bridge model is extended in chunks to keep Safari responsive');
 assert.match(html, /const attemptLimit=Math.min\(candidateWarmupTarget,candidateWarmupItems.length\)/, 'each bounded metadata slice respects its target');
 assert.doesNotMatch(html, /Math\.min\(600,Number\(target\)\|\|120\)/, 'metadata hydration can extend past the old 600-candidate ceiling');
@@ -405,6 +403,7 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
     let candidateWarmupItems=[],candidateWarmupTarget=0,candidateWarmupCursor=0,candidateWarmupGeneration=1,candidateWarmupPromise=null,candidateWarmupRestartRequested=false,candidateWarmupRetryTimer=0,candidateWarmupNextRetryAt=0,candidateWarmupAttemptedIds=new Set(),candidateWarmupAttemptsById=new Map(),warmedRecommendationIds=new Set();
     let batchFillRequested=false,batchFillPromise=true,cacheOnlyFilterRefresh=true;
     const RECOMMENDATION_METADATA_WARMUP_BATCH=120;
+    let visibleRecommendationLimit=50;
     const $=()=>({}),render=()=>{},dismissed=()=>new Set(),yieldToBrowser=async()=>{},recordNimbusDiagnostic=()=>{};
     const isFilterActive=state=>state==='include'||state==='exclude';
     const hasCoreCandidateMetadata=()=>true,hasRequiredCandidateMetadata=()=>true,isEligibleCatalogAnime=()=>true,releaseYearMatches=()=>true;
@@ -424,11 +423,17 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
     const first=currentBatchIds.length;
     await warmRecommendationMetadata(results,results.length);
     await fillVisibleBatchInner();
-    return {first,ids:currentBatchIds};
+    const firstPage=currentBatchIds.slice();
+    visibleRecommendationLimit+=50;
+    await fillVisibleBatchInner();
+    return {first,firstPage,ids:currentBatchIds};
   })()`);
   const result=await runDeferredFill(catalog);
   assert.equal(result.first,20);
-  assert.equal(result.ids.length,50,'the actual refill loops reach 50 when metadata becomes available');
+  assert.equal(result.firstPage.length,50,'the actual refill loops reach 50 when metadata becomes available');
+  assert.ok(result.ids.length>50,'the next request reaches beyond the first batch');
+  assert.deepEqual(result.ids.slice(0,50),result.firstPage,'loading more preserves existing cards');
+  assert.equal(new Set(result.ids).size,result.ids.length,'loading more skips duplicate IDs');
   const mergeCode=html.slice(html.indexOf('function mergeCandidateMetadata('),html.indexOf('function hasCoreCandidateMetadata('));
   const merge=new Function('nimbusCatalogById',mergeCode+';return mergeCandidateMetadata');
   const current={idMal:777,format:'TV',startDate:{year:2026},averageScore:81,genres:['Fantasy','Isekai'],mal:{mean:8.1,status:'Finished Airing'},_officialMALCategories:['Fantasy','Isekai'],_communityTags:['Isekai'],_relationsLoaded:true,relations:[]};
@@ -439,11 +444,12 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
   assert.equal(restored.format,'TV');
   assert.deepEqual(restored._officialMALCategories,['Fantasy','Isekai']);
   assert.equal(restored._relationsLoaded,true);
-  assert.match(html,/const working=count<50&&\(candidateWarmupPromise\|\|batchFillPromise\)/,'a scheduled retry does not pretend network work is ongoing');
+  assert.match(html,/const working=count<visibleRecommendationLimit&&\(candidateWarmupPromise\|\|batchFillPromise\)/,'a scheduled retry does not pretend network work is ongoing');
   assert.match(html,/retry scheduled at/,'retry cooldown is explicitly shown');
   assert.match(html,/Unverified MAL #/,'diagnostics show the IDs and errors for unresolved candidates');
   const resumeCode=html.slice(html.indexOf('function resumeCandidateVerification('),html.indexOf('async function warmRecommendationMetadata('));
   const resume=new Function(`return ()=>{
+    const visibleRecommendationLimit=50;
     const document={hidden:false}, currentBatchIds=Array(40).fill(1), results=Array(13132).fill({m:{idMal:1}});
     const dog={m:{idMal:16385}}, batchFillPendingIds=new Map([[16385,{item:dog,reason:'relations'}]]);
     const candidateWarmupAttemptsById=new Map(), candidateWarmupItems=results, candidateWarmupCursor=0, candidateWarmupTarget=120, candidateWarmupPromise=null,candidateWarmupRetryTimer=0,batchFillCursor=results.length,batchFillPromise=null;
@@ -582,7 +588,7 @@ assert.equal(catalog.formatMatches(firstSeason, { multiseason: 'exclude' }, [], 
 assert.equal(catalog.formatMatches(laterSeason, { multiseason: 'include' }, [700], []), false, 'sequels are rejected unless their TV prequels are Completed');
 assert.deepEqual(catalog.matchingFormatKeys(tvSequel, [700]), ['tv','sequel'], 'card metadata exposes only the qualifying next-season facet');
 assert.deepEqual(catalog.matchingFormatKeys(firstSeason, []), ['tv','multiseason'], 'card metadata exposes the first-season multi-season facet');
-assert.ok(html.includes("const DEFAULT_EXCLUDED_CATEGORY_KEYS = ['horror','romance','scifi','sports','mecha','music','bl','gore','idol','band','mechtheme','gag','childcare'];"), 'all requested genres and themes plus existing exclusions are excluded by default');
+assert.ok(html.includes('const makeDefaultCategoryStates = () => ({});'), 'genre and theme filters start neutral');
 assert.match(html, /\{key:'tv',label:'TV Series',description:/, 'TV Series is the first format filter and has a tooltip');
 assert.match(html, /\{key:'ova',label:'OVAs',description:/, 'OVA has its own format filter and tooltip');
 assert.match(html, /\{key:'ona',label:'ONAs',description:/, 'ONA has its own format filter and tooltip');
@@ -602,10 +608,21 @@ assert.match(html, /--year-thumb-centre/, 'release-year callout follows the slid
 assert.doesNotMatch(html, /\.genre-pill\s*\{[^}]*background:\s*linear-gradient/s, 'genre and theme chips do not use gradients');
 assert.match(html, /#grid\s*\{[^}]*align-items:\s*stretch/, 'desktop grid rows stretch siblings to equal height');
 assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
-assert.match(html, /makeDefaultFormatStates = \(\) => \(\{tv:'include',movie:'exclude',ova:'exclude',ona:'exclude',special:'exclude',music:'exclude',sequel:'none',multiseason:'none'\}\)/, 'season filters are reduced to Sequels & Later Seasons and 2+ Seasons');
+assert.ok(html.includes("const makeDefaultFormatStates = () => Object.fromEntries(FORMATS.map(({key})=>[key,'none']));"), 'format and season filters start neutral');
 assert.match(html, /delete states\.unwatchedsequel/, 'the old duplicate Unwatched Sequels setting is migrated away');
 assert.match(html, /const legacyExtra = states\.extra/, 'old combined OVA / ONA / Specials preferences are migrated');
-assert.match(html, /function isEligibleCatalogAnime\(anime\)/, 'the local persistent index enforces finished status and MAL 6.0 score');
+{
+  const eligibilitySource=html.slice(html.indexOf('function isEligibleCatalogAnime('),html.indexOf('function animeDisplayTitle('));
+  const eligible=new Function('OLDEST_ANIME_YEAR','MAX_RELEASE_YEAR',eligibilitySource+';return isEligibleCatalogAnime')(2000,2026);
+  const title=(year,mean,status='Currently Airing')=>({startDate:{year},mal:{mean,status}});
+  assert.equal(eligible(title(2000,6.01)),true);
+  assert.equal(eligible(title(2026,6.01)),true);
+  assert.equal(eligible(title(2026,6)),false);
+  assert.equal(eligible(title(1999,9)),false);
+  assert.equal(eligible(title(2027,9)),false);
+  assert.equal(eligible(title(null,9)),false);
+}
+assert.match(html, /function isEligibleCatalogAnime\(anime\)/, 'the local persistent index enforces the year range and score above 6.0');
 assert.match(html, /items = \(items \|\| \[\]\)\.filter\(isEligibleCatalogAnime\)/, 'invalid old local cache entries are not used in recommendations');
 assert.match(html, /@media\(max-width:520px\)\s*\{[\s\S]*?\.recommendation-wrap\s*>\s*\.card\s*\{\s*flex:\s*0 0 auto/, 'mobile card heights remain content-sized');
 
@@ -1096,6 +1113,7 @@ assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finish
     const window={},nodes=new Map();
     const make=()=>{const classes=new Set(),attributes=new Map();return {style:{},textContent:'',hidden:false,classes,attributes,classList:{toggle:(key,flag)=>flag?classes.add(key):classes.delete(key),remove:key=>classes.delete(key)},setAttribute:(key,value)=>attributes.set(key,value),removeAttribute:key=>attributes.delete(key)};};
     const document={getElementById(id){if(!nodes.has(id))nodes.set(id,make());return nodes.get(id);}};
+    const visibleRecommendationLimit=50;
     const currentBatchIds=Array(40).fill(1),batchFillPendingIds=new Map(),candidateWarmupAttemptsById=new Map();
     let candidateWarmupPromise=null,batchFillPromise=null,candidateWarmupRetryTimer=0,candidateWarmupNextRetryAt=Date.now()+1000;
     ${progressCode}
@@ -1182,7 +1200,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 107 smoke tests passed.');
+console.log('Nimbus 108 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

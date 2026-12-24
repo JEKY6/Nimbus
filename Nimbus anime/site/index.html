@@ -140,6 +140,7 @@ a { color: inherit; }
 }
 .rating-number { display:flex;align-items:baseline;gap:3px; }
 .rating-value { font-size: 15px; font-weight: 720; line-height: 1; }
+.more-recommendations { display:flex; justify-content:center; margin-top:20px; }
 .rating-outof { font-size: 10px; font-weight: 500; color: var(--quiet); }
 .rating-stars { display:flex;align-items:center;gap:2px;color:var(--gold); }
 .rating-star { width:11px;height:11px;display:block; }
@@ -421,6 +422,7 @@ a { color: inherit; }
 <div id="nimbusProgress" class="np" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Nimbus progress"><div class="np-head"><span id="npLabel"></span><span id="npPct"></span></div><div class="np-track"><div id="npFill" class="np-fill"></div></div><div id="npDetail" class="np-detail"></div></div>
 <p id="msg" class="status" role="status" aria-live="polite"></p>
 <div class="sectionhead"><h2>Recommended Anime</h2><button id="refreshAnime" class="refresh-button" type="button" title="Recalculate recommendations using your saved anime profile." aria-label="Refresh anime recommendations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.3 15"/></svg><span>Refresh Anime</span></button></div><div id="grid"></div>
+<div class="more-recommendations"><button id="loadMoreAnime" class="refresh-button" type="button" aria-controls="grid" hidden>Load 50 more</button></div>
 </main></div>
 <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
 <aside id="drawer" class="drawer" aria-label="Main menu" aria-hidden="true">
@@ -455,14 +457,15 @@ a { color: inherit; }
       <div class="year-filter">
         <div class="year-filter-top"><label for="releaseYear" title="Earliest release year to include.">Release year</label></div>
         <div class="year-range-wrap" id="yearRangeWrap">
-          <output id="releaseYearValue" for="releaseYear">2011+</output>
-          <input id="releaseYear" class="year-range" type="range" min="1917" max="2027" value="2011" step="1" aria-label="Earliest release year">
+          <output id="releaseYearValue" for="releaseYear">2000–2026</output>
+          <input id="releaseYear" class="year-range" type="range" min="2000" max="2026" value="2000" step="1" aria-label="Earliest release year">
         </div>
-        <div class="year-range-scale"><span>1917</span><span id="releaseYearMax">2027</span></div>
+        <div class="year-range-scale"><span>2000</span><span id="releaseYearMax">2026</span></div>
       </div>
       <details class="filter-disclosure"><summary title="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" title="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary title="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" title="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary title="Filter by anime format and season relationships.">Formats & Seasons <span id="formatCount" class="filter-count" title="Active format and season filters">0 active</span></summary><div id="formatChips" class="chips"></div></details>
+      <div class="drawer-actions"><button id="clearFilters" class="drawer-action" type="button">Clear Filters</button></div>
     </section>
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span>Plan to Watch</span><span id="planCount" class="count">0</span></div>
@@ -470,7 +473,7 @@ a { color: inherit; }
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span>Hidden Anime</span><span id="dismissedCount" class="count">0</span></div>
     <div id="hiddenList" class="hidden-list"></div>
-    <div class="drawer-actions"><button id="restoreAll" class="drawer-action primary" type="button">Restore All</button><button id="clearFilters" class="drawer-action" type="button">Clear Filters</button></div>
+    <div class="drawer-actions"><button id="restoreAll" class="drawer-action primary" type="button">Restore All</button></div>
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span>Backup</span></div>
     <div class="backup-actions"><button id="exportSettings" class="drawer-action" type="button">Export</button><button id="importSettings" class="drawer-action" type="button">Import</button></div>
@@ -511,7 +514,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '107.0.0';
+const NIMBUS_BUILD_VERSION = '108.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -574,12 +577,12 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
       const failed=previous?.status==='error';
       const count=currentBatchIds.length;
       const pending=batchFillPendingIds.size;
-      const working=count<50&&(candidateWarmupPromise||batchFillPromise);
-      const retryScheduled=count<50&&candidateWarmupRetryTimer&&pending>0;
-      const shortfall=count<50;
+      const working=count<visibleRecommendationLimit&&(candidateWarmupPromise||batchFillPromise);
+      const retryScheduled=count<visibleRecommendationLimit&&candidateWarmupRetryTimer&&pending>0;
+      const shortfall=count<visibleRecommendationLimit;
       const verificationPending=shortfall&&pending>0&&[...batchFillPendingIds.keys()].some(id=>(candidateWarmupAttemptsById.get(id)||0)<3);
       const complete=!failed&&!working&&!retryScheduled&&!verificationPending;
-      const pct=failed?Math.min(99,Math.round(15+85*Math.max(0,Math.min(1,Number(previous?.fraction)||0)))):complete?100:Math.min(99,Math.round(count/50*100));
+      const pct=failed?Math.min(99,Math.round(15+85*Math.max(0,Math.min(1,Number(previous?.fraction)||0)))):complete?100:Math.min(99,Math.round(count/visibleRecommendationLimit*100));
       box.classList.toggle('is-complete',complete);
       box.setAttribute('role',complete?'status':'progressbar');
       if(complete){
@@ -595,7 +598,7 @@ const NP={tasks:new Map(),history:new Map(),recommendationStarted:false,
       document.getElementById('npLabel').textContent=failed?'Recommendation process needs attention':working?'Checking remaining recommendations':retryScheduled?'Verification scheduled':verificationPending?'Waiting for verification':shortfall&&pending?'Recommendations available':'Recommendations ready';
       document.getElementById('npPct').textContent=complete?'Done':retryScheduled?'Paused':pct+' %';
       document.getElementById('npDetail').textContent=failed?(previous?.error||'Check System Diagnostics for details'):
-        working?`${count} of 50 found · ${pending} waiting for verification`:
+        working?`${count} of ${visibleRecommendationLimit} found · ${pending} waiting for verification`:
         retryScheduled?`${count} verified matches · ${pending} unverified · retry scheduled at ${new Date(candidateWarmupNextRetryAt).toLocaleTimeString()}`:
         verificationPending?`${count} verified matches · ${pending} awaiting verification`:
         shortfall&&pending?`${count} verified matches · ${pending} ${pending===1?'title':'titles'} could not be verified; all other candidates checked`:
@@ -756,11 +759,11 @@ function restoreMissingSettingsFromMirror() {
     }
   } catch {}
 }
-const OLDEST_ANIME_YEAR = 1917;
-const CURRENT_YEAR = new Date().getFullYear();
-// Keep next year selectable for announced / upcoming anime releases.
-const MAX_RELEASE_YEAR = Math.max(2027, CURRENT_YEAR + 1);
-const DEFAULT_MIN_RELEASE_YEAR = 2011;
+const OLDEST_ANIME_YEAR = 2000;
+const MAX_RELEASE_YEAR = 2026;
+const DEFAULT_MIN_RELEASE_YEAR = OLDEST_ANIME_YEAR;
+const RECOMMENDATION_PAGE_SIZE = 50;
+let visibleRecommendationLimit = RECOMMENDATION_PAGE_SIZE;
 // A same-origin mirror can recover settings if a future app build accidentally drops a key.
 restoreMissingSettingsFromMirror();
 saveLocalSettingsMirror();
@@ -918,11 +921,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 107) {
-    throw new Error('Nimbus 107 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 108) {
+    throw new Error('Nimbus 108 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 107 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 108 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1179,13 +1182,10 @@ function clearLegacyShownHistory(user = currentUser()) {
   try { localStorage.removeItem(legacyShownRecommendationsKey(user)); } catch {}
 }
 const filterKey = user => 'nimbus-anime-category-filters:' + user.toLowerCase();
-const filterDefaultsKey = user => 'nimbus-anime-default-exclusions-v1:' + user.toLowerCase();
 const formatDefaultsKey = user => 'nimbus-anime-format-defaults-v1:' + user.toLowerCase();
-const DEFAULT_EXCLUDED_CATEGORY_KEYS = ['horror','romance','scifi','sports','mecha','music','bl','gore','idol','band','mechtheme','gag','childcare'];
-const DEFAULT_EXCLUSIONS_VERSION = 5;
 const DEFAULT_FORMATS_VERSION = 4;
-const makeDefaultCategoryStates = () => Object.fromEntries(DEFAULT_EXCLUDED_CATEGORY_KEYS.map(key => [key, 'exclude']));
-const makeDefaultFormatStates = () => ({tv:'include',movie:'exclude',ova:'exclude',ona:'exclude',special:'exclude',music:'exclude',sequel:'none',multiseason:'none'});
+const makeDefaultCategoryStates = () => ({});
+const makeDefaultFormatStates = () => Object.fromEntries(FORMATS.map(({key})=>[key,'none']));
 const isFilterActive = state => state === 'include' || state === 'exclude';
 const releaseYearKey = user => 'nimbus-anime-min-release-year:' + user.toLowerCase();
 const currentUser = () => ($('#user').value.trim() || 'JEKY06').toLowerCase();
@@ -1210,8 +1210,8 @@ function updateReleaseYearMarker(value=minReleaseYear){
   const centre=width?thumbWidth/2+usable*(percent/100):percent+'%';
   if(typeof centre==='number')wrap?.style.setProperty('--year-thumb-centre',`${centre}px`);
   else wrap?.style.setProperty('--year-thumb-centre',centre);
-  $('#releaseYearValue').textContent=`${current}+`;
-  $('#releaseYearValue').title=`Include anime released in ${current} or later.`;
+  $('#releaseYearValue').textContent=`${current}–${MAX_RELEASE_YEAR}`;
+  $('#releaseYearValue').title=`Include anime released from ${current} through ${MAX_RELEASE_YEAR}.`;
 }
 function syncReleaseYearControl() {
   const slider = $('#releaseYear');
@@ -1230,11 +1230,12 @@ function planEntries(user=currentUser()) {
   } catch { return []; }
 }
 const savePlanEntries = (entries,user=currentUser()) => { localStorage.setItem(planKey(user), JSON.stringify(entries)); saveLocalSettingsMirror(); profileListSync.schedule(user); }
-function isFinishedAnime(anime) { return String(anime?.mal?.status || '').trim().toLowerCase() === 'finished airing'; }
 function isEligibleCatalogAnime(anime) {
   const rawMean = anime?.mal?.mean;
   const score = rawMean != null ? Number(rawMean) : Number(anime?.averageScore) / 10;
-  return isFinishedAnime(anime) && Number.isFinite(score) && score >= 6;
+  const year = Number(anime?.startDate?.year);
+  return Number.isInteger(year) && year >= OLDEST_ANIME_YEAR && year <= MAX_RELEASE_YEAR
+    && Number.isFinite(score) && score > 6 && score <= 10;
 }
 function animeDisplayTitle(anime, fallback = 'Unknown Title') {
   const english = anime?.title?.english;
@@ -1399,19 +1400,6 @@ function loadFilterStates() {
     const parsed = JSON.parse(localStorage.getItem(filterKey(user)) || '{}');
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) states = parsed;
   } catch {}
-  // One-time v72 migration applies the requested exclusions to existing users.
-  // Later custom choices are kept because the migration marker is saved per MAL username.
-  try {
-    const appliedVersion = Number.parseInt(localStorage.getItem(filterDefaultsKey(user)) || '0', 10) || 0;
-    if (appliedVersion < DEFAULT_EXCLUSIONS_VERSION) {
-      for (const key of DEFAULT_EXCLUDED_CATEGORY_KEYS) states[key] = 'exclude';
-      localStorage.setItem(filterKey(user), JSON.stringify(states));
-      localStorage.setItem(filterDefaultsKey(user), String(DEFAULT_EXCLUSIONS_VERSION));
-    }
-  } catch {
-    for (const key of DEFAULT_EXCLUDED_CATEGORY_KEYS) states[key] = 'exclude';
-  }
-  saveLocalSettingsMirror();
   return states;
 }
 let categoryStates = loadFilterStates();
@@ -1577,7 +1565,6 @@ async function fetchMALUserStatus(user,status){
 // Public MyAnimeList catalogue data, read through the same-origin Nimbus Worker.
 // The official MAL Client ID is used by the Worker and never reaches the browser.
 const MAL_PUBLIC_CATALOG_API='/api/mal-catalog';
-const MAL_RECENT_MIN_SCORE=60; // MAL mean is normalized to 0–100 in Nimbus. The server catalog is built with mean >= 6.
 const PRIMARY_RECOMMENDATION_POOL_LIMIT=500; // Top current model/content-ranked candidates are shown before catalogue fallback.
 let malApiQueue=Promise.resolve();
 let malApiLastRequestAt=0;
@@ -1964,7 +1951,7 @@ async function fetchNimbusRecommendationsInner(sources){
   let scoringModel=modelBundle?.model||null;const hybridNew=new Map();let hybridExtended=0;
   if(modelBundle?.bridge){
     // Load the newest-anime catalogue first so the trained model can score it from MAL genres, studios, format, score and episodes.
-    $('#msg').textContent='Using the locally saved MAL anime database (score 6.0+)…';
+    $('#msg').textContent='Using the 2000–2026 MAL catalogue (score above 6.0)…';
     try{catalogue=await loadRecentMALCatalog();}catch(error){catalogueError=error;}
     NP.update('search','Preparing recommendations',0.5,'Newest anime catalogue ready');
     if(catalogue.length){
@@ -2002,13 +1989,12 @@ async function fetchNimbusRecommendationsInner(sources){
   $('#msg').textContent='Learning your preferences from MyAnimeList…';
   let taste={vector:new Map(),profileTitles:0};
   try{taste=await buildTasteVector(sources);}catch(error){console.warn('Could not build the MAL content profile; new titles will use general quality ranking.',error);}
-  $('#msg').textContent='Using the locally saved MAL anime database (score 6.0+)…';
+  $('#msg').textContent='Using the 2000–2026 MAL catalogue (score above 6.0)…';
   if(!catalogue.length&&!catalogueError){try{catalogue=await loadRecentMALCatalog();}catch(error){catalogueError=error;}}
   activeTasteVector=taste;
   nimbusTrainedIds=trainedIds;
   const catalogueById=new Map(catalogue.map(anime=>[Number(anime.idMal),anime]));
-  // The cloud index is the eligibility gate: a model prediction is usable only when its
-  // MAL record is present in the score >= 6 catalogue. Low/unscored IDs are not hydrated later.
+  // Only rank model predictions with an eligible record in the local MAL catalogue.
   modelItems=modelItems.filter(item=>{
     const id=Number(item?.m?.idMal),known=catalogueById.get(id);
     if(!known||!isEligibleCatalogAnime(known))return false;
@@ -2484,7 +2470,7 @@ function addRecommendationCandidate(item,currentIds,stats){
   currentIds.add(id);
   currentBatchIds.push(id);
   currentBatchIds.sort((a,b)=>(resultsOrderById.get(a)??Number.MAX_SAFE_INTEGER)-(resultsOrderById.get(b)??Number.MAX_SAFE_INTEGER));
-  if(currentBatchIds.length>50){const removed=currentBatchIds.pop();currentIds.delete(removed);}
+  if(currentBatchIds.length>visibleRecommendationLimit){const removed=currentBatchIds.pop();currentIds.delete(removed);}
   if(item.recommendationTier==='fallback')stats.fallbackMatched++;
 }
 function evaluateReadyCandidate(item,currentIds,stats){
@@ -2524,14 +2510,15 @@ async function fillVisibleBatchInner({nextBatch=false}={}){
   const reportScan=()=>{
     syncBatchPendingCounters(stats);
     const fraction=scanTotal?Math.min(1,stats.checked/scanTotal):1;
-    NP.update('fill','Finding recommendations',batchFillPendingIds.size&&currentBatchIds.length<50?Math.min(.99,Math.max(currentBatchIds.length/50,fraction)):Math.max(currentBatchIds.length/50,fraction),
-      `${currentBatchIds.length} of 50 found · ${stats.checked.toLocaleString()} of ${scanTotal.toLocaleString()} unique candidates checked · ${batchFillPendingIds.size.toLocaleString()} waiting for metadata`);
+    NP.update('fill','Finding recommendations',batchFillPendingIds.size&&currentBatchIds.length<visibleRecommendationLimit?Math.min(.99,Math.max(currentBatchIds.length/visibleRecommendationLimit,fraction)):Math.max(currentBatchIds.length/visibleRecommendationLimit,fraction),
+      `${currentBatchIds.length} of ${visibleRecommendationLimit} found · ${stats.checked.toLocaleString()} of ${scanTotal.toLocaleString()} unique candidates checked · ${batchFillPendingIds.size.toLocaleString()} waiting for metadata`);
   };
   // Revisit only candidates deferred for metadata. Their source IDs were already
   // counted by the persistent cursor, so a warm-up slice never restarts the scan.
   const pendingReady=[...batchFillPendingIds.entries()].sort((a,b)=>(resultsOrderById.get(a[0])??Number.MAX_SAFE_INTEGER)-(resultsOrderById.get(b[0])??Number.MAX_SAFE_INTEGER));
   for(const [id,entry] of pendingReady){
     if(generation!==batchFillGeneration)return;
+    if(currentBatchIds.length>=visibleRecommendationLimit)break;
     const item=entry.item;
     if(hidden.has(id)){batchFillPendingIds.delete(id);stats.dismissed++;continue;}
     if(candidateDefinitelyRejected(item)){batchFillPendingIds.delete(id);stats.filtered++;continue;}
@@ -2541,7 +2528,7 @@ async function fillVisibleBatchInner({nextBatch=false}={}){
   }
   let lastProgressAt=performance.now();
   reportScan();
-  while(currentBatchIds.length<50&&batchFillCursor<results.length&&generation===batchFillGeneration){
+  while(currentBatchIds.length<visibleRecommendationLimit&&batchFillCursor<results.length&&generation===batchFillGeneration){
     const item=results[batchFillCursor++];
     const id=Number(item?.m?.idMal);
     if(!Number.isSafeInteger(id)||id<=0||batchFillScannedIds.has(id)||currentIds.has(id))continue;
@@ -2583,7 +2570,7 @@ async function fillVisibleBatchInner({nextBatch=false}={}){
   reportScan();
   render();
   const remaining=batchFillCursor<results.length;
-  if(currentBatchIds.length===50)$('#msg').textContent='Showing 50 matching recommendations.';
+  if(currentBatchIds.length===visibleRecommendationLimit)$('#msg').textContent=`Showing ${currentBatchIds.length.toLocaleString()} matching recommendations.`;
   else if(currentBatchIds.length)$('#msg').textContent=batchFillPendingIds.size
     ? `Showing ${currentBatchIds.length} matches. ${batchFillPendingIds.size.toLocaleString()} candidates are waiting for missing metadata; Nimbus will retry them without rescanning the catalogue.`
     : remaining
@@ -2601,17 +2588,18 @@ function scheduleVisibleBatchFill(nextBatch=false){
   if(batchFillPromise){batchFillRequested=true;return batchFillPromise;}
   const run=async()=>{
     do{batchFillRequested=false;await fillVisibleBatch();}
-    while(batchFillRequested&&currentBatchIds.length<50);
+    while(batchFillRequested&&currentBatchIds.length<visibleRecommendationLimit);
   };
   const active=run().catch(error=>{
     batchFillLastError=error;
     $('#msg').textContent=`The model ranked ${results.length.toLocaleString()} titles, but Nimbus could not prepare the anime cards: ${error.message}`;
   }).finally(()=>{
     batchFillPromise=null;
+    updateLoadMoreAnime();
     NP.render();
     // A metadata slice can finish in the same tick as this fill. Do not lose that
     // refill request between the loop condition and promise cleanup.
-    if(batchFillRequested&&currentBatchIds.length<50&&!document.hidden){
+    if(batchFillRequested&&currentBatchIds.length<visibleRecommendationLimit&&!document.hidden){
       batchFillRequested=false;
       void scheduleVisibleBatchFill();
     }else if(batchFillCursor>=results.length){
@@ -2621,7 +2609,21 @@ function scheduleVisibleBatchFill(nextBatch=false){
   batchFillPromise=active;
   return active;
 }
-async function advanceRecommendationBatch(){await scheduleVisibleBatchFill(true);return currentBatchIds.length;}
+function updateLoadMoreAnime(){
+  const button=$('#loadMoreAnime');
+  button.hidden=!currentBatchIds.length||(batchFillCursor>=results.length&&!batchFillPendingIds.size);
+  button.disabled=Boolean(batchFillPromise||nimbusRunInProgress)||currentBatchIds.length<visibleRecommendationLimit;
+}
+async function loadMoreAnime(){
+  if(batchFillPromise||nimbusRunInProgress||currentBatchIds.length<visibleRecommendationLimit
+    ||(batchFillCursor>=results.length&&!batchFillPendingIds.size))return;
+  visibleRecommendationLimit+=RECOMMENDATION_PAGE_SIZE;
+  updateLoadMoreAnime();
+  try{
+    await scheduleVisibleBatchFill();
+    resumeCandidateVerification();
+  }finally{updateLoadMoreAnime();}
+}
 async function hydrateCandidateDetailsFromCache(items=results.slice(0,RECOMMENDATION_METADATA_WARMUP_BATCH)){
   // Only optional tag/season filters benefit from detail-cache hydration. Core catalogue
   // filters already have their fields locally, so do not scan/deserialise the full detail store.
@@ -2667,7 +2669,7 @@ async function hydrateCandidateDetailsFromCache(items=results.slice(0,RECOMMENDA
   });
 }
 function resumeCandidateVerification(){
-  if(document.hidden||currentBatchIds.length>=50||!results.length||candidateWarmupPromise||candidateWarmupRetryTimer)return false;
+  if(document.hidden||currentBatchIds.length>=visibleRecommendationLimit||!results.length||candidateWarmupPromise||candidateWarmupRetryTimer)return false;
   const pending=[...batchFillPendingIds.values()].map(entry=>entry.item);
   if(batchFillCursor>=results.length){
     // A completed catalogue scan needs only its unresolved candidates, even when
@@ -2703,7 +2705,7 @@ async function warmRecommendationMetadata(items=results,target=120){
     const chunkSize=6;
     const attemptLimit=Math.min(candidateWarmupTarget,candidateWarmupItems.length);
     const candidateIsReady=item=>candidateFilterReadiness(item)==='ready';
-    while(generation===candidateWarmupGeneration&&candidateWarmupCursor<attemptLimit&&currentBatchIds.length<50&&!document.hidden){
+    while(generation===candidateWarmupGeneration&&candidateWarmupCursor<attemptLimit&&currentBatchIds.length<visibleRecommendationLimit&&!document.hidden){
       const candidates=[];const now=Date.now();
       while(candidateWarmupCursor<attemptLimit&&candidates.length<chunkSize){
         const item=candidateWarmupItems[candidateWarmupCursor++];
@@ -2754,10 +2756,10 @@ async function warmRecommendationMetadata(items=results,target=120){
       // throttle or suspend timers while hidden; resume from visibilitychange.
       if(document.hidden)return;
       if(candidateWarmupRestartRequested){candidateWarmupRestartRequested=false;void warmRecommendationMetadata(candidateWarmupItems,candidateWarmupTarget);return;}
-      if(currentBatchIds.length<50&&candidateWarmupCursor<candidateWarmupItems.length){
+      if(currentBatchIds.length<visibleRecommendationLimit&&candidateWarmupCursor<candidateWarmupItems.length){
         const nextTarget=Math.min(candidateWarmupItems.length,Math.max(candidateWarmupTarget,candidateWarmupCursor)+RECOMMENDATION_METADATA_WARMUP_BATCH);
         if(nextTarget>candidateWarmupTarget)void warmRecommendationMetadata(candidateWarmupItems,nextTarget);
-      }else if(currentBatchIds.length<50&&batchFillPendingIds.size&&candidateWarmupCursor>=candidateWarmupItems.length){
+      }else if(currentBatchIds.length<visibleRecommendationLimit&&batchFillPendingIds.size&&candidateWarmupCursor>=candidateWarmupItems.length){
         // Retry only transiently failed candidates, preserving their attempt
         // counters across the retry window. Permanent failures stop after 3 tries.
         const retryable=[...batchFillPendingIds.values()].map(entry=>entry.item).filter(item=>{
@@ -2772,7 +2774,7 @@ async function warmRecommendationMetadata(items=results,target=120){
           candidateWarmupRetryTimer=setTimeout(()=>{
             candidateWarmupRetryTimer=0;
             candidateWarmupNextRetryAt=0;
-            if(document.hidden||currentBatchIds.length>=50)return;
+            if(document.hidden||currentBatchIds.length>=visibleRecommendationLimit)return;
             candidateWarmupItems=retryable;
             warmedRecommendationIds=new Set();
             candidateWarmupCursor=0;
@@ -2798,6 +2800,7 @@ async function load(user,isRefresh=false,runToken=nimbusRunGeneration){
   candidateWarmupNextRetryAt=0;
   candidateWarmupAttemptsById=new Map();
   warmedRecommendationIds=new Set();
+  visibleRecommendationLimit=RECOMMENDATION_PAGE_SIZE;
   results=[];resultsById.clear();resultsOrderById.clear();currentBatchIds=[];resetBatchFillTracking([]);seen=new Set();completed=new Set();completedTv=new Set();completedAnimeRows=[];completedSequelDiscoveryPromise=null;completedSequelDiscoveryUser='';batchFillGeneration++;
   metadataBatchIndex=0;filterCatalogKey='';filterCatalogResolvedKey='';filterCatalogRetryAt=0;filterCatalogPromise=null;nimbusTrainedIds=new Set();activeTasteVector={vector:new Map(),profileTitles:0};batchFillLastError=null;batchFillStats={checked:0,metadataMissing:0,themeMetadataMissing:0,relationMetadataMissing:0,filtered:0,previouslyShown:0,dismissed:0,primaryChecked:0,fallbackChecked:0,fallbackMatched:0};
   renderDrawer();
@@ -2847,7 +2850,7 @@ async function load(user,isRefresh=false,runToken=nimbusRunGeneration){
     await scheduleVisibleBatchFill(isRefresh);
     if(runIsStale())return;
     renderDrawer();
-    if(ranked.total && currentBatchIds.length===50 && !batchFillLastError){
+    if(ranked.total && currentBatchIds.length===visibleRecommendationLimit && !batchFillLastError){
       const modelText=ranked.modelAvailable?`${ranked.modelCount.toLocaleString()} trained-model titles`:'trained model files not uploaded (new-title discovery active)';
       const newText=ranked.newCount?`${ranked.newCount.toLocaleString()} new/recent MAL titles`:'no additional recent MAL titles';
       $('#msg').textContent=`Nimbus loaded ${modelText} and ${newText}; showing ${currentBatchIds.length} after filters (${completedCount.toLocaleString()} Completed, ${droppedCount.toLocaleString()} Dropped, ${watchingRows.length.toLocaleString()} Watching excluded).`;
@@ -2863,9 +2866,8 @@ function matchesSelectedCategories(m) {
   return window.NimbusCatalog.matchesSelectedCategories(m, allCategories, categoryStates);
 }
 function releaseYearMatches(m) {
-  if (minReleaseYear <= OLDEST_ANIME_YEAR) return true;
   const year = Number(m.startDate?.year);
-  if (Number.isInteger(year)) return year >= minReleaseYear;
+  if (Number.isInteger(year)) return year >= minReleaseYear && year <= MAX_RELEASE_YEAR;
   return false;
 }
 function formatMatches(m) {
@@ -3216,13 +3218,14 @@ async function refreshCurrentBatchForFilters(){
   batchFillLastError=null;
   const hidden=dismissed();
   const byId=new Map(results.map(item=>[Number(item.m.idMal),item]));
+  visibleRecommendationLimit=RECOMMENDATION_PAGE_SIZE;
   const retained=currentBatchIds.filter(id=>{
     const item=byId.get(Number(id));
     if(!item||hidden.has(Number(id))||!hasCoreCandidateMetadata(item))return false;
     if(!hasRequiredCandidateMetadata(item))return false;
     if(candidateFilterReadiness(item)!=='ready')return false;
     return matchesSelectedCategories(item.m)&&formatMatches(item.m)&&releaseYearMatches(item.m);
-  });
+  }).slice(0,visibleRecommendationLimit);
   currentBatchIds=retained;
   batchFillGeneration++;
   resetBatchFillTracking(retained);
@@ -3279,11 +3282,12 @@ async function fillDescriptionPanel(m,panel){
 function renderRating(container,score,id,votes){
   const number=Number(score);
   if(!(number>0)){container.textContent='Not rated';return;}
-  const label=`MyAnimeList rating ${number.toFixed(1)} out of 10${votes>0?` from ${votes.toLocaleString()} ratings`:''}`;
+  const displayed=number.toFixed(Number.isInteger(number*10)?1:2);
+  const label=`MyAnimeList rating ${displayed} out of 10${votes>0?` from ${votes.toLocaleString()} ratings`:''}`;
   container.title=label;
   container.setAttribute('role','img');container.setAttribute('aria-label',label);
   const numbers=document.createElement('span');numbers.className='rating-number';
-  const value=document.createElement('span');value.className='rating-value';value.textContent=number.toFixed(1);
+  const value=document.createElement('span');value.className='rating-value';value.textContent=displayed;
   const outof=document.createElement('span');outof.className='rating-outof';outof.textContent='/10';
   numbers.append(value,outof);
   const stars=document.createElement('span');stars.className='rating-stars';stars.setAttribute('aria-hidden','true');
@@ -3301,6 +3305,7 @@ const recommendationSourceIcons={
   supplement:'<path d="M12 5v14M5 12h14"/>'
 };
 function render() {
+  updateLoadMoreAnime();
   // Hidden Anime suppresses an individual title or every MAL-linked title in its franchise.
   const hidden=dismissed(); const planned=new Set(planEntries().map(item=>Number(item.id)));
   const show = currentBatchIds
@@ -3326,7 +3331,7 @@ function render() {
     const {m}=item;
     const id=Number(m.idMal),cardOwner=listSyncActiveResultsUser||currentUser();
     const signature=JSON.stringify([
-      animeDisplayTitle(m),m.coverImage?.large||'',m.averageScore||0,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
+      animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
       m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
       item.recommendationTier||'',item.recommendationSource||m._recommendationSource||'',
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
@@ -3376,7 +3381,7 @@ function render() {
     const info=document.createElement('div'); info.className='info';
     const cardhead=document.createElement('div'); cardhead.className='cardhead';
     const h=document.createElement('h2'); h.textContent=animeDisplayTitle(m);
-    const rating=document.createElement('div'); rating.className='rating'; const score=m.averageScore?(m.averageScore/10).toFixed(1):null;
+    const rating=document.createElement('div'); rating.className='rating'; const score=m.mal?.mean??Number(m.averageScore)/10;
     renderRating(rating,score,id,m.mal?.numScoringUsers);
     cardhead.append(h);
     const recommendationSource=String(item.recommendationSource||m._recommendationSource||'');
@@ -3785,7 +3790,7 @@ $('#menuButton').onclick=openDrawer;$('#drawerClose').onclick=closeDrawer;$('#dr
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#trailerModal').hidden){closeTrailerModal();return;}if($('#drawer').classList.contains('open'))closeDrawer();}});
 $('#trailerClose').onclick=closeTrailerModal;$('#trailerBackdrop').onclick=closeTrailerModal;
 $('#restoreAll').onclick=async()=>{saveDismissed([]);render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
-$('#clearFilters').onclick=()=>{categoryStates=makeDefaultCategoryStates();formatStates=makeDefaultFormatStates();minReleaseYear=DEFAULT_MIN_RELEASE_YEAR;saveFilterStates();try{localStorage.setItem(filterDefaultsKey(currentUser()),String(DEFAULT_EXCLUSIONS_VERSION));localStorage.setItem(formatDefaultsKey(currentUser()),String(DEFAULT_FORMATS_VERSION));localStorage.setItem(releaseYearKey(currentUser()),String(minReleaseYear));}catch{}saveLocalSettingsMirror();syncReleaseYearControl();renderFilterChips();refreshCurrentBatchForFilters();};
+$('#clearFilters').onclick=()=>{categoryStates=makeDefaultCategoryStates();formatStates=makeDefaultFormatStates();minReleaseYear=DEFAULT_MIN_RELEASE_YEAR;saveFilterStates();try{localStorage.setItem(formatDefaultsKey(currentUser()),String(DEFAULT_FORMATS_VERSION));localStorage.setItem(releaseYearKey(currentUser()),String(minReleaseYear));}catch{}saveLocalSettingsMirror();syncReleaseYearControl();renderFilterChips();refreshCurrentBatchForFilters();};
 function validateBackupSetting(key, value) {
   if (!isNimbusSettingsKey(key) || typeof value !== 'string' || value.length > 2000000) return false;
   if (key === USER_STORAGE_KEY) return value.length <= 64;
@@ -3859,6 +3864,7 @@ function releaseRecommendationUiLock(){
   const grid=$('#grid'),button=$('#refreshAnime');
   grid?.classList.remove('is-refreshing');grid?.removeAttribute('aria-busy');
   if(button){button.disabled=false;button.setAttribute('aria-busy','false');}
+  updateLoadMoreAnime();
 }
 function recoverStalledNimbusRun(reason='resume'){
   if(document.hidden||!nimbusRunInProgress)return false;
@@ -3885,6 +3891,7 @@ const run=(isRefresh=false)=>{
   if(nimbusRunInProgress)return;
   const runToken=++nimbusRunGeneration;
   nimbusRunInProgress=true;nimbusRunStartedAt=Date.now();window.__nimbusLastActivityAt=nimbusRunStartedAt;
+  updateLoadMoreAnime();
   const newUser=currentUser(),refreshButton=$('#refreshAnime');
   if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}
   try{localStorage.setItem(USER_STORAGE_KEY,$('#user').value.trim()||'JEKY06');saveLocalSettingsMirror();}catch{}
@@ -3907,6 +3914,7 @@ window.__nimbusRun=run;
 $('#user').addEventListener('change',()=>{try{localStorage.setItem(USER_STORAGE_KEY, $('#user').value.trim() || 'JEKY06');saveLocalSettingsMirror();}catch{}$('#syncCodeDisplay').hidden=true;$('#syncCodeDisplay').value='';renderListSyncSettings();renderDrawer();void profileListSync.sync(currentUser());});
 $('#form').onsubmit=e=>{e.preventDefault();run();};
 $('#refreshAnime').onclick=()=>run(true);
+$('#loadMoreAnime').onclick=()=>void loadMoreAnime();
 syncReleaseYearControl();renderFilterChips();renderDrawer();renderListSyncSettings();
 void profileListSync.sync(currentUser());
 window.addEventListener('focus',()=>void profileListSync.sync(currentUser()));
