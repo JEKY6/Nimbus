@@ -307,21 +307,27 @@ const wellEstablished = { averageScore: 81, mal: { numScoringUsers: 1500 } };
 assert.ok(catalog.communityRating(wellEstablished) > catalog.communityRating(highButSparse));
 assert.equal(catalog.communityRating({ averageScore: 92, mal: { numListUsers: 4000 } }), 7);
 assert.equal(catalog.communityRating({ averageScore: 92, mal: { numScoringUsers: 0 } }), 7);
+assert.deepEqual(catalog.narrativeTag('Female Protagonist'), {kind:'character',label:'female lead'});
+assert.deepEqual(catalog.narrativeTag('Time Loops'), {kind:'plot',label:'time loop'});
+assert.equal(catalog.narrativeTag('Japanese Production'), undefined);
+assert.equal(catalog.communityReach({}), .5);
+const reachInput = {startDate:{year:2026},mal:{numListUsers:10000,numScoringUsers:1200}};
+assert.ok(catalog.communityReach(reachInput,2026) > catalog.communityReach(reachInput,2030));
+assert.ok(catalog.communityReach(reachInput,2026) > catalog.communityReach({mal:{numListUsers:200}},2026));
 assert.equal(catalog.communityRating({ averageScore: 0, mal: { numScoringUsers: 500 } }), 7);
 assert.ok(catalog.communityRating({ averageScore: 60, mal: { numScoringUsers: 300 } }) < 7);
 
 {
-  const ranking = html.slice(html.indexOf('async function buildTasteVector('), html.indexOf('// Core catalogue fields already live'));
-  const sandbox = vm.createContext({ window: { NimbusCatalog: catalog },
-    nimbusCatalogById: new Map([[1, { feature: 'liked' }], [2, { feature: 'disliked' }]]),
-    animePreferenceFeatures: anime => anime.feature ? [{ key: anime.feature, weight: 1 }] : []
-  });
+  const ranking = html.slice(html.indexOf('let nimbusCatalogById='), html.indexOf('// Core catalogue fields already live'));
+  const sandbox = vm.createContext({ window: { NimbusCatalog: catalog }, malNames: catalog.malNames });
   const { buildTasteVector, scoreNewMALAnime, blendPrediction } = vm.runInContext(
-    ranking + '\n({ buildTasteVector, scoreNewMALAnime, blendPrediction })', sandbox
+    ranking + '\n' +
+    'nimbusCatalogById.set(1, { tags: ["Time Loops"] }); nimbusCatalogById.set(2, { tags: ["Revenge"] });' +
+    '({ buildTasteVector, scoreNewMALAnime, blendPrediction })', sandbox
   );
   const taste = await buildTasteVector([{ id: 1, status: 'completed', score: 9 }, { id: 2, status: 'completed', score: 4 }]);
-  assert.ok(scoreNewMALAnime({ ...wellEstablished, feature: 'liked' }, taste)
-    > scoreNewMALAnime({ ...wellEstablished, feature: 'disliked' }, taste));
+  assert.ok(scoreNewMALAnime({ ...wellEstablished, tags: ['Time Loop'] }, taste)
+    > scoreNewMALAnime({ ...wellEstablished, tags: ['Revenge'] }, taste));
   assert.ok(scoreNewMALAnime(wellEstablished, taste) > scoreNewMALAnime(highButSparse, taste));
   assert.ok(blendPrediction(.4, 9, .35) > blendPrediction(.4, 6, .35));
 }
@@ -1176,7 +1182,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 106 smoke tests passed.');
+console.log('Nimbus 107 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

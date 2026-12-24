@@ -295,6 +295,56 @@
     return matches;
   }
 
+  // These labels describe narrative traits already present in the catalogue.
+  const narrativeGroups = {
+    character: [
+      ['female lead', 'female protagonist'],
+      ['male lead', 'male protagonist'],
+      ['nonhuman lead', 'non-human protagonist', 'non-human protagonists'],
+      ['ensemble cast'], ['adult cast', 'primarily adult cast'],
+      ['female cast', 'primarily female cast', 'predominantly female cast'],
+      ['male cast', 'primarily male cast'], ['teen cast', 'primarily teen cast'],
+      ['tsundere'], ['kuudere']
+    ],
+    plot: [
+      ['time loop', 'time loops'], ['time travel'], ['time skip'],
+      ['coming of age'], ['revenge'], ['reincarnation'], ['survival'],
+      ['conspiracy'], ['detective', 'detective work'], ['politics', 'political intrigue'],
+      ['training arc'], ['war'], ['tournament', 'tournaments'],
+      ['magic'], ['family life'], ['friendship'], ['tragedy'],
+      ['love triangle'], ['love polygon'], ['unrequited love'], ['swordplay'],
+      ['ongoing story', 'plot continuity'], ['episodic']
+    ],
+    setting: [
+      ['isekai'], ['alternate world', 'alternative world'],
+      ['urban fantasy'], ['school life', 'school setting'],
+      ['post-apocalyptic', 'post apocalypse'], ['virtual world', 'virtual reality'],
+      ['space'], ['military'], ['workplace']
+    ]
+  };
+  const narrativeByTag = new Map(
+    Object.entries(narrativeGroups).flatMap(([kind, groups]) =>
+      groups.flatMap(([label, ...aliases]) => [label, ...aliases].map(tag => [tag, { kind, label }]))
+    )
+  );
+  function narrativeTag(tag) {
+    return narrativeByTag.get(String(tag).trim().toLowerCase());
+  }
+
+  function communityReach(m, year = new Date().getFullYear()) {
+    const members = Number(m?.mal?.numListUsers);
+    const votes = Number(m?.mal?.numScoringUsers);
+    const released = Number(m?.startDate?.year);
+    const recent = released > 0 && released >= year - 1;
+    const strength = (count, target) => Number.isSafeInteger(count) && count > 0
+      ? Math.min(1, Math.log1p(count) / Math.log1p(target))
+      : null;
+    const audience = strength(members, recent ? 25000 : 100000);
+    const ratings = strength(votes, recent ? 5000 : 25000);
+    if (audience == null || ratings == null) return audience ?? ratings ?? .5;
+    return .6 * audience + .4 * ratings;
+  }
+
   function communityRating(m) {
     const prior = 7;
     const score = Number(m?.mal?.mean ?? Number(m?.averageScore) / 10);
@@ -379,6 +429,8 @@
     isUnannouncedSequel,
     matchesSelectedCategories,
     categoryTaxonomyOptions,
+    narrativeTag,
+    communityReach,
     communityRating,
     buildRecommendationTiers,
     formatMatches

@@ -511,7 +511,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '106.0.0';
+const NIMBUS_BUILD_VERSION = '107.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -918,11 +918,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 106) {
-    throw new Error('Nimbus 106 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 107) {
+    throw new Error('Nimbus 107 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 106 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 107 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1834,12 +1834,18 @@ async function fetchMALAnimeDetail(id,{includeThemes=activeTagFilterCategories()
   return task;
 }
 let nimbusCatalogById=new Map(),nimbusFeatureWeights=new Map();
+const generalCatalogueTags=new Set(['japanese production','chinese production','present','time','place','earth','asia','japan','tropes','new','storytelling','ending']);
 function animePreferenceFeatures(anime){
   const features=new Map();
   const add=(prefix,name,weight)=>{const key=`${prefix}:${String(name).trim().toLowerCase()}`;features.set(key,{key,weight:weight*(nimbusFeatureWeights.get(key)??1)});};
   const genres=new Set(malNames(anime?.genres).map(name=>name.toLowerCase()));
   for(const name of genres)add('genre',name,1);
-  for(const name of malNames(anime?.tags))if(!genres.has(name.toLowerCase()))add('theme',name,.6);
+  const tags=malNames([...(anime?.tags||[]),...(anime?._communityTags||[])]);
+  for(const name of new Set([...genres,...tags.map(tag=>tag.toLowerCase())])){
+    const narrative=window.NimbusCatalog.narrativeTag(name);
+    if(narrative)add(narrative.kind,narrative.label,narrative.kind==='plot'?.95:.8);
+    else if(!genres.has(name)&&!generalCatalogueTags.has(name))add('theme',name,.45);
+  }
   for(const name of malNames(anime?.demographics))add('demo',name,.7);
   for(const name of malNames(anime?.mal?.studios))add('studio',name,.4);
   if(anime?.format&&anime.format!=='UNKNOWN')add('format',anime.format,.25);
@@ -1878,6 +1884,7 @@ async function buildTasteVector(sources){
 }
 function scoreNewMALAnime(anime,taste){
   const community=window.NimbusCatalog.communityRating(anime);
+  const reach=window.NimbusCatalog.communityReach(anime);
   const features=animePreferenceFeatures(anime);
   let positive=0,negative=0,total=0;
   for(const feature of features){
@@ -1887,7 +1894,7 @@ function scoreNewMALAnime(anime,taste){
     total+=feature.weight;
   }
   const affinity=total?(positive-.6*negative)/total:0;
-  return Math.max(0,Math.min(1,.35+.65*affinity+.06*(community-7)));
+  return Math.max(0,Math.min(1,.35+.65*affinity+.06*(community-7)+.035*(reach-.5)));
 }
 function blendPrediction(watched,rating,catalogueScore){
   const ratingAdjustment=rating>=1&&rating<=10?(rating-7)*.035:0;
@@ -3383,7 +3390,7 @@ function render() {
     }else if(recommendationSource==='completed-sequel-discovery'){
       sourceInfo={kind:'algorithm',label:'Recommendation algorithm',title:'Algorithm recommendation — discovered from your completed anime and linked MAL seasons.'};
     }else{
-      sourceInfo={kind:'algorithm',label:'Recommendation algorithm',title:'Algorithm recommendation — ranked using your MAL profile, genres, themes, studio and catalogue quality data.'};
+      sourceInfo={kind:'algorithm',label:'Recommendation algorithm',title:'Algorithm recommendation — ranked using your MAL profile, story and character tags, studio and community data.'};
     }
     const sourcePill=document.createElement('span');sourcePill.className=`recommendation-source-pill source-${sourceInfo.kind}`;
     sourcePill.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${recommendationSourceIcons[sourceInfo.kind]}</svg>`;sourcePill.title=sourceInfo.title;sourcePill.dataset.tooltip=sourceInfo.title;sourcePill.tabIndex=0;sourcePill.setAttribute('role','img');sourcePill.setAttribute('aria-label',sourceInfo.label);
