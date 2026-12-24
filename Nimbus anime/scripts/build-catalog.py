@@ -3,7 +3,7 @@
 import json,gzip,sys,os
 src=json.load(open(sys.argv[1],encoding='utf-8'))['anime']
 STATUS={'finished':'finished_airing','upcoming':'not_yet_aired'}
-KEEP=['title','mean','popularity','num_list_users','media_type','num_episodes','start_season','start_date','rating','source','synopsis','genre_source']
+KEEP=['title','mean','popularity','num_list_users','num_scoring_users','media_type','num_episodes','start_season','start_date','rating','source','synopsis','genre_source']
 names=lambda v:[x['name'] if isinstance(x,dict) else x for x in v or []]
 out={}
 for r in src:

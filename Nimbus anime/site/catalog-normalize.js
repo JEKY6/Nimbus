@@ -126,6 +126,7 @@
       data?.images?.webp?.image_url || data?.images?.jpg?.large_image_url || data?.images?.jpg?.image_url || data?.images?.medium || ''
     );
     const score = Number(data?.mean ?? data?.score) || 0;
+    const votes = Number(data?.num_scoring_users ?? data?.numScoringUsers);
     const relations = malRelations(data);
     const hasRelations = isDetail && (Array.isArray(data?.related_anime) || Array.isArray(data?.relations));
     const title = english || mainTitle || japanese || `Anime #${id}`;
@@ -158,6 +159,7 @@
         studios,
         numEpisodes: Number(data?.num_episodes ?? data?.episodes) || 0,
         numListUsers: Number(data?.num_list_users ?? data?.numListUsers) || 0,
+        ...(Number.isSafeInteger(votes) && votes >= 0 ? { numScoringUsers: votes } : {}),
         popularity: Number(data?.popularity) || 0,
         nsfw: String(data?.rating || ''),
         mean: score,
@@ -293,8 +295,16 @@
     return matches;
   }
 
-  // Keep the existing neural/content ranking at the top. Candidates beyond the
-  // primary shortlist become a quiet fallback, ordered by MAL quality/popularity.
+  function communityRating(m) {
+    const prior = 7;
+    const score = Number(m?.mal?.mean ?? Number(m?.averageScore) / 10);
+    const votes = Number(m?.mal?.numScoringUsers);
+    if (!(score >= 1 && score <= 10 && Number.isSafeInteger(votes) && votes > 0)) return prior;
+    // Shrink uncertain averages toward a neutral score. List memberships are not votes.
+    return prior + (score - prior) * (votes / (votes + 300));
+  }
+
+  // Keep the model/content shortlist first and carry catalogue ranking into the fallback.
   // Every item remains eligible for all active filters; this helper changes priority only.
   function buildRecommendationTiers(rankedItems, primaryLimit = 500) {
     const items = Array.isArray(rankedItems) ? rankedItems.filter(Boolean) : [];
@@ -303,7 +313,7 @@
     const fallback = items.slice(limit).map(item => ({ ...item, recommendationTier: 'fallback' }));
     fallback.sort((a, b) => {
       const am = a?.m || {}, bm = b?.m || {};
-      const scoreDiff = Number(bm.averageScore || 0) - Number(am.averageScore || 0);
+      const scoreDiff = (b.catalogueScore ?? communityRating(bm)) - (a.catalogueScore ?? communityRating(am));
       if (scoreDiff) return scoreDiff;
       const usersDiff = Number(bm.mal?.numListUsers || 0) - Number(am.mal?.numListUsers || 0);
       if (usersDiff) return usersDiff;
@@ -369,6 +379,7 @@
     isUnannouncedSequel,
     matchesSelectedCategories,
     categoryTaxonomyOptions,
+    communityRating,
     buildRecommendationTiers,
     formatMatches
   };

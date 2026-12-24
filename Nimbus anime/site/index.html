@@ -511,7 +511,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '105.0.0';
+const NIMBUS_BUILD_VERSION = '106.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -918,11 +918,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 105) {
-    throw new Error('Nimbus 105 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 106) {
+    throw new Error('Nimbus 106 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 105 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 106 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1833,17 +1833,6 @@ async function fetchMALAnimeDetail(id,{includeThemes=activeTagFilterCategories()
   animeDetailPromises.set(key,task);
   return task;
 }
-function pickTasteSources(sources){
-  const completedRated=sources.filter(item=>item.status==='completed'&&Number(item.score)>0).sort((a,b)=>Number(b.score)-Number(a.score));
-  const dropped=sources.filter(item=>item.status==='dropped');
-  const selected=[...completedRated.slice(0,3),...completedRated.slice(-1),...dropped.slice(0,2)];
-  if(selected.length<7){
-    const unscored=sources.filter(item=>item.status==='completed'&&!Number(item.score));
-    selected.push(...unscored.slice(0,7-selected.length));
-  }
-  const unique=new Map();for(const item of selected)if(item?.id>0)unique.set(Number(item.id),item);
-  return [...unique.values()].slice(0,7);
-}
 let nimbusCatalogById=new Map(),nimbusFeatureWeights=new Map();
 function animePreferenceFeatures(anime){
   const features=new Map();
@@ -1867,17 +1856,17 @@ function computeNimbusFeatureWeights(items){
 }
 async function buildTasteVector(sources){
   const totals=new Map(),counts=new Map();let profileTitles=0;
-  const scores=sources.filter(item=>item.status==='completed'&&Number(item.score)>0).map(item=>Number(item.score));
-  // Ratings are read relative to the user's own average.
-  const center=scores.length>=5?scores.reduce((a,b)=>a+b,0)/scores.length-.75:5.5;
+  const scores=sources.filter(item=>item.status==='completed'&&item.score>=1&&item.score<=10).map(item=>item.score);
+  // A small history uses a neutral baseline until the user's own scale is established.
+  const center=(scores.reduce((a,b)=>a+b,0)+5*6.5)/(scores.length+5);
   for(const source of sources){
     const anime=nimbusCatalogById.get(Number(source.id));
     if(!anime)continue;
     profileTitles++;
     let preference;
     if(source.status==='dropped')preference=-.9;
-    else if(Number(source.score)>0)preference=Math.max(-1,Math.min(1,(Number(source.score)-center)/3));
-    else preference=.16;
+    else if(source.score>=1&&source.score<=10)preference=Math.max(-1,Math.min(1,(source.score-center)/3+.12));
+    else preference=.12;
     for(const feature of animePreferenceFeatures(anime)){
       totals.set(feature.key,(totals.get(feature.key)||0)+preference);
       counts.set(feature.key,(counts.get(feature.key)||0)+1);
@@ -1888,8 +1877,7 @@ async function buildTasteVector(sources){
   return {vector,profileTitles};
 }
 function scoreNewMALAnime(anime,taste){
-  const quality=Math.max(0,Math.min(100,Number(anime?.averageScore)||0))/100;
-  const users=Math.min(1,Math.log10(1+(Number(anime?.mal?.numListUsers)||0))/6);
+  const community=window.NimbusCatalog.communityRating(anime);
   const features=animePreferenceFeatures(anime);
   let positive=0,negative=0,total=0;
   for(const feature of features){
@@ -1899,7 +1887,11 @@ function scoreNewMALAnime(anime,taste){
     total+=feature.weight;
   }
   const affinity=total?(positive-.6*negative)/total:0;
-  return Math.max(0,Math.min(1,.2+.75*affinity+.05*quality+.03*users));
+  return Math.max(0,Math.min(1,.35+.65*affinity+.06*(community-7)));
+}
+function blendPrediction(watched,rating,catalogueScore){
+  const ratingAdjustment=rating>=1&&rating<=10?(rating-7)*.035:0;
+  return watched*(.5+catalogueScore+ratingAdjustment);
 }
 // Core catalogue fields already live in persistentCatalog. Keep malAnimeDetails
 // exclusively for requested detail/theme records; never bulk-copy thousands of rows.
@@ -2014,7 +2006,8 @@ async function fetchNimbusRecommendationsInner(sources){
     const id=Number(item?.m?.idMal),known=catalogueById.get(id);
     if(!known||!isEligibleCatalogAnime(known))return false;
     item.m={...known,_recommendationSource:item.recommendationSource||'trained-model'};
-    item.rankScore=item.modelScore*(.5+scoreNewMALAnime(known,taste));
+    item.catalogueScore=scoreNewMALAnime(known,taste);
+    item.rankScore=blendPrediction(item.modelScore,item.predictedRating,item.catalogueScore);
     return true;
   });
   const newItems=catalogue.filter(anime=>!seen.has(Number(anime.idMal))&&!trainedIds.has(Number(anime.idMal)))
@@ -2025,8 +2018,9 @@ async function fetchNimbusRecommendationsInner(sources){
       // Relation metadata is resolved before displaying TV recommendations.
       const hybrid=hybridNew.get(Number(anime.idMal));
       // Trained model + content bridge when available; otherwise the simple genre/studio taste score.
-      const contentScore=hybrid?hybrid.watched*(.5+scoreNewMALAnime(anime,taste)):scoreNewMALAnime(anime,taste);
-      return {modelScore:contentScore,predictedRating:0,recommendationSource:hybrid?'new-mal-hybrid':'new-mal-catalogue',contentScore,hybrid:Boolean(hybrid),m:anime};
+      const catalogueScore=scoreNewMALAnime(anime,taste);
+      const contentScore=hybrid?blendPrediction(hybrid.watched,hybrid.rating,catalogueScore):catalogueScore;
+      return {modelScore:contentScore,predictedRating:hybrid?.rating||0,recommendationSource:hybrid?'new-mal-hybrid':'new-mal-catalogue',contentScore,catalogueScore,hybrid:Boolean(hybrid),m:anime};
     })
     .filter(item=>!/^Anime #/i.test(animeDisplayTitle(item.m,''))&&isEligibleCatalogAnime(item.m))
     .sort((a,b)=>b.contentScore-a.contentScore||Number(b.m.startDate?.year||0)-Number(a.m.startDate?.year||0)||b.m.averageScore-a.m.averageScore);
@@ -2034,7 +2028,7 @@ async function fetchNimbusRecommendationsInner(sources){
   const fullRankedPool=interleaveRecommendationSources(modelItems,newItems);
   // Preserve the best 500 model/content-ranked candidates first. If active filters
   // leave fewer than 50 matches there, the rest of the eligible catalogue quietly
-  // fills the same grid, ordered by MAL score and popularity. No visible section break.
+  // fills the same grid using personal affinity and vote-weighted MAL scores.
   results=window.NimbusCatalog.buildRecommendationTiers(fullRankedPool,PRIMARY_RECOMMENDATION_POOL_LIMIT);
   rebuildResultsIndex();
   await hydrateCandidateDetailsFromCache();
@@ -3275,10 +3269,12 @@ async function fillDescriptionPanel(m,panel){
     recordNimbusDiagnostic('description-lookup-error',`MAL #${m.idMal}: ${error?.message||error}`);
   }finally{panel.removeAttribute('aria-busy');}
 }
-function renderRating(container,score,id){
+function renderRating(container,score,id,votes){
   const number=Number(score);
   if(!(number>0)){container.textContent='Not rated';return;}
-  container.setAttribute('role','img');container.setAttribute('aria-label',`MyAnimeList rating ${number.toFixed(1)} out of 10`);
+  const label=`MyAnimeList rating ${number.toFixed(1)} out of 10${votes>0?` from ${votes.toLocaleString()} ratings`:''}`;
+  container.title=label;
+  container.setAttribute('role','img');container.setAttribute('aria-label',label);
   const numbers=document.createElement('span');numbers.className='rating-number';
   const value=document.createElement('span');value.className='rating-value';value.textContent=number.toFixed(1);
   const outof=document.createElement('span');outof.className='rating-outof';outof.textContent='/10';
@@ -3323,7 +3319,7 @@ function render() {
     const {m}=item;
     const id=Number(m.idMal),cardOwner=listSyncActiveResultsUser||currentUser();
     const signature=JSON.stringify([
-      animeDisplayTitle(m),m.coverImage?.large||'',m.averageScore||0,m.format||'',m.startDate?.year||0,
+      animeDisplayTitle(m),m.coverImage?.large||'',m.averageScore||0,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
       m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
       item.recommendationTier||'',item.recommendationSource||m._recommendationSource||'',
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
@@ -3374,7 +3370,7 @@ function render() {
     const cardhead=document.createElement('div'); cardhead.className='cardhead';
     const h=document.createElement('h2'); h.textContent=animeDisplayTitle(m);
     const rating=document.createElement('div'); rating.className='rating'; const score=m.averageScore?(m.averageScore/10).toFixed(1):null;
-    renderRating(rating,score,id);
+    renderRating(rating,score,id,m.mal?.numScoringUsers);
     cardhead.append(h);
     const recommendationSource=String(item.recommendationSource||m._recommendationSource||'');
     let sourceInfo;

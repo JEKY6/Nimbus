@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import worker, { NimbusCatalogStore, NimbusListSyncStore } from '../src/index.js';
 import '../site/profile-sync.js';
@@ -290,6 +291,7 @@ const official = catalog.normalizeMALAnime({
   studios: [{ id: 1, name: 'Studio Example' }],
   num_episodes: 12,
   num_list_users: 45678,
+  num_scoring_users: 32456,
   popularity: 123,
   status: 'finished_airing'
 });
@@ -299,6 +301,30 @@ assert.equal(official.coverImage.large, 'https://cdn.example/777.jpg');
 assert.equal(official.format, 'TV');
 assert.equal(official.averageScore, 83);
 assert.equal(official.mal.numListUsers, 45678);
+assert.equal(official.mal.numScoringUsers, 32456);
+const highButSparse = { averageScore: 92, mal: { numScoringUsers: 5 } };
+const wellEstablished = { averageScore: 81, mal: { numScoringUsers: 1500 } };
+assert.ok(catalog.communityRating(wellEstablished) > catalog.communityRating(highButSparse));
+assert.equal(catalog.communityRating({ averageScore: 92, mal: { numListUsers: 4000 } }), 7);
+assert.equal(catalog.communityRating({ averageScore: 92, mal: { numScoringUsers: 0 } }), 7);
+assert.equal(catalog.communityRating({ averageScore: 0, mal: { numScoringUsers: 500 } }), 7);
+assert.ok(catalog.communityRating({ averageScore: 60, mal: { numScoringUsers: 300 } }) < 7);
+
+{
+  const ranking = html.slice(html.indexOf('async function buildTasteVector('), html.indexOf('// Core catalogue fields already live'));
+  const sandbox = vm.createContext({ window: { NimbusCatalog: catalog },
+    nimbusCatalogById: new Map([[1, { feature: 'liked' }], [2, { feature: 'disliked' }]]),
+    animePreferenceFeatures: anime => anime.feature ? [{ key: anime.feature, weight: 1 }] : []
+  });
+  const { buildTasteVector, scoreNewMALAnime, blendPrediction } = vm.runInContext(
+    ranking + '\n({ buildTasteVector, scoreNewMALAnime, blendPrediction })', sandbox
+  );
+  const taste = await buildTasteVector([{ id: 1, status: 'completed', score: 9 }, { id: 2, status: 'completed', score: 4 }]);
+  assert.ok(scoreNewMALAnime({ ...wellEstablished, feature: 'liked' }, taste)
+    > scoreNewMALAnime({ ...wellEstablished, feature: 'disliked' }, taste));
+  assert.ok(scoreNewMALAnime(wellEstablished, taste) > scoreNewMALAnime(highButSparse, taste));
+  assert.ok(blendPrediction(.4, 9, .35) > blendPrediction(.4, 6, .35));
+}
 assert.equal(official.mal.popularity, 123);
 assert.deepEqual(official.genres, ['Action', 'Fantasy']);
 assert.equal(official.startDate.year, 2026);
@@ -528,6 +554,10 @@ const tierInput = [
 const tiered = catalog.buildRecommendationTiers(tierInput, 2);
 assert.deepEqual(tiered.slice(0,2).map(item=>item.m.idMal), [1,2], 'the primary model/content shortlist keeps its existing ranking order');
 assert.deepEqual(tiered.slice(2).map(item=>item.m.idMal), [3,4], 'fallback candidates are sorted by MAL quality and popularity');
+const personalFallback = catalog.buildRecommendationTiers([
+  tierInput[0], { ...tierInput[2], catalogueScore: .33 }, { ...tierInput[3], catalogueScore: .51 }
+], 1);
+assert.deepEqual(personalFallback.map(item => item.m.idMal), [1, 4, 3]);
 assert.ok(tiered.slice(0,2).every(item=>item.recommendationTier==='ranked'));
 assert.ok(tiered.slice(2).every(item=>item.recommendationTier==='fallback'));
 assert.equal(catalog.formatMatches({ format: 'OVA' }, { tv: 'include', ova: 'include' }, [], []), false, 'green media formats use AND, so one title cannot be both TV and OVA');
@@ -1146,11 +1176,14 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 105 smoke tests passed.');
+console.log('Nimbus 106 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
   const c = JSON.parse(gunzipSync(fs.readFileSync(new URL('../site/catalog/catalog.json.gz', import.meta.url))));
   assert.equal(c.anime.length, c.count); assert.equal(new Set(c.anime.map(a => a.id)).size, c.count);
-  assert.ok(c.count > 31000); console.log('Catalogue OK:', c.count);
+  assert.ok(c.count > 31000);
+  assert.ok(c.anime.filter(a => a.mean > 0 && a.num_scoring_users > 0).length > 15000);
+  assert.ok(c.anime.some(a => a.start_season?.year === 2026 && a.num_scoring_users >= 300));
+  console.log('Catalogue OK:', c.count);
 }
