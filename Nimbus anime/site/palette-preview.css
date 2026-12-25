@@ -1,0 +1,48 @@
+/* The palette preview changes colors only. Classic layout and controls are shared. */
+.palette-preview {
+  --bg: #121413;
+  --panel: #202221;
+  --panel-hover: #292b2a;
+  --control: #2e312f;
+  --control-hover: #3a3f3c;
+  --fg: #f4f6f4;
+  --dim: #c3c9c4;
+  --quiet: #a5ada7;
+  --line: #333a35;
+  --accent: #61d68f;
+  --success: #75d99c;
+  --success-bg: #244b34;
+}
+.palette-preview body {
+  background: linear-gradient(175deg, #1d3125 0, #191f1b 190px, var(--bg) 430px);
+}
+.palette-preview .card { border-color: #323633; }
+.palette-preview .is-top-pick > .card { background: linear-gradient(135deg, #263d2e, #1d2921); border-color: #415445; }
+.palette-preview .is-top-pick > .card:hover { background: linear-gradient(135deg, #2d4937, #223328); }
+.palette-preview #refreshAnime { background: var(--accent); color: #0e2b1a; }
+.palette-preview #refreshAnime:hover { background: #7ce6a5; }
+.palette-preview .np-fill { background: #69a37d; }
+.palette-preview .np.is-complete .np-fill { background: var(--success); }
+.palette-preview .np-track,
+.palette-preview .np.is-complete .np-track { background: #303e34; }
+.palette-preview .genre-pill { background: #2d302e; border-color: #414642; }
+.palette-preview .genre-pill.format-match-pill { background: #334e65; border-color: #334e65; color: #e4effc; }
+.palette-preview .genre-pill.year-pill { background: #69483c; border-color: #69483c; color: #ffede3; }
+.palette-preview .recommendation-source-pill { background: #2b4736; border-color: #3d5e49; color: #d3eadc; }
+.palette-preview .rating { background: #44351f; color: #ffd58a; }
+.palette-preview .rating-outof { color: #e1c092; }
+.palette-preview .watch-toggle[aria-pressed="true"] { background: #315940; color: #bcf2cf; }
+.palette-preview .cover-trigger,
+.palette-preview .description-panel,
+.palette-preview [data-tooltip]::after { background: #292f2b; }
+.palette-preview .drawer { background: #1c211e; }
+.palette-preview .drawer-close,
+.palette-preview .drawer-action,
+.palette-preview .restore-one,
+.palette-preview .filter-chip { background: #2b322d; }
+.palette-preview .filter-chip[data-state="include"] { background: var(--success-bg); }
+.palette-preview .filter-chip[data-state="exclude"] { background: var(--danger-bg); }
+.palette-preview .drawer-userform input[type="text"],
+.palette-preview .sync-controls input,
+.palette-preview .sync-code-display,
+.palette-preview .diagnostics-report { background: #242a26; }

@@ -46,7 +46,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visibl
 }
 a { color: inherit; }
 [hidden] { display: none !important; }
-.library-rail { display: none; }
 .shell { max-width: 1660px; margin: auto; min-height: 100vh; }
 .main { min-width: 0; padding: 28px clamp(18px, 3.4vw, 52px) 68px; }
 
@@ -413,29 +412,23 @@ a { color: inherit; }
 }
 
 </style>
-<link rel="stylesheet" href="/library-view.css">
+<link rel="stylesheet" href="/palette-preview.css">
 <script type="text/javascript">
-  if (new URLSearchParams(location.search).get("view") === "library") document.documentElement.classList.add("library-view");
+  const nimbusPreview = new URLSearchParams(location.search).get("view");
+  if (nimbusPreview === "palette" || nimbusPreview === "library") {
+    document.documentElement.classList.add("palette-preview");
+  }
 </script>
 </head>
 <body>
-<div class="shell">
-<nav class="library-rail" aria-label="Library">
-  <a class="library-brand" href="?view=library" aria-label="Nimbus Anime"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7.5 24a6 6 0 0 1-.7-11.9 9 9 0 0 1 17-2.5 7.3 7.3 0 0 1-.6 14.4H7.5Z"/><path d="M12 19h8m-6-3 2-4 2 4"/></svg>Nimbus Anime</a>
-  <a class="library-link" href="#recommendations" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>Discover</a>
-  <button class="library-link" type="button" data-library-section="filtersSection" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10m-7 6h4"/></svg>Filters</button>
-  <button class="library-link" type="button" data-library-section="planSection" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15l-6-4-6 4Z"/></svg>Plan to Watch</button>
-  <button class="library-link" type="button" data-library-section="hiddenSection" aria-controls="drawer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 10.7a2 2 0 0 0 2.7 2.7M9.8 5.3A10 10 0 0 1 12 5c5.4 0 9 7 9 7a15 15 0 0 1-3.1 3.9M6.5 6.5C4.3 8.1 3 12 3 12s3.6 7 9 7c1.2 0 2.4-.3 3.5-.9"/></svg>Hidden Anime</button>
-  <a class="library-link library-return" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>Classic view</a>
-</nav>
-<main class="main">
+<div class="shell"><main class="main">
 <header class="topbar">
   <div class="brand"><svg class="nimbus-logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7.5 24a6 6 0 0 1-.7-11.9 9 9 0 0 1 17-2.5 7.3 7.3 0 0 1-.6 14.4H7.5Z"/><path d="M12 19h8m-6-3 2-4 2 4"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div>
   <button id="menuButton" class="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </header>
 <div id="nimbusProgress" class="np" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Nimbus progress"><div class="np-head"><span id="npLabel"></span><span id="npPct"></span></div><div class="np-track"><div id="npFill" class="np-fill"></div></div><div id="npDetail" class="np-detail"></div></div>
 <p id="msg" class="status" role="status" aria-live="polite"></p>
-<div class="sectionhead" id="recommendations"><h2>Recommended Anime</h2><button id="refreshAnime" class="refresh-button" type="button" title="Recalculate recommendations using your saved anime profile." aria-label="Refresh anime recommendations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.3 15"/></svg><span>Refresh Anime</span></button></div><div id="grid"></div>
+<div class="sectionhead"><h2>Recommended Anime</h2><button id="refreshAnime" class="refresh-button" type="button" title="Recalculate recommendations using your saved anime profile." aria-label="Refresh anime recommendations"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.7 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.3 15"/></svg><span>Refresh Anime</span></button></div><div id="grid"></div>
 <div class="more-recommendations"><button id="loadMoreAnime" class="refresh-button" type="button" aria-controls="grid" hidden>Load 50 more</button></div>
 </main></div>
 <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
@@ -466,7 +459,7 @@ a { color: inherit; }
       <p id="syncStatus" class="sync-status" role="status" aria-live="polite"></p>
     </section>
     <hr class="drawer-divider">
-    <section id="filtersSection" class="drawer-filter-section" aria-label="Recommendation filters">
+    <section class="drawer-filter-section" aria-label="Recommendation filters">
       <div class="drawer-section-title"><span>Filters</span><span id="activeFilterCount" class="count" title="Total active filters">0</span></div>
       <div class="year-filter">
         <div class="year-filter-top"><label for="releaseYear" title="Earliest release year to include.">Release year</label></div>
@@ -482,10 +475,10 @@ a { color: inherit; }
       <div class="drawer-actions"><button id="clearFilters" class="drawer-action" type="button">Clear Filters</button></div>
     </section>
     <hr class="drawer-divider">
-    <div class="drawer-section-title" id="planSection"><span>Plan to Watch</span><span id="planCount" class="count">0</span></div>
+    <div class="drawer-section-title"><span>Plan to Watch</span><span id="planCount" class="count">0</span></div>
     <div id="planList" class="hidden-list"></div>
     <hr class="drawer-divider">
-    <div class="drawer-section-title" id="hiddenSection"><span>Hidden Anime</span><span id="dismissedCount" class="count">0</span></div>
+    <div class="drawer-section-title"><span>Hidden Anime</span><span id="dismissedCount" class="count">0</span></div>
     <div id="hiddenList" class="hidden-list"></div>
     <div class="drawer-actions"><button id="restoreAll" class="drawer-action primary" type="button">Restore All</button></div>
     <hr class="drawer-divider">
@@ -528,7 +521,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '112.0.0';
+const NIMBUS_BUILD_VERSION = '113.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -935,11 +928,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 112) {
-    throw new Error('Nimbus 112 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 113) {
+    throw new Error('Nimbus 113 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 112 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 113 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3818,9 +3811,7 @@ async function copyNimbusDiagnostics(){
     if(button)button.textContent='Copied';const foot=document.getElementById('diagFoot');if(foot)foot.textContent='Diagnostic report copied. Paste it into your ChatGPT conversation.';
   }catch(error){const foot=document.getElementById('diagFoot');if(foot)foot.textContent=`Could not copy automatically: ${safeDiagnosticError(error)}. Select the report text and copy it manually.`;}
 }
-let drawerReturnFocus=null;
-function openDrawer(trigger=$('#menuButton')){
-  drawerReturnFocus=trigger;
+function openDrawer(){
   renderListSyncSettings();void profileListSync.sync(currentUser());
   const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');
   backdrop.hidden=false;backdrop.classList.add('open');drawer.classList.add('open');drawer.setAttribute('aria-hidden','false');
@@ -3838,14 +3829,8 @@ function openDrawer(trigger=$('#menuButton')){
     $('#diagFoot').textContent=`Diagnostics error: ${message}`;
   }
 }
-function closeDrawer(){const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.classList.remove('open');$('#menuButton').setAttribute('aria-expanded','false');document.body.style.overflow='';setTimeout(()=>{if(!drawer.classList.contains('open'))backdrop.hidden=true;},220);(drawerReturnFocus||$('#menuButton')).focus();}
-$('#menuButton').onclick=()=>openDrawer();$('#drawerClose').onclick=closeDrawer;$('#drawerBackdrop').onclick=closeDrawer;$('#refreshDiagnostics').onclick=()=>refreshNimbusDiagnostics();$('#copyDiagnostics').onclick=()=>void copyNimbusDiagnostics();
-document.querySelectorAll('[data-library-section]').forEach(button=>{
-  button.addEventListener('click',()=>{
-    openDrawer(button);
-    document.getElementById(button.dataset.librarySection)?.scrollIntoView({block:'start'});
-  });
-});
+function closeDrawer(){const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.classList.remove('open');$('#menuButton').setAttribute('aria-expanded','false');document.body.style.overflow='';setTimeout(()=>{if(!drawer.classList.contains('open'))backdrop.hidden=true;},220);$('#menuButton').focus();}
+$('#menuButton').onclick=openDrawer;$('#drawerClose').onclick=closeDrawer;$('#drawerBackdrop').onclick=closeDrawer;$('#refreshDiagnostics').onclick=()=>refreshNimbusDiagnostics();$('#copyDiagnostics').onclick=()=>void copyNimbusDiagnostics();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#trailerModal').hidden){closeTrailerModal();return;}if($('#drawer').classList.contains('open'))closeDrawer();}});
 $('#trailerClose').onclick=closeTrailerModal;$('#trailerBackdrop').onclick=closeTrailerModal;
 $('#restoreAll').onclick=async()=>{saveDismissed([]);render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
