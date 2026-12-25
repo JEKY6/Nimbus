@@ -156,6 +156,7 @@ a { color: inherit; }
 }
 .genre-pill.format-match-pill { background:#334e65;color:#fff;font-weight:650; }
 .genre-pill.year-pill { background:#69483c;color:#fff;font-weight:650; }
+.genre-pill.episode-pill { background:#514061;color:#fff;font-weight:650; }
 .actions {
   display: grid; grid-template-columns: repeat(5, minmax(0, 42px));
   justify-content: end; gap: 5px; align-items: center; width: 100%; margin-top: auto; padding-top: 12px;
@@ -519,7 +520,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '116.0.0';
+const NIMBUS_BUILD_VERSION = '117.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -926,11 +927,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 116) {
-    throw new Error('Nimbus 116 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 117) {
+    throw new Error('Nimbus 117 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 116 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 117 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1948,9 +1949,9 @@ async function fetchNimbusRecommendations(sources){
 }
 async function fetchNimbusRecommendationsInner(sources){
   if(!Array.isArray(sources)||!sources.length)throw new Error('No Completed or Dropped titles were found in this public MAL account.');
-  $('#msg').textContent='Checking the trained Nimbus model…';
+  $('#msg').textContent='Preparing recommendations…';
   const modelBundle=await loadNimbusModel();
-  NP.update('search','Preparing recommendations',0.25,'Nimbus model ready');
+  NP.update('search','Preparing recommendations',0.25,'Recommendation data ready');
   let modelItems=[];const trainedIds=new Set();
   let catalogue=[];let catalogueError=null;
   let scoringModel=modelBundle?.model||null;const hybridNew=new Map();let hybridExtended=0;
@@ -1962,7 +1963,7 @@ async function fetchNimbusRecommendationsInner(sources){
     if(catalogue.length){
       try{
         const bridgeRows=catalogue.map(modelBundle.algo.fromNimbusAnime);
-        const extended=await (modelBundle.algo.extendModelAsync||modelBundle.algo.extendModel)(modelBundle.model,modelBundle.bridge,bridgeRows,{batchSize:96,onProgress:(done,total)=>NP.update('search','Extending Nimbus model',0.5+0.12*(done/Math.max(1,total)),`${done.toLocaleString()} of ${total.toLocaleString()} catalogue titles`)});
+        const extended=await (modelBundle.algo.extendModelAsync||modelBundle.algo.extendModel)(modelBundle.model,modelBundle.bridge,bridgeRows,{batchSize:96,onProgress:(done,total)=>NP.update('search','Preparing recent anime',0.5+0.12*(done/Math.max(1,total)),`${done.toLocaleString()} of ${total.toLocaleString()} catalogue titles`)});
         scoringModel=extended;hybridExtended=extended.added;
       }catch(error){console.warn('Could not extend the trained model with the new catalogue; using simple content ranking.',error);scoringModel=modelBundle.model;}
     }
@@ -1972,12 +1973,12 @@ async function fetchNimbusRecommendationsInner(sources){
     // Every Dropped entry is mapped to rating 1 so it contributes a negative preference signal.
     const profile=sources.map(item=>({id:Number(item.id),rating:item.status==='dropped'?1:(Number.isFinite(Number(item.score))?Math.max(0,Math.min(10,Number(item.score))):0)}))
       .filter(item=>Number.isSafeInteger(item.id)&&item.id>0);
-    $('#msg').textContent=`Scoring ${profile.length.toLocaleString()} profile titles with the trained Nimbus model…`;
+    $('#msg').textContent=`Reading ${profile.length.toLocaleString()} titles from your profile…`;
     await backgroundSafeWait(0);
-    NP.update('search','Preparing recommendations',0.7,'Scoring your list with the trained model');
+    NP.update('search','Preparing recommendations',0.7,'Comparing with your list');
     const predicted=modelBundle.predict(scoringModel,profile);
     NP.update('search','Preparing recommendations',0.9,'Ranking the results');
-    if(!Array.isArray(predicted)||!predicted.length)throw new Error('The trained Nimbus model returned no predictions. Check the uploaded model files.');
+    if(!Array.isArray(predicted)||!predicted.length)throw new Error('Nimbus could not rank any titles for this profile.');
     const unique=new Set();
     modelItems=predicted.map(item=>{
       const id=Number(item?.id??item?.animeID??item?.animeId);
@@ -2045,7 +2046,7 @@ async function fetchNimbusRecommendationsInner(sources){
   renderDiagnosticsLive();
   if(!results.length){
     if(catalogueError||nimbusCatalogueFallbackReason)throw new Error(`No recommendations could be built because the catalogue is unavailable. Local source: ${nimbusCatalogueSource}. ${catalogueError?.message||nimbusCatalogueFallbackReason}`);
-    throw new Error('No new MyAnimeList titles or trained-model recommendations were available.');
+    throw new Error('Nimbus found no available anime for this profile.');
   }
   return {total:results.length,modelCount:modelItems.length,newCount:newItems.length,primaryCount:recommendationScanStats.primaryCandidates,fallbackCount:recommendationScanStats.fallbackCandidates,modelAvailable:Boolean(modelBundle),profileMetadata:taste.profileTitles,catalogueUnavailable:Boolean(catalogueError||nimbusCatalogueFallbackReason),catalogueSource:nimbusCatalogueSource,catalogueFallbackReason:nimbusCatalogueFallbackReason};
 }
@@ -2597,7 +2598,7 @@ function scheduleVisibleBatchFill(nextBatch=false){
   };
   const active=run().catch(error=>{
     batchFillLastError=error;
-    $('#msg').textContent=`The model ranked ${results.length.toLocaleString()} titles, but Nimbus could not prepare the anime cards: ${error.message}`;
+    $('#msg').textContent=`Nimbus could not prepare the recommendation cards: ${error.message}`;
   }).finally(()=>{
     batchFillPromise=null;
     updateLoadMoreAnime();
@@ -2830,7 +2831,6 @@ async function load(user,isRefresh=false,runToken=nimbusRunGeneration){
   completedAnimeRows=completedRows;
   completedTv=new Set(completedRows.filter(item=>item.mediaType==='TV').map(item=>item.id));
   if(!sources.length) throw new Error('No Completed or Dropped anime were found in this public MyAnimeList account. Make sure the profile is public.');
-  const completedCount=completedRows.length,droppedCount=droppedRows.length;
   recommendationScanInProgress=true;
   recommendationScanStats={total:sources.length,processed:0,cached:0,failed:0,candidates:0,stale:false};
   try{
@@ -2856,9 +2856,7 @@ async function load(user,isRefresh=false,runToken=nimbusRunGeneration){
     if(runIsStale())return;
     renderDrawer();
     if(ranked.total && currentBatchIds.length===visibleRecommendationLimit && !batchFillLastError){
-      const modelText=ranked.modelAvailable?`${ranked.modelCount.toLocaleString()} trained-model titles`:'trained model files not uploaded (new-title discovery active)';
-      const newText=ranked.newCount?`${ranked.newCount.toLocaleString()} new/recent MAL titles`:'no additional recent MAL titles';
-      $('#msg').textContent=`Nimbus loaded ${modelText} and ${newText}; showing ${currentBatchIds.length} after filters (${completedCount.toLocaleString()} Completed, ${droppedCount.toLocaleString()} Dropped, ${watchingRows.length.toLocaleString()} Watching excluded).`;
+      $('#msg').textContent=`Showing ${currentBatchIds.length.toLocaleString()} matching recommendations.`;
     }
     // Preserve the batch-fill explanation when no cards passed the filters.
   }catch(error){
@@ -3367,7 +3365,7 @@ function render() {
     const id=Number(m.idMal),cardOwner=listSyncActiveResultsUser||currentUser();
     const isTopPick=id===topPickId;
     const signature=JSON.stringify([
-      isTopPick,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
+      isTopPick,m.mal?.numEpisodes||0,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
       m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
     ]);
@@ -3425,7 +3423,7 @@ function render() {
     renderRating(rating,score,m.mal?.numScoringUsers);
     cardhead.append(h);
     const genres=document.createElement('div');genres.className='genres';
-    if(isTopPick)genres.append(rating);else cardhead.append(rating);
+    genres.append(rating);
     const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
     const matchedFormatLabels=window.NimbusCatalog.matchingFormatKeys(m,completedTv)
       .filter(key=>!['sequel','multiseason'].includes(key)||formatStates[key]==='include')
@@ -3435,6 +3433,14 @@ function render() {
     for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}
     const releaseYear=Number(m.startDate?.year);
     if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;yearPill.dataset.tooltip=yearPill.title;yearPill.tabIndex=0;genres.append(yearPill);}
+    const episodes=Number(m.mal?.numEpisodes);
+    if(Number.isSafeInteger(episodes)&&episodes>0){
+      const pill=document.createElement('span');
+      pill.className='genre-pill episode-pill';
+      pill.textContent=`${episodes} ${episodes===1?'ep':'eps'}`;
+      pill.title=`${episodes} ${episodes===1?'episode':'episodes'}`;
+      genres.append(pill);
+    }
     const activeCategoryLabels=allCategories.filter(category=>categoryStates[category.key]==='include'&&window.NimbusCatalog.categoryMatches(m,category,'include')).map(category=>category.label);
     const allPills=[...activeCategoryLabels,...(m.genres||[]),...(m._verifiedMALTags||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
     if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}}

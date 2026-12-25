@@ -160,7 +160,10 @@ assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('pag
   globalThis.fetch = async input => {
     const url = new URL(input);
     assert.equal(url.origin, 'https://svetserialov.to');
-    if (url.searchParams.get('searchfor') !== 'sousou no frieren') return new Response('');
+    const query = url.searchParams.get('searchfor');
+    if (query === 'jujutsu kaisen') return new Response(`<a href="/serial/jujutsu-kaisen-22">
+      <span class="name-search nunito">Jujutsu Kaisen</span><span class="year-search">2020 - </span></a>`);
+    if (query !== 'sousou no frieren') return new Response('');
     return new Response(`<a href="/serial/sousou-no-frieren-2023">
       <span class="name-search nunito">Frieren: Beyond Journey&#39;s End</span>
       <span class="name-search altname nunito">Sousou no Frieren</span>
@@ -174,7 +177,13 @@ assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('pag
     assert.equal(found.status, 302);
     assert.equal(found.headers.get('Location'), 'https://svetserialov.to/serial/sousou-no-frieren-2023');
     const wrongYear = await lookup("Frieren: Beyond Journey's End", 'Sousou no Frieren', '2026');
-    assert.equal(new URL(wrongYear.headers.get('Location')).searchParams.get('searchfor'), 'frieren beyond journey');
+    assert.equal(wrongYear.status, 200);
+    assert.match(await wrongYear.text(), /Vyber správny titul/);
+    const sequel = await lookup('Jujutsu Kaisen Season 2', 'Jujutsu Kaisen 2nd Season', '2023');
+    assert.equal(sequel.headers.get('Location'), 'https://svetserialov.to/serial/jujutsu-kaisen-22');
+    const unmatched = await lookup('Unknown series', '', '2026');
+    assert.equal(unmatched.status, 200);
+    assert.match(await unmatched.text(), /Presnú zhodu sa nepodarilo nájsť/);
   } finally { globalThis.fetch = savedFetch; }
 }
 const originalFetch = globalThis.fetch;
@@ -623,7 +632,8 @@ assert.match(html, /\.rating\s*\{[^}]*background: #e8ba70/);
 assert.doesNotMatch(html, /recommendation-source-pill|sourcePill/);
 assert.match(html, /id="nimbus-monogram"/);
 assert.match(html, /fillTopPickSynopsis\(m,synopsis\)/);
-assert.match(html, /if\(isTopPick\)genres.append\(rating\);else cardhead.append\(rating\)/);
+assert.match(html, /genres.append\(rating\);[\s\S]*?format-match-pill/);
+assert.match(html, /className='genre-pill episode-pill'/);
 assert.match(html, /const displayed=number.toFixed\(1\)/);
 assert.doesNotMatch(html, /rating-outof|palette-preview/);
 assert.match(html, /\.is-top-pick \.actions\s*\{[^}]*align-self: flex-end/);
@@ -1228,7 +1238,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 116 smoke tests passed.');
+console.log('Nimbus 117 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
