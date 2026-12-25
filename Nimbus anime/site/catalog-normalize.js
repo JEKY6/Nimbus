@@ -223,6 +223,16 @@
     };
   }
 
+  function isNewFranchiseEntry(id, franchise, watchedIds) {
+    if (franchise?.complete !== true || !Array.isArray(franchise.ids) || !Array.isArray(franchise.relations)) return false;
+    if (!franchise.ids.some(value => Number(value) === id) || franchise.ids.some(value => watchedIds.has(Number(value)))) return false;
+    return !franchise.relations.some(edge => {
+      const relation = String(edge.relation || '').trim().toLowerCase();
+      return (Number(edge.from) === id && relation === 'prequel')
+        || (Number(edge.to) === id && relation === 'sequel');
+    });
+  }
+
   function matchingFormatKeys(m, completedTvIds = []) {
     const flags = formatMatchFlags(m, completedTvIds);
     return Object.keys(flags).filter(key => flags[key]);
@@ -424,6 +434,7 @@
     parseMALPageMetadata,
     relationFormatMatches,
     matchingFormatKeys,
+    isNewFranchiseEntry,
     categoryMatches,
     isOfficialCategory,
     isUnannouncedSequel,

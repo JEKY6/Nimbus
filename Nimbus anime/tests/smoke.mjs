@@ -599,7 +599,15 @@ assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.ind
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
 assert.ok(cardPillRender.indexOf('genres.append(sourcePill)') > cardPillRender.indexOf('allPills'), 'recommendation source marker is placed beside the genre and theme pills');
 assert.match(html, /\.genre-pill,\.recommendation-source-pill\s*\{[^}]*height:24px;[^}]*border:1px solid/s, 'genre and source pills share dimensions and subtle outlines');
-assert.match(html, /\.genre-pill\.format-match-pill,\.genre-pill\.year-pill,\.recommendation-source-pill\s*\{[^}]*background:#4b5d46/s, 'format, year and source pills share a solid muted surface');
+assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#46576b/);
+assert.match(html, /\.genre-pill\.year-pill\s*\{ background:#764f3e/);
+assert.doesNotMatch(html, /rating-stars|star-clip/);
+const premiereFranchise = {complete:true,ids:[11,12],relations:[{from:11,to:12,relation:'sequel'}]};
+assert.equal(catalog.isNewFranchiseEntry(11,premiereFranchise,new Set()),true);
+assert.equal(catalog.isNewFranchiseEntry(12,premiereFranchise,new Set()),false);
+assert.equal(catalog.isNewFranchiseEntry(11,premiereFranchise,new Set([12])),false);
+assert.equal(catalog.isNewFranchiseEntry(11,{...premiereFranchise,complete:false},new Set()),false);
+assert.equal(catalog.isNewFranchiseEntry(11,{...premiereFranchise,relations:[{from:11,to:12,relation:'prequel'}]},new Set()),false);
 assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
 assert.match(html, /sourceInfo=\{kind:'neural',label:/, 'card source marker identifies neural recommendations');
 assert.match(html, /sourceInfo=\{kind:'algorithm',label:/, 'card source marker identifies algorithm recommendations');
@@ -1200,7 +1208,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 108 smoke tests passed.');
+console.log('Nimbus 109 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

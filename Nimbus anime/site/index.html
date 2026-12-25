@@ -8,21 +8,20 @@
 /* Nimbus: dark macOS-inspired surfaces and a single, restrained visual palette. */
 :root {
   color-scheme: dark;
-  --bg: #1b231d;
-  --panel: #2a352d;
-  --panel-hover: #324035;
-  --control: #435143;
-  --control-hover: #53644e;
+  --bg: #161819;
+  --panel: #232626;
+  --panel-hover: #2a2e2d;
+  --control: #353a3a;
+  --control-hover: #424949;
   --fg: #eef0e7;
-  --dim: #c1cbbd;
-  --quiet: #a4b09f;
+  --dim: #c7cbc7;
+  --quiet: #a7afa8;
   --line: #e6efd916;
   --accent: #b4c6a5;
   --success: #b9d6aa;
   --success-bg: #3d543b;
   --danger: #dfbbb0;
   --danger-bg: #493c36;
-  --gold: #dac696;
   --shadow: 0 8px 26px #00000020;
   --radius: 18px;
   --poster-radius: 12px;
@@ -33,8 +32,8 @@ body {
   margin: 0; min-height: 100vh; color: var(--fg);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
   background:
-    radial-gradient(ellipse at 12% 0%, #3b4b36 0%, transparent 57%),
-    radial-gradient(ellipse at 90% 82%, #293b31 0%, transparent 62%),
+    radial-gradient(ellipse at 12% 0%, #202b20 0%, transparent 53%),
+    radial-gradient(ellipse at 90% 82%, #1b211d 0%, transparent 58%),
     var(--bg);
   background-attachment: fixed;
 }
@@ -122,11 +121,20 @@ a { color: inherit; }
   box-shadow: var(--shadow); transition: background .18s ease;
 }
 .card:hover { background: var(--panel-hover); z-index: 10; }
+.recommendation-wrap.is-top-pick { grid-column: 1 / -1; }
+.is-top-pick > .card { background: #18251c; }
+.is-top-pick > .card:hover { background: #1c2a20; }
+.top-pick-label { margin: 0 0 9px; color: var(--accent); font-size: 12px; font-weight: 650; }
+@media(min-width:701px) {
+  .is-top-pick .cover-trigger { flex-basis: 210px; width: 210px; }
+  .is-top-pick .cardhead h2 { font-size: clamp(24px, 2.5vw, 35px); }
+  .is-top-pick .actions { max-width: 560px; }
+}
 .cover-trigger {
   position: relative; display: block; flex: 0 0 clamp(146px, 16vw, 163px);
   width: clamp(146px, 16vw, 163px); min-width: 0; aspect-ratio: 2 / 2.85;
   align-self: stretch; padding: 0; border: 0; border-radius: var(--poster-radius);
-  background: #39473a; overflow: hidden; isolation: isolate; line-height: 0;
+  background: #2b312d; overflow: hidden; isolation: isolate; line-height: 0;
 }
 .cover { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; transition: transform .24s ease; }
 .cover-trigger:hover .cover { transform: scale(1.025); }
@@ -134,18 +142,14 @@ a { color: inherit; }
 .cardhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin: 2px 0 11px; }
 .cardhead h2 { flex: 1; min-width: 0; margin: 0; font-size: 18.5px; line-height: 1.3; font-weight: 680; letter-spacing: -.3px; overflow-wrap: anywhere; }
  .rating {
-  flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 5px;
-  min-width: 73px; padding: 6px 8px; border-radius: 9px; background: #ffffff08;
+  flex: 0 0 auto; display: flex; align-items: center;
+  padding: 6px 8px; border-radius: 9px; background: #343838;
   color: var(--fg); white-space: nowrap; font-variant-numeric: tabular-nums;
 }
 .rating-number { display:flex;align-items:baseline;gap:3px; }
 .rating-value { font-size: 15px; font-weight: 720; line-height: 1; }
 .more-recommendations { display:flex; justify-content:center; margin-top:20px; }
 .rating-outof { font-size: 10px; font-weight: 500; color: var(--quiet); }
-.rating-stars { display:flex;align-items:center;gap:2px;color:var(--gold); }
-.rating-star { width:11px;height:11px;display:block; }
-.rating-star-outline { fill:none;stroke:#929b8b;stroke-width:1.5;stroke-linejoin:round; }
-.rating-star-fill { fill:currentColor;stroke:currentColor;stroke-width:1.5;stroke-linejoin:round; }
 .genres { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; overflow: visible; }
 .genre-pill,.recommendation-source-pill {
   display:inline-flex;align-items:center;justify-content:center;min-height:24px;
@@ -153,9 +157,11 @@ a { color: inherit; }
   color:var(--dim);background:#ffffff04;font-size:11.5px;line-height:1;font-weight:550;white-space:nowrap;
 }
 .genre-pill.format-match-pill,.genre-pill.year-pill,.recommendation-source-pill {
-  border-color:#4b5d46;background:#4b5d46;color:#eff3e8;font-weight:650;
+  color:#f1f0eb;font-weight:650;
 }
-.genre-pill.year-pill { background:#465244;border-color:#465244; }
+.genre-pill.format-match-pill { background:#46576b;border-color:#46576b; }
+.genre-pill.year-pill { background:#764f3e;border-color:#764f3e; }
+.recommendation-source-pill { background:#3a453c;border-color:#3a453c; }
 .recommendation-source-pill { width:29px;min-width:29px;padding:0;cursor:help; }
 .recommendation-source-pill svg { width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
 .actions {
@@ -180,7 +186,7 @@ a { color: inherit; }
 .mal-link .action-icon { width: 14px; height: 14px; }
 .mal-link .action-label { white-space: nowrap; min-width: 0; }
 .description-panel {
-  margin: 0 10px; padding: 16px 18px 18px; background: #263029;
+  margin: 0 10px; padding: 16px 18px 18px; background: #242927;
   border-radius: 0 0 14px 14px; color: var(--dim); font-size: 14px;
   line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere;
 }
@@ -194,7 +200,7 @@ a { color: inherit; }
 .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
 .drawer {
   position: fixed; inset: 0; z-index: 21; width: 100vw; height: 100vh; height: 100dvh;
-  display: flex; flex-direction: column; background: linear-gradient(150deg, #303f32, #222d25 68%);
+  display: flex; flex-direction: column; background: linear-gradient(150deg, #292e2b, #212323 68%);
   transform: translateX(-105%); transition: transform .24s ease; pointer-events: none;
 }
 .drawer.open { transform: translateX(0); pointer-events: auto; }
@@ -387,9 +393,8 @@ a { color: inherit; }
   #grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
   .recommendation-wrap > .card { flex: 0 0 auto; }
   .cardhead { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .rating { flex-direction:row;gap:7px;padding:4px 6px;min-width:0; }
+  .rating { padding:4px 6px; }
   .rating-value { font-size: 14px; }
-  .rating-star { width:10px;height:10px; }
 
   .filter-disclosure summary { height: 54px; }
   .filter-chip { min-height: 44px; }
@@ -514,7 +519,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '108.0.0';
+const NIMBUS_BUILD_VERSION = '109.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -921,11 +926,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 108) {
-    throw new Error('Nimbus 108 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 109) {
+    throw new Error('Nimbus 109 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 108 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 109 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3279,7 +3284,7 @@ async function fillDescriptionPanel(m,panel){
     recordNimbusDiagnostic('description-lookup-error',`MAL #${m.idMal}: ${error?.message||error}`);
   }finally{panel.removeAttribute('aria-busy');}
 }
-function renderRating(container,score,id,votes){
+function renderRating(container,score,votes){
   const number=Number(score);
   if(!(number>0)){container.textContent='Not rated';return;}
   const displayed=number.toFixed(Number.isInteger(number*10)?1:2);
@@ -3290,13 +3295,7 @@ function renderRating(container,score,id,votes){
   const value=document.createElement('span');value.className='rating-value';value.textContent=displayed;
   const outof=document.createElement('span');outof.className='rating-outof';outof.textContent='/10';
   numbers.append(value,outof);
-  const stars=document.createElement('span');stars.className='rating-stars';stars.setAttribute('aria-hidden','true');
-  const path='M12 2.8 14.8 8.6l6.3.8-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.8Z';
-  for(let i=0;i<5;i++){
-    const fill=Math.max(0,Math.min(1,number/2-i))*24, clip=`star-clip-${id}-${i}`;
-    stars.insertAdjacentHTML('beforeend',`<svg class="rating-star" viewBox="0 0 24 24"><defs><clipPath id="${clip}"><rect width="${fill}" height="24"/></clipPath></defs><path class="rating-star-outline" d="${path}"/><path class="rating-star-fill" clip-path="url(#${clip})" d="${path}"/></svg>`);
-  }
-  container.append(numbers,stars);
+  container.append(numbers);
 }
 const recommendationSourceIcons={
   neural:'<circle cx="5" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="12" r="2"/><path d="m6.5 10.5 4-4m3 0 4 4m0 3-4 4m-3 0-4-4"/>',
@@ -3304,6 +3303,38 @@ const recommendationSourceIcons={
   hybrid:'<path d="M5 5v4a3 3 0 0 0 3 3h6m-9 7v-4a3 3 0 0 1 3-3m6 0 4-4m-4 4 4 4"/><circle cx="5" cy="5" r="1.5"/><circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="7" r="1.5"/><circle cx="19" cy="17" r="1.5"/>',
   supplement:'<path d="M12 5v14M5 12h14"/>'
 };
+const TOP_PICK_LOOKUP_LIMIT = 5;
+let topPickState = null;
+function selectTopPick(visibleItems) {
+  const owner=listSyncActiveResultsUser||currentUser();
+  if (owner!==currentUser()) return 0;
+  if (topPickState?.generation!==batchFillGeneration) {
+    topPickState={generation:batchFillGeneration,id:0,checked:new Set(),loading:false};
+  }
+  const state=topPickState;
+  if (state.id&&visibleItems.some(item=>Number(item.m.idMal)===state.id)) return state.id;
+  state.id=0;
+  if (state.loading||state.checked.size>=TOP_PICK_LOOKUP_LIMIT) return 0;
+  const item=visibleItems.find(({m})=>!state.checked.has(Number(m.idMal))
+    && ![...(m.relations||[]),...(m._mainPrequelRelations||[])].some(row=>
+      String(row.type||'anime').toLowerCase()==='anime'
+      && (String(row.relation||'').toLowerCase()==='prequel'||seen.has(Number(row.malId)))));
+  if (!item) return 0;
+
+  const id=Number(item.m.idMal);
+  state.checked.add(id);
+  state.loading=true;
+  void fetchMALAnimeFranchise(id).then(franchise=>{
+    if (state===topPickState&&state.generation===batchFillGeneration&&owner===currentUser()
+      && window.NimbusCatalog.isNewFranchiseEntry(id,franchise,seen)) state.id=id;
+  }).catch(error=>{
+    recordNimbusDiagnostic('top-pick-franchise-check',`MAL #${id}: ${error?.message||error}`);
+  }).finally(()=>{
+    state.loading=false;
+    if (state===topPickState&&state.generation===batchFillGeneration&&owner===currentUser()) render();
+  });
+  return 0;
+}
 function render() {
   updateLoadMoreAnime();
   // Hidden Anime suppresses an individual title or every MAL-linked title in its franchise.
@@ -3312,6 +3343,9 @@ function render() {
     .map(id => resultsById.get(Number(id)))
     .filter(Boolean)
     .filter(item => {const m=item.m;return !hidden.has(Number(m.idMal)) && candidateFilterReadiness(item)==='ready' && matchesSelectedCategories(m) && formatMatches(m) && releaseYearMatches(m);});
+  const topPickId=selectTopPick(show);
+  const featured=topPickId?show.findIndex(item=>Number(item.m.idMal)===topPickId):-1;
+  if(featured>0)show.unshift(show.splice(featured,1)[0]);
   const grid=$('#grid');
   grid.classList.remove('is-refreshing');grid.removeAttribute('aria-busy');
   const existingById=new Map([...grid.querySelectorAll('.recommendation-wrap[data-anime-id]')].map(node=>[Number(node.dataset.animeId),node]));
@@ -3330,8 +3364,9 @@ function render() {
   for(const item of show) {
     const {m}=item;
     const id=Number(m.idMal),cardOwner=listSyncActiveResultsUser||currentUser();
+    const isTopPick=id===topPickId;
     const signature=JSON.stringify([
-      animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
+      isTopPick,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
       m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
       item.recommendationTier||'',item.recommendationSource||m._recommendationSource||'',
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
@@ -3339,9 +3374,10 @@ function render() {
     const existing=existingById.get(id);
     if(existing&&existing.dataset.renderSignature===signature){desiredNodes.push(existing);existingById.delete(id);continue;}
     const recommendation=document.createElement('div'); recommendation.className='recommendation-wrap';
+    recommendation.classList.toggle('is-top-pick',isTopPick);
     recommendation.dataset.animeId=String(id);recommendation.dataset.renderSignature=signature;
     const card=document.createElement('article'); card.className='card';
-    const dismissBtn=document.createElement('button'); dismissBtn.type='button'; dismissBtn.className='dismiss'; dismissBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>'; dismissBtn.title='Not Interested'; dismissBtn.setAttribute('aria-label','Not Interested');
+    const dismissBtn=document.createElement('button'); dismissBtn.type='button'; dismissBtn.className='dismiss'; dismissBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>'; dismissBtn.title='Hide'; dismissBtn.setAttribute('aria-label','Hide anime');
     dismissBtn.onclick=async()=>{
       if(dismissBtn.disabled)return;
       const title=animeDisplayTitle(m);
@@ -3379,10 +3415,14 @@ function render() {
     // Keep the cover clean; clicking the artwork still opens its trailer.
     coverButton.append(img); coverButton.onclick=()=>openTrailerModal(m,coverButton);
     const info=document.createElement('div'); info.className='info';
+    if(isTopPick){
+      const label=document.createElement('p');label.className='top-pick-label';label.textContent='Top pick for you';
+      info.append(label);
+    }
     const cardhead=document.createElement('div'); cardhead.className='cardhead';
     const h=document.createElement('h2'); h.textContent=animeDisplayTitle(m);
     const rating=document.createElement('div'); rating.className='rating'; const score=m.mal?.mean??Number(m.averageScore)/10;
-    renderRating(rating,score,id,m.mal?.numScoringUsers);
+    renderRating(rating,score,m.mal?.numScoringUsers);
     cardhead.append(h);
     const recommendationSource=String(item.recommendationSource||m._recommendationSource||'');
     let sourceInfo;
@@ -3403,8 +3443,10 @@ function render() {
     const genres=document.createElement('div');genres.className='genres';
     const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
     const matchedFormatLabels=window.NimbusCatalog.matchingFormatKeys(m,completedTv)
-      .filter(key=>formatStates[key]==='include')
+      .filter(key=>!['sequel','multiseason'].includes(key)||formatStates[key]==='include')
       .map(key=>FORMATS.find(item=>item.key===key)?.label).filter(Boolean);
+    if(m.format==='TV_SHORT')matchedFormatLabels[0]='TV Short';
+    if(!matchedFormatLabels.length)matchedFormatLabels.push(m.format==='UNKNOWN'||!m.format?'Unknown format':m.format);
     for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}
     const releaseYear=Number(m.startDate?.year);
     if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;yearPill.dataset.tooltip=yearPill.title;yearPill.tabIndex=0;genres.append(yearPill);}
@@ -3419,7 +3461,7 @@ function render() {
     const malLink=document.createElement('a');malLink.className='mal-link';malLink.href=`https://myanimelist.net/anime/${m.idMal}`;malLink.target='_blank';malLink.rel='noopener noreferrer';malLink.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V12M12 7v13"/><path d="M15 5h6v6M21 5l-6 6"/></svg><span class="action-label">Open MAL</span>';malLink.title='Open anime on MyAnimeList';malLink.setAttribute('aria-label','Open anime on MyAnimeList');
     const watchBtn=document.createElement('button');watchBtn.type='button';watchBtn.className='watch-toggle';watchBtn.setAttribute('aria-pressed',String(planned.has(Number(m.idMal))));watchBtn.title=planned.has(Number(m.idMal))?'Remove from Plan to Watch':'Add to Plan to Watch';watchBtn.setAttribute('aria-label',watchBtn.title);
     watchBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.75h11A1.75 1.75 0 0 1 19.25 5.5v15L12 16.25l-7.25 4.25v-15A1.75 1.75 0 0 1 6.5 3.75Z"/></svg>';
-        const desc=document.createElement('div');desc.className='description-panel';desc.hidden=true;desc.id=`description-${m.idMal}`;
+    const desc=document.createElement('div');desc.className='description-panel';desc.hidden=true;desc.id=`description-${m.idMal}`;
     desc.setAttribute('role','region');desc.setAttribute('aria-label',`Description for ${animeDisplayTitle(m, 'anime')}`);
     const setDescriptionOpen=open=>{
       desc.hidden=!open;
