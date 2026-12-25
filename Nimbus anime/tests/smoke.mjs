@@ -1116,7 +1116,7 @@ assert.match(htmlSource, /source-\$\{sourceInfo.kind\}/);
 assert.match(htmlSource, /year-range-wrap/);
 assert.match(htmlSource, /\.recommendation-source-pill svg/);
 
-assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#a9c1eb/, 'completed state displays a full blue progress bar');
+assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#a7c398/, 'completed state displays a full green progress bar');
 assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finished recommendation process enters the completed state');
 {
   const progressCode=html.slice(html.indexOf('const NP='),html.indexOf('// A Worker timer avoids',html.indexOf('const NP=')));
@@ -1211,7 +1211,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 110 smoke tests passed.');
+console.log('Nimbus 111 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
