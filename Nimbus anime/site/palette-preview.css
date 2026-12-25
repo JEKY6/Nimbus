@@ -28,8 +28,9 @@
 .palette-preview .genre-pill { background: #2d302e; border-color: #414642; }
 .palette-preview .genre-pill.format-match-pill { background: #334e65; border-color: #334e65; color: #e4effc; }
 .palette-preview .genre-pill.year-pill { background: #69483c; border-color: #69483c; color: #ffede3; }
-.palette-preview .recommendation-source-pill { background: #2b4736; border-color: #3d5e49; color: #d3eadc; }
 .palette-preview .rating { background: #44351f; color: #ffd58a; }
+.palette-preview .is-top-pick .rating { background: #e8ba70; color: #281c10; }
+.palette-preview .is-top-pick .rating-outof { color: #4a331c; }
 .palette-preview .rating-outof { color: #e1c092; }
 .palette-preview .watch-toggle[aria-pressed="true"] { background: #315940; color: #bcf2cf; }
 .palette-preview .cover-trigger,

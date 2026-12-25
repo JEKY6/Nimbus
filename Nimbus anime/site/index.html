@@ -68,9 +68,9 @@ a { color: inherit; }
 .menu-button { width: 44px; height: 44px; flex: 0 0 44px; padding: 0; margin-left:auto; background: transparent; border-radius: 12px; }
 .menu-button svg { width: 19px; height: 19px; }
 .brand { display: flex; align-items: center; min-width: 0; gap: 10px; }
-.nimbus-logo { flex:0 0 auto; width:31px;height:31px;fill:none;stroke:var(--accent);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round; }
-.brandname { font-size: 23px; font-weight: 740; letter-spacing: -.7px; line-height: 1.15; }
-.brandname span { color: var(--accent); font-weight: 530; }
+.nimbus-logo { flex: 0 0 auto; width: 35px; height: 35px; fill: var(--accent); }
+.brandname { display: flex; align-items: baseline; gap: 7px; color: var(--fg); font-size: 25px; font-weight: 780; letter-spacing: -.055em; line-height: 1.1; }
+.brandname span { color: var(--accent); font-size: .43em; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
 .sectionhead { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin: 30px 0 20px; }
 .sectionhead h2 { font-size: 22px; font-weight: 680; letter-spacing: -.55px; line-height: 1.25; margin: 0; }
 .refresh-button { min-height: 44px; padding: 10px 15px; gap: 9px; font-size: 12px; white-space: nowrap; }
@@ -116,14 +116,23 @@ a { color: inherit; }
 }
 .card:hover { background: var(--panel-hover); z-index: 10; }
 .recommendation-wrap.is-top-pick { grid-column: 1 / -1; }
-.is-top-pick > .card { background: #293e2d; }
+.is-top-pick > .card { gap: 0; padding: 0; background: #293e2d; }
 .is-top-pick > .card:hover { background: #314b37; }
-.top-pick-label { margin: 0 0 9px; color: var(--accent); font-size: 12px; font-weight: 650; }
-@media(min-width:701px) {
-  .is-top-pick .cover-trigger { flex-basis: 210px; width: 210px; }
-  .is-top-pick .cardhead h2 { font-size: clamp(24px, 2.5vw, 35px); }
-  .is-top-pick .actions { max-width: 460px; align-self: flex-end; }
+.is-top-pick .cover-trigger {
+  width: clamp(214px, 26vw, 360px);
+  flex-basis: clamp(214px, 26vw, 360px);
+  aspect-ratio: 5 / 6;
+  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
 }
+.is-top-pick .info { padding: clamp(18px, 2.7vw, 42px); }
+.top-pick-label { margin: 0 0 12px; color: var(--accent); font-size: 13px; font-weight: 650; }
+.is-top-pick .cardhead { margin-bottom: 14px; align-items: start; gap: 14px; }
+.is-top-pick .cardhead h2 { font-size: clamp(24px, 3vw, 42px); line-height: 1.1; }
+.top-pick-synopsis {
+  margin: 0 0 22px; max-width: 62ch; color: var(--dim); font-size: clamp(13px, 1.2vw, 16px); line-height: 1.55;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
+}
+.is-top-pick .actions { max-width: 460px; align-self: flex-end; }
 .cover-trigger {
   position: relative; display: block; flex: 0 0 clamp(146px, 16vw, 163px);
   width: clamp(146px, 16vw, 163px); min-width: 0; aspect-ratio: 2 / 2.85;
@@ -142,23 +151,22 @@ a { color: inherit; }
 }
 .rating-number { display:flex;align-items:baseline;gap:3px; }
 .rating-value { font-size: 18px; font-weight: 780; line-height: 1; }
-.is-top-pick .rating-value { font-size: clamp(18px, 2vw, 25px); }
+.is-top-pick .rating { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; padding: 9px 13px; }
+.is-top-pick .rating-value { font-size: clamp(24px, 3vw, 40px); }
+.top-pick-score-label { font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: .06em; text-transform: uppercase; }
 .more-recommendations { display:flex; justify-content:center; margin-top:20px; }
 .rating-outof { font-size: 11px; font-weight: 600; color: #4a331c; }
 .genres { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; overflow: visible; }
-.genre-pill,.recommendation-source-pill {
+.genre-pill {
   display:inline-flex;align-items:center;justify-content:center;min-height:24px;
   height:24px;padding:0 8px;border:1px solid #47594a;border-radius:7px;
   color:var(--dim);background:#303e33;font-size:11.5px;line-height:1;font-weight:550;white-space:nowrap;
 }
-.genre-pill.format-match-pill,.genre-pill.year-pill,.recommendation-source-pill {
+.genre-pill.format-match-pill,.genre-pill.year-pill {
   color:#f1f0eb;font-weight:650;
 }
 .genre-pill.format-match-pill { background:#9eb9e1;border-color:#9eb9e1;color:#172840; }
 .genre-pill.year-pill { background:#d89479;border-color:#d89479;color:#351e18; }
-.recommendation-source-pill { background:#44594a;border-color:#44594a; }
-.recommendation-source-pill { width:29px;min-width:29px;padding:0;cursor:help; }
-.recommendation-source-pill svg { width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round; }
 .actions {
   display: grid; grid-template-columns: minmax(0, 1fr) 42px 42px 42px;
   gap: 5px; align-items: center; width: 100%; margin-top: auto; padding-top: 12px;
@@ -206,7 +214,8 @@ a { color: inherit; }
   display: flex; flex: 0 0 auto; align-items: center; justify-content: space-between;
   padding-top: 22px; padding-bottom: 17px; border-bottom: 1px solid var(--line);
 }
-.drawer-brand { font-size: 21px; font-weight: 700; letter-spacing: -.5px; }
+.drawer-brand .nimbus-logo { width: 30px; height: 30px; }
+.drawer-brand .brandname { font-size: 21px; }
 .drawer-close { width: 42px; height: 42px; flex: 0 0 42px; background: #303d33; font-size: 22px; line-height: 1; }
 .drawer-content { overflow: auto; padding-top: 25px; padding-bottom: 40px; }
 .drawer-section-title {
@@ -365,10 +374,16 @@ a { color: inherit; }
   .brandname { font-size: 21px; }
   .card { padding: 12px; gap: 13px; border-radius: 16px; }
   .cover-trigger { width: clamp(105px, 29vw, 135px); flex-basis: clamp(105px, 29vw, 135px); border-radius: 10px; }
+  .is-top-pick > .card { flex-direction: column; }
+  .is-top-pick .cover-trigger { width: 100%; flex: 0 0 auto; aspect-ratio: 16 / 10; border-radius: 15px 15px 0 0; }
+  .is-top-pick .cover { object-position: center 36%; }
+  .is-top-pick .info { padding: 16px; }
+  .is-top-pick .rating { padding: 7px 9px; }
+  .top-pick-synopsis { margin-bottom: 14px; -webkit-line-clamp: 3; }
   .cardhead { margin-bottom: 8px; }
   .cardhead h2 { font-size: 16px; }
   .genres { column-gap: 6px; row-gap: 3px; margin-bottom: 10px; }
-  .genre-pill,.recommendation-source-pill { font-size: 11px; height:23px;min-height:23px; }
+  .genre-pill { font-size: 11px; height:23px;min-height:23px; }
   .actions { grid-template-columns:minmax(0,1fr) 38px 38px 38px; gap: 4px; padding-top: 9px; }
   .detail-btn,.mal-link,.dismiss,.watch-toggle { height: 40px; }
   .mal-link { font-size: 11px; padding: 0 5px; gap: 4px; }
@@ -390,6 +405,8 @@ a { color: inherit; }
   .cardhead { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
   .rating { padding:4px 6px; }
   .rating-value { font-size: 16px; }
+  .is-top-pick .cardhead { flex-direction: row; gap: 8px; }
+  .is-top-pick .cardhead h2 { font-size: clamp(19px, 5vw, 24px); }
 
   .filter-disclosure summary { height: 54px; }
   .filter-chip { min-height: 44px; }
@@ -423,7 +440,7 @@ a { color: inherit; }
 <body>
 <div class="shell"><main class="main">
 <header class="topbar">
-  <div class="brand"><svg class="nimbus-logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7.5 24a6 6 0 0 1-.7-11.9 9 9 0 0 1 17-2.5 7.3 7.3 0 0 1-.6 14.4H7.5Z"/><path d="M12 19h8m-6-3 2-4 2 4"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div>
+  <div class="brand"><svg class="nimbus-logo" viewBox="0 0 40 40" aria-hidden="true"><path id="nimbus-monogram" d="M5 33V12l7-5 16 19V12l7-5v21l-7 5L12 14v14Z"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div>
   <button id="menuButton" class="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </header>
 <div id="nimbusProgress" class="np" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Nimbus progress"><div class="np-head"><span id="npLabel"></span><span id="npPct"></span></div><div class="np-track"><div id="npFill" class="np-fill"></div></div><div id="npDetail" class="np-detail"></div></div>
@@ -433,7 +450,7 @@ a { color: inherit; }
 </main></div>
 <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
 <aside id="drawer" class="drawer" aria-label="Main menu" aria-hidden="true">
-  <div class="drawer-head"><div class="drawer-brand">Nimbus Anime</div><button id="drawerClose" class="drawer-close" type="button" aria-label="Close menu">×</button></div>
+  <div class="drawer-head"><div class="brand drawer-brand"><svg class="nimbus-logo" viewBox="0 0 40 40" aria-hidden="true"><use href="#nimbus-monogram"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div><button id="drawerClose" class="drawer-close" type="button" aria-label="Close menu">×</button></div>
   <div class="drawer-content">
     <section class="drawer-account-section" aria-label="MAL account">
       <div class="drawer-section-title"><span>MyAnimeList username</span></div>
@@ -521,7 +538,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '113.0.0';
+const NIMBUS_BUILD_VERSION = '114.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -928,11 +945,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 113) {
-    throw new Error('Nimbus 113 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 114) {
+    throw new Error('Nimbus 114 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 113 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 114 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3286,7 +3303,7 @@ async function fillDescriptionPanel(m,panel){
     recordNimbusDiagnostic('description-lookup-error',`MAL #${m.idMal}: ${error?.message||error}`);
   }finally{panel.removeAttribute('aria-busy');}
 }
-function renderRating(container,score,votes){
+function renderRating(container,score,votes,{featured=false}={}){
   const number=Number(score);
   if(!(number>0)){container.textContent='Not rated';return;}
   const displayed=number.toFixed(Number.isInteger(number*10)?1:2);
@@ -3297,14 +3314,23 @@ function renderRating(container,score,votes){
   const value=document.createElement('span');value.className='rating-value';value.textContent=displayed;
   const outof=document.createElement('span');outof.className='rating-outof';outof.textContent='/10';
   numbers.append(value,outof);
+  if(featured){
+    const caption=document.createElement('span');caption.className='top-pick-score-label';caption.textContent='MAL score';
+    container.append(caption);
+  }
   container.append(numbers);
 }
-const recommendationSourceIcons={
-  neural:'<circle cx="5" cy="12" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="12" r="2"/><path d="m6.5 10.5 4-4m3 0 4 4m0 3-4 4m-3 0-4-4"/>',
-  algorithm:'<path d="M5 6h14M5 12h14M5 18h14"/><circle cx="9" cy="6" r="2" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"/><circle cx="10" cy="18" r="2" fill="currentColor" stroke="none"/>',
-  hybrid:'<path d="M5 5v4a3 3 0 0 0 3 3h6m-9 7v-4a3 3 0 0 1 3-3m6 0 4-4m-4 4 4 4"/><circle cx="5" cy="5" r="1.5"/><circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="7" r="1.5"/><circle cx="19" cy="17" r="1.5"/>',
-  supplement:'<path d="M12 5v14M5 12h14"/>'
-};
+async function fillTopPickSynopsis(m,paragraph){
+  try{
+    const description=await loadAnimeDescription(m);
+    if(description){
+      paragraph.textContent=description.replace(/\s+/g,' ').trim();
+      paragraph.hidden=false;
+    }
+  }catch(error){
+    recordNimbusDiagnostic('top-pick-description-error',`MAL #${m.idMal}: ${error?.message||error}`);
+  }
+}
 const TOP_PICK_LOOKUP_LIMIT = 5;
 let topPickState = null;
 function selectTopPick(visibleItems) {
@@ -3370,7 +3396,6 @@ function render() {
     const signature=JSON.stringify([
       isTopPick,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
       m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
-      item.recommendationTier||'',item.recommendationSource||m._recommendationSource||'',
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
     ]);
     const existing=existingById.get(id);
@@ -3413,7 +3438,7 @@ function render() {
     };
     const coverButton=document.createElement('button'); coverButton.type='button'; coverButton.className='cover-trigger';
     coverButton.setAttribute('aria-label',`Play trailer for ${animeDisplayTitle(m, 'anime')}`); coverButton.title='Play anime trailer';
-    const img=new Image(); img.className='cover'; img.src=m.coverImage?.large||''; img.alt=''; img.loading='lazy';
+    const img=new Image(); img.className='cover'; img.src=m.coverImage?.large||''; img.alt=''; img.loading=isTopPick?'eager':'lazy';
     // Keep the cover clean; clicking the artwork still opens its trailer.
     coverButton.append(img); coverButton.onclick=()=>openTrailerModal(m,coverButton);
     const info=document.createElement('div'); info.className='info';
@@ -3424,23 +3449,8 @@ function render() {
     const cardhead=document.createElement('div'); cardhead.className='cardhead';
     const h=document.createElement('h2'); h.textContent=animeDisplayTitle(m);
     const rating=document.createElement('div'); rating.className='rating'; const score=m.mal?.mean??Number(m.averageScore)/10;
-    renderRating(rating,score,m.mal?.numScoringUsers);
+    renderRating(rating,score,m.mal?.numScoringUsers,{featured:isTopPick});
     cardhead.append(h);
-    const recommendationSource=String(item.recommendationSource||m._recommendationSource||'');
-    let sourceInfo;
-    if(item.recommendationTier==='fallback'){
-      sourceInfo={kind:'supplement',label:'Supplementary system',title:'Supplementary recommendation — added to complete the list. It still matches your active filters.'};
-    }else if(recommendationSource==='trained-model'){
-      sourceInfo={kind:'neural',label:'Neural network',title:'Neural recommendation — ranked by the trained Nimbus model.'};
-    }else if(recommendationSource==='new-mal-hybrid'){
-      sourceInfo={kind:'hybrid',label:'Neural + algorithm',title:'Hybrid recommendation — ranked by the trained neural model and Nimbus content algorithm.'};
-    }else if(recommendationSource==='completed-sequel-discovery'){
-      sourceInfo={kind:'algorithm',label:'Recommendation algorithm',title:'Algorithm recommendation — discovered from your completed anime and linked MAL seasons.'};
-    }else{
-      sourceInfo={kind:'algorithm',label:'Recommendation algorithm',title:'Algorithm recommendation — ranked using your MAL profile, story and character tags, studio and community data.'};
-    }
-    const sourcePill=document.createElement('span');sourcePill.className=`recommendation-source-pill source-${sourceInfo.kind}`;
-    sourcePill.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${recommendationSourceIcons[sourceInfo.kind]}</svg>`;sourcePill.title=sourceInfo.title;sourcePill.dataset.tooltip=sourceInfo.title;sourcePill.tabIndex=0;sourcePill.setAttribute('role','img');sourcePill.setAttribute('aria-label',sourceInfo.label);
     cardhead.append(rating);
     const genres=document.createElement('div');genres.className='genres';
     const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
@@ -3456,7 +3466,6 @@ function render() {
     const allPills=[...activeCategoryLabels,...(m.genres||[]),...(m._verifiedMALTags||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
     if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}}
     else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';pill.dataset.tooltip='No genre or theme metadata is listed for this title.';pill.tabIndex=0;genres.append(pill);}
-    genres.append(sourcePill);
     const actions=document.createElement('div');actions.className='actions';
     const detailBtn=document.createElement('button');detailBtn.type='button';detailBtn.className='detail-btn';detailBtn.title='Show description';detailBtn.setAttribute('aria-label','Show description');detailBtn.setAttribute('aria-expanded','false');
     detailBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h10"/></svg>';
@@ -3477,7 +3486,14 @@ function render() {
     detailBtn.onclick=()=>setDescriptionOpen(desc.hidden);
     if(expandedDescriptionIds.has(id))setDescriptionOpen(true);
     watchBtn.onclick=()=>togglePlan(m,watchBtn,cardOwner);
-    actions.append(malLink,detailBtn,watchBtn,dismissBtn);info.append(cardhead,genres,actions);card.append(coverButton,info);recommendation.append(card,desc);desiredNodes.push(recommendation);
+    actions.append(malLink,detailBtn,watchBtn,dismissBtn);
+    info.append(cardhead,genres);
+    if(isTopPick){
+      const synopsis=document.createElement('p');synopsis.className='top-pick-synopsis';synopsis.hidden=true;
+      info.append(synopsis);
+      void fillTopPickSynopsis(m,synopsis);
+    }
+    info.append(actions);card.append(coverButton,info);recommendation.append(card,desc);desiredNodes.push(recommendation);
   }
   // Keep unchanged card DOM nodes mounted. Replacing the whole grid on each
   // progress/fill update discarded :hover and caused visible flashing in Safari.

@@ -27,7 +27,6 @@ assert.match(html, /const active=activeTagFilterCategories\(\)/, 'MAL membership
 assert.match(html, /return active\.every\(category=>resolved\.has\(category\.key\)\)/, 'a candidate is ready only after the shared index resolves every active theme filter');
 assert.match(html, /recommendationTier==='fallback'/, 'fallback recommendations remain available after the primary shortlist');
 assert.doesNotMatch(html, /#grid\.is-refreshing\{[^}]*pointer-events:none/, 'refreshing the results grid does not disable card buttons');
-assert.match(html, /sourcePill\.dataset\.tooltip=sourceInfo.title/, 'source badges have visible explanatory hover text');
 assert.match(html, /pill\.title=categoryTooltip\(genre\);pill\.dataset\.tooltip=pill\.title/, 'genre and theme chips have explanatory hover text');
 assert.match(html, /yearPill\.dataset\.tooltip=yearPill\.title;yearPill\.tabIndex=0/, 'release-year card pill has a keyboard-accessible tooltip');
 assert.match(html, /pill\.dataset\.tooltip=pill\.title;pill\.tabIndex=0/, 'genre and format card pills expose hover/focus tooltips');
@@ -144,7 +143,6 @@ assert.match(html, /PRIMARY_RECOMMENDATION_POOL_LIMIT=500/, 'top 500 existing mo
 assert.match(html, /buildRecommendationTiers\(fullRankedPool,PRIMARY_RECOMMENDATION_POOL_LIMIT\)/, 'the complete remaining catalogue is appended as a filter fallback');
 assert.match(html, /fallbackChecked/);
 assert.match(html, /fallbackMatched/);
-assert.match(html, /recommendationTier==='fallback'[\s\S]*?kind:'supplement',label:/ , 'fallback cards show a small supplementary-source marker without a separate section');
 const localFilterFn = html.match(/async function loadFilterMatchedMALCandidates\(\)\{([\s\S]*?)\n\}/)?.[1] || '';
 assert.match(localFilterFn, /loadMALGenreMembership/);
 assert.match(html, /genre-membership-v6:/, 'old positive-only membership indexes are discarded so negative filter states are resolved too');
@@ -597,11 +595,13 @@ assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
-assert.ok(cardPillRender.indexOf('genres.append(sourcePill)') > cardPillRender.indexOf('allPills'), 'recommendation source marker is placed beside the genre and theme pills');
-assert.match(html, /\.genre-pill,\.recommendation-source-pill\s*\{[^}]*height:24px;[^}]*border:1px solid/s, 'genre and source pills share dimensions and subtle outlines');
 assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#9eb9e1/);
 assert.match(html, /\.genre-pill\.year-pill\s*\{ background:#d89479/);
 assert.match(html, /\.rating\s*\{[^}]*background: #f0c05e/);
+assert.doesNotMatch(html, /recommendation-source-pill|sourcePill/);
+assert.match(html, /id="nimbus-monogram"/);
+assert.match(html, /fillTopPickSynopsis\(m,synopsis\)/);
+assert.match(html, /featured:isTopPick/);
 assert.match(html, /\.is-top-pick \.actions\s*\{[^}]*align-self: flex-end/);
 assert.doesNotMatch(html, /\.np\.is-complete #npLabel::before/);
 assert.doesNotMatch(html, /rating-stars|star-clip/);
@@ -612,9 +612,6 @@ assert.equal(catalog.isNewFranchiseEntry(11,premiereFranchise,new Set([12])),fal
 assert.equal(catalog.isNewFranchiseEntry(11,{...premiereFranchise,complete:false},new Set()),false);
 assert.equal(catalog.isNewFranchiseEntry(11,{...premiereFranchise,relations:[{from:11,to:12,relation:'prequel'}]},new Set()),false);
 assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
-assert.match(html, /sourceInfo=\{kind:'neural',label:/, 'card source marker identifies neural recommendations');
-assert.match(html, /sourceInfo=\{kind:'algorithm',label:/, 'card source marker identifies algorithm recommendations');
-assert.match(html, /kind:'supplement',label:/ , 'card source marker identifies supplementary recommendations');
 assert.match(html, /--year-thumb-centre/, 'release-year callout follows the slider thumb position in pixels');
 assert.doesNotMatch(html, /\.genre-pill\s*\{[^}]*background:\s*linear-gradient/s, 'genre and theme chips do not use gradients');
 assert.match(html, /#grid\s*\{[^}]*align-items:\s*stretch/, 'desktop grid rows stretch siblings to equal height');
@@ -1111,10 +1108,7 @@ assert.match(html, /Immediate diagnostic snapshot failed:/, 'diagnostics render 
 
 const htmlSource = await readFile(new URL('../site/index.html', import.meta.url), 'utf8');
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
-assert.match(htmlSource, /Supplementary recommendation/);
-assert.match(htmlSource, /source-\$\{sourceInfo.kind\}/);
 assert.match(htmlSource, /year-range-wrap/);
-assert.match(htmlSource, /\.recommendation-source-pill svg/);
 
 assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#a7c398/, 'completed state displays a full green progress bar');
 assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finished recommendation process enters the completed state');
@@ -1155,7 +1149,6 @@ assert.match(html, /function recoverStalledNimbusRun[\s\S]*?Press Refresh Anime 
 
 assert.equal(wranglerConfig.durable_objects.bindings[1].name,'NIMBUS_LIST_SYNC');
 assert.deepEqual(wranglerConfig.migrations[1].new_sqlite_classes,['NimbusListSyncStore']);
-assert.match(html,/sourcePill.innerHTML=.*recommendationSourceIcons/, 'source badges use custom icons with their existing accessible labels');
 assert.match(html,/watchBtn.innerHTML='<svg class="action-icon"/, 'bookmark uses the common stroke and saved fill styling');
 assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/, 'descriptions load on demand using official MAL synopsis');
 {
@@ -1211,7 +1204,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 113 smoke tests passed.');
+console.log('Nimbus 114 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
