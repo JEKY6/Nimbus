@@ -1,10 +1,10 @@
-# Nimbus Anime 109
+# Nimbus Anime 110
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
 Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudflare SQLite catalogue stores only anime with MAL mean **6.0 or higher** and MAL status **Finished Airing**. The first build uses the trained model mapping and monthly refresh adds up to **10,000** newly discovered, finished titles that meet the score threshold. Existing saved titles are not rescored. The expanded v5 feed is refreshed once after upgrading from the previous 5,500-title catalogue. A one-time migration removes older non-finished catalogue entries.
 
-Formats & Seasons now use the same three-state controls as Genres & Themes: grey = no filter, green = include, red = exclude. Every green format and season selection is a required condition (AND), just like Genres & Themes. Because an anime title has one media format, selecting TV and OVA as green at the same time intentionally yields no matches until one selection is changed to grey or red. Multiple green season facets can match together when a title satisfies all of them. Any red selection rejects a title. The default format states remain TV Series included, Movies / OVAs / ONAs / Specials / Music Videos excluded, and season-related filters neutral.
+Formats and seasons use the same three-state controls as genres and themes. Grey leaves the filter inactive, blue includes the selection, and red excludes it. A title must meet every included condition. Selecting TV and OVA together yields no matches because each title has one media format. Multiple season conditions can match the same title. All filters start neutral.
 
 Display names prefer the English title. If MAL has no English title, Nimbus falls back to the main/romanized title instead of dropping the anime.
 
@@ -130,7 +130,7 @@ The Release year slider includes the upcoming calendar year as a selectable mini
 
 - Recommendation cards use keyed DOM reconciliation. Unchanged cards remain mounted across progress and candidate-fill updates, preserving hover state and avoiding whole-grid flashes.
 - Hidden Anime entries are excluded again at candidate-accept time, including titles hidden while a MAL details request is in flight. Hiding a title or a linked franchise refills the removed slots from the remaining ranked candidate pool; restoring hidden titles re-runs the local fill against the updated hidden list.
-- The home progress bar changes to a green completed state at 100%. A new search/fill task removes the completed state.
+- The home progress bar shows a full blue track and a Done label when recommendations are ready. A new search/fill task removes the completed state.
 - Focus, visibility, online, and BFCache restoration handlers no longer start a new recommendation run automatically. An interrupted or failed run remains visible and requires the user to press Refresh Anime. The initial page load and explicit user actions still start recommendations normally.
 
 ## Built-in catalogue (v98)

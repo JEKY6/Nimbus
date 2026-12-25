@@ -45,7 +45,7 @@ assert.doesNotMatch(html, /setTimeout\(\(\)=>\{if\(!document\.hidden&&!nimbusRun
 assert.doesNotMatch(html, /window\.__nimbusRun\(true\)/, 'resume and BFCache handlers never auto-run recommendations');
 assert.match(html, /load\(\$\('#user'\)\.value\.trim\(\),isRefresh,runToken\)/, 'run generation tokens prevent old requests from overwriting a resumed page');
 assert.match(html, /Cloud catalogue: not checked yet/, 'diagnostic panel always shows a cloud status placeholder');
-assert.match(html, /border-top:\s*8px solid #53644e/, 'release-year callout is a filled marker connected to the range thumb');
+assert.match(html, /border-top:\s*8px solid #4a5770/, 'release-year callout is a filled marker connected to the range thumb');
 assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,var\(--blue\) var\(--year-progress\)/, 'release-year range track has no unexpected gradient');
 assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
@@ -599,8 +599,11 @@ assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.ind
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
 assert.ok(cardPillRender.indexOf('genres.append(sourcePill)') > cardPillRender.indexOf('allPills'), 'recommendation source marker is placed beside the genre and theme pills');
 assert.match(html, /\.genre-pill,\.recommendation-source-pill\s*\{[^}]*height:24px;[^}]*border:1px solid/s, 'genre and source pills share dimensions and subtle outlines');
-assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#46576b/);
-assert.match(html, /\.genre-pill\.year-pill\s*\{ background:#764f3e/);
+assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#9eb9e1/);
+assert.match(html, /\.genre-pill\.year-pill\s*\{ background:#d89479/);
+assert.match(html, /\.rating\s*\{[^}]*background: #f0c05e/);
+assert.match(html, /\.is-top-pick \.actions\s*\{[^}]*align-self: flex-end/);
+assert.doesNotMatch(html, /\.np\.is-complete #npLabel::before/);
 assert.doesNotMatch(html, /rating-stars|star-clip/);
 const premiereFranchise = {complete:true,ids:[11,12],relations:[{from:11,to:12,relation:'sequel'}]};
 assert.equal(catalog.isNewFranchiseEntry(11,premiereFranchise,new Set()),true);
@@ -1113,7 +1116,7 @@ assert.match(htmlSource, /source-\$\{sourceInfo.kind\}/);
 assert.match(htmlSource, /year-range-wrap/);
 assert.match(htmlSource, /\.recommendation-source-pill svg/);
 
-assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#8bad78/, 'completed state displays a filled green progress bar with confirmation');
+assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#a9c1eb/, 'completed state displays a full blue progress bar');
 assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finished recommendation process enters the completed state');
 {
   const progressCode=html.slice(html.indexOf('const NP='),html.indexOf('// A Worker timer avoids',html.indexOf('const NP=')));
@@ -1208,7 +1211,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 109 smoke tests passed.');
+console.log('Nimbus 110 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
