@@ -1,17 +1,17 @@
 import {handleListSync,NimbusListSyncStore} from './list-sync-store.js';
 export {NimbusListSyncStore};
-// Nimbus Anime 115 — Cloudflare Worker.
+// Nimbus Anime 116 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-115';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-116';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/115.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/116.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -213,7 +213,7 @@ async function malApiFetch(path, params, env, onAttempt = null, maxAttempts = 4)
     try {
       if (typeof onAttempt === 'function') await onAttempt();
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/115.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/116.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -446,7 +446,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/115.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/116.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -1184,6 +1184,57 @@ function applyCors(request, response) {
   }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
+const SVETSERIALOV_ORIGIN = 'https://svetserialov.to';
+
+function searchableSeriesTitle(value) {
+  return String(value || '').replace(/&amp;/gi, '&').replace(/&apos;|&#39;|&#x27;/gi, "'")
+    .normalize('NFKD').replace(/\p{Mark}/gu, '').toLowerCase()
+    .replace(/[^\p{Letter}\p{Number}]+/gu, ' ').trim();
+}
+
+function svetserialovSearch(query) {
+  const url = new URL('/', SVETSERIALOV_ORIGIN);
+  url.searchParams.set('searchfor', query);
+  return url;
+}
+
+function svetserialovMatches(html, titles, year) {
+  const matches = new Set();
+  for (const [, path, content] of html.matchAll(/<a\b[^>]*\bhref=["'](\/serial\/[a-z0-9-]+)\/?["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    const names = [...content.matchAll(/<span\b[^>]*class=["'][^"']*\bname-search\b[^"']*["'][^>]*>([^<]*)<\/span>/gi)];
+    const candidateYear = content.match(/<span\b[^>]*class=["'][^"']*\byear-search\b[^"']*["'][^>]*>\s*(\d{4})/i)?.[1];
+    if (year && candidateYear && candidateYear !== year) continue;
+    if (names.some(([, name]) => titles.has(searchableSeriesTitle(name)))) matches.add(path);
+  }
+  return matches;
+}
+
+async function redirectToSvetserialov(params) {
+  const title = searchableSeriesTitle(String(params.get('title') || '').slice(0, 250));
+  const original = searchableSeriesTitle(String(params.get('original') || '').slice(0, 250));
+  const titles = new Set([title, original].filter(Boolean));
+  if (!titles.size) return Response.redirect(new URL('/serialy', SVETSERIALOV_ORIGIN), 302);
+
+  const year = /^\d{4}$/.test(params.get('year') || '') ? params.get('year') : '';
+  const queries = [...new Set([...titles].map(name => name.split(' ').slice(0, 3).join(' ')))];
+  for (const query of queries) {
+    try {
+      const response = await fetch(svetserialovSearch(query), {
+        headers: { Accept: 'text/html' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(3000),
+        cf: { cacheEverything: true, cacheTtl: 86400 }
+      });
+      if (!response.ok) continue;
+      const matches = svetserialovMatches(await response.text(), titles, year);
+      if (matches.size === 1) return Response.redirect(new URL([...matches][0], SVETSERIALOV_ORIGIN), 302);
+    } catch {
+      // The public search page is still available if the title lookup fails.
+    }
+  }
+  return Response.redirect(svetserialovSearch(queries[0]), 302);
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -1203,11 +1254,14 @@ export default {
       }));
     }
     let response;
-    if (url.pathname === '/api/list-sync') {
+    if (url.pathname === '/api/svetserialov-link') {
+      if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
+      response = await redirectToSvetserialov(url.searchParams);
+    } else if (url.pathname === '/api/list-sync') {
       response = await handleListSync(request,env);
     } else if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
-      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 115 package.' }, 503);
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 116 package.' }, 503);
       else {
         try {
           const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
@@ -1223,7 +1277,7 @@ export default {
                 code: 'NIMBUS_CATALOG_DO_HTTP_ERROR',
                 upstreamStatus: response.status,
                 upstreamMessage: String(body || 'The Durable Object returned an empty error response.').slice(0, 500),
-                workerVersion: 115,
+                workerVersion: 116,
                 durableObjectClass: 'NimbusCatalogStore'
               }, 503);
             }
@@ -1236,7 +1290,7 @@ export default {
             code: 'NIMBUS_CATALOG_DO_EXCEPTION',
             errorName: String(error?.name || 'Error'),
             detail,
-            workerVersion: 115,
+            workerVersion: 116,
             durableObjectClass: 'NimbusCatalogStore',
             binding: 'NIMBUS_CATALOG'
           }, 503);
@@ -1246,7 +1300,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 115,
+        version: 116,
         recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
         catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
         catalogueStoreConfigured: Boolean(env?.NIMBUS_CATALOG),

@@ -155,7 +155,29 @@ assert.match(workerSource, /pageValid = data\.length > 0 \\|\| \(hasMALTitle && 
 assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('page'\)\) \|\| 1\)/, 'the Worker page limit matches the frontend category index limit');
 // The Worker must preserve page numbers above the old page-20 clamp.
 {
-  const originalFetch = globalThis.fetch;
+  {
+  const savedFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(input);
+    assert.equal(url.origin, 'https://svetserialov.to');
+    if (url.searchParams.get('searchfor') !== 'sousou no frieren') return new Response('');
+    return new Response(`<a href="/serial/sousou-no-frieren-2023">
+      <span class="name-search nunito">Frieren: Beyond Journey&#39;s End</span>
+      <span class="name-search altname nunito">Sousou no Frieren</span>
+      <span class="year-search">2023 - </span></a>`);
+  };
+  try {
+    const lookup = (title, original, year) => worker.fetch(new Request(
+      'https://nimbus.example/api/svetserialov-link?' + new URLSearchParams({ title, original, year })
+    ), {});
+    const found = await lookup("Frieren: Beyond Journey's End", 'Sousou no Frieren', '2023');
+    assert.equal(found.status, 302);
+    assert.equal(found.headers.get('Location'), 'https://svetserialov.to/serial/sousou-no-frieren-2023');
+    const wrongYear = await lookup("Frieren: Beyond Journey's End", 'Sousou no Frieren', '2026');
+    assert.equal(new URL(wrongYear.headers.get('Location')).searchParams.get('searchfor'), 'frieren beyond journey');
+  } finally { globalThis.fetch = savedFetch; }
+}
+const originalFetch = globalThis.fetch;
   let requestedGenrePage = null;
   globalThis.fetch = async (input) => {
     const upstreamUrl = new URL(input);
@@ -595,13 +617,15 @@ assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
-assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#9eb9e1/);
-assert.match(html, /\.genre-pill\.year-pill\s*\{ background:#d89479/);
-assert.match(html, /\.rating\s*\{[^}]*background: #f0c05e/);
+assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#334e65/);
+assert.match(html, /\.genre-pill\.year-pill\s*\{ background:#69483c/);
+assert.match(html, /\.rating\s*\{[^}]*background: #e8ba70/);
 assert.doesNotMatch(html, /recommendation-source-pill|sourcePill/);
 assert.match(html, /id="nimbus-monogram"/);
 assert.match(html, /fillTopPickSynopsis\(m,synopsis\)/);
-assert.match(html, /featured:isTopPick/);
+assert.match(html, /if\(isTopPick\)genres.append\(rating\);else cardhead.append\(rating\)/);
+assert.match(html, /const displayed=number.toFixed\(1\)/);
+assert.doesNotMatch(html, /rating-outof|palette-preview/);
 assert.match(html, /\.is-top-pick \.actions\s*\{[^}]*align-self: flex-end/);
 assert.doesNotMatch(html, /\.np\.is-complete #npLabel::before/);
 assert.doesNotMatch(html, /rating-stars|star-clip/);
@@ -1110,7 +1134,7 @@ const htmlSource = await readFile(new URL('../site/index.html', import.meta.url)
 assert.match(htmlSource, /CATEGORY_DESCRIPTIONS =/);
 assert.match(htmlSource, /year-range-wrap/);
 
-assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background:#a7c398/, 'completed state displays a full green progress bar');
+assert.match(html, /\.np\.is-complete \.np-fill\s*\{\s*width:100%;\s*background: var\(--success\)/, 'completed state displays a full green progress bar');
 assert.match(html, /classList\.toggle\('is-complete',complete\)/, 'only a finished recommendation process enters the completed state');
 {
   const progressCode=html.slice(html.indexOf('const NP='),html.indexOf('// A Worker timer avoids',html.indexOf('const NP=')));
@@ -1204,7 +1228,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 115 smoke tests passed.');
+console.log('Nimbus 116 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
