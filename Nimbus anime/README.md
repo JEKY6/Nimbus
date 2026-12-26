@@ -1,4 +1,4 @@
-# Nimbus Anime 120
+# Nimbus Anime 121
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -7,6 +7,8 @@ Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudfl
 Formats and seasons use the same three-state controls as genres and themes. Grey leaves the filter inactive, green includes the selection, and red excludes it. A title must meet every included condition. Selecting TV and OVA together yields no matches because each title has one media format. Multiple season conditions can match the same title. All filters start neutral.
 
 The Minimum MAL score slider displays the full 0–10 scale. The selectable range starts at 6.0 and advances by 0.1. Nimbus remembers the threshold in the current browser for each MyAnimeList username. Clear Filters resets it to 6.0.
+
+When adding a control that has an equivalent in Nimbus, reuse its existing styles and interaction patterns. The release-year and minimum-score sliders share their track, thumb, value bubble and scale styles.
 
 Display names prefer the English title. If MAL has no English title, Nimbus falls back to the main/romanized title instead of dropping the anime.
 

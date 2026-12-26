@@ -13,7 +13,7 @@ assert.match(html, /id="releaseYear"[^>]*min="2000"[^>]*max="2026"[^>]*value="20
 assert.match(html, /Math\.min\(MAX_RELEASE_YEAR, saved\)/, 'saved release-year settings are clamped to the catalogue range');
 assert.match(html, /Number\(value\) <= MAX_RELEASE_YEAR/, 'settings backups accept the newest year');
 assert.match(html, /id="minimumScore"[^>]*min="6"[^>]*max="10"[^>]*step="0.1"/);
-assert.match(html, /left: calc\(60% - 10px\)/, 'the inactive portion is outside the actual slider');
+assert.match(html, /left: calc\(var\(--score-floor\) - var\(--range-thumb-size\) \/ 2\)/, 'the inactive portion is outside the actual slider');
 const catalogSource = await readFile(new URL('../site/catalog-normalize.js', import.meta.url), 'utf8');
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 const workerSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
@@ -651,7 +651,9 @@ assert.equal(catalog.isNewFranchiseEntry(11,premiereFranchise,new Set([12])),fal
 assert.equal(catalog.isNewFranchiseEntry(11,{...premiereFranchise,complete:false},new Set()),false);
 assert.equal(catalog.isNewFranchiseEntry(11,{...premiereFranchise,relations:[{from:11,to:12,relation:'prequel'}]},new Set()),false);
 assert.match(html, /function categoryTooltip\(label\)/, 'category and theme cards have concise hover descriptions');
-assert.match(html, /--year-thumb-centre/, 'release-year callout follows the slider thumb position in pixels');
+assert.match(html, /positionRangeMarker\(\$\('#yearRangeWrap'\),current/);
+assert.match(html, /positionRangeMarker\(\$\('#scoreRangeWrap'\),score/);
+assert.match(html, /id="minimumScoreValue" class="range-marker"/);
 assert.doesNotMatch(html, /\.genre-pill\s*\{[^}]*background:\s*linear-gradient/s, 'genre and theme chips do not use gradients');
 assert.match(html, /#grid\s*\{[^}]*align-items:\s*stretch/, 'desktop grid rows stretch siblings to equal height');
 assert.doesNotMatch(html, /\.card\{[^}]*min-height:/, 'cards do not have a preset minimum height');
@@ -1251,7 +1253,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 120 smoke tests passed.');
+console.log('Nimbus 121 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
