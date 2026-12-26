@@ -244,10 +244,16 @@ a { color: inherit; }
 .score-axis { position: relative; height: 30px; margin-inline: calc(var(--range-thumb-size) / 2); }
 .score-axis::before {
   content: ""; position: absolute; inset: 12.5px 0 auto; height: 5px; border-radius: 999px;
-  background: linear-gradient(to right, #34363b 0 var(--score-floor), #484b58 var(--score-floor) 100%);
+  background: #484b58;
+}
+.score-axis::after {
+  content: ""; position: absolute; inset: 12.5px auto auto 0;
+  width: var(--score-floor); height: 5px; border-radius: 999px 0 0 999px;
+  background: repeating-linear-gradient(135deg, #363b38 0 5px, #4b514d 5px 7px);
+  border-right: 1px solid #6c746f; pointer-events: none;
 }
 #minimumScore {
-  position: absolute;
+  position: absolute; z-index: 1;
   left: calc(var(--score-floor) - var(--range-thumb-size) / 2);
   width: calc(100% - var(--score-floor) + var(--range-thumb-size));
 }
@@ -553,7 +559,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '122.0.0';
+const NIMBUS_BUILD_VERSION = '123.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -961,11 +967,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 122) {
-    throw new Error('Nimbus 122 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 123) {
+    throw new Error('Nimbus 123 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 122 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 123 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
