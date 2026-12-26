@@ -253,9 +253,8 @@ a { color: inherit; }
 }
 #minimumScore::-webkit-slider-runnable-track { background: transparent; }
 #minimumScore::-moz-range-track { background: transparent; }
-.score-scale { position: relative; margin-inline: calc(var(--range-thumb-size) / 2); }
+.score-scale { margin-inline: calc(var(--range-thumb-size) / 2); }
 .score-scale .score-unavailable { color: #85888d; }
-.score-scale .score-floor { position: absolute; left: var(--score-floor); transform: translateX(-50%); }
 .filter-disclosure { border-bottom: 1px solid var(--line); }
 .filter-disclosure summary {
   position: relative; list-style: none; display: flex; align-items: center; justify-content: flex-start; gap: 12px;
@@ -499,7 +498,7 @@ a { color: inherit; }
             <input id="minimumScore" class="year-range" type="range" min="6" max="10" value="6" step="0.1" data-menu-tip="Scores below 6 are unavailable. Move right to require a higher MyAnimeList rating.">
           </div>
         </div>
-        <div class="year-range-scale score-scale" aria-hidden="true"><span class="score-unavailable">0</span><span class="score-floor">6</span><span>10</span></div>
+        <div class="year-range-scale score-scale" aria-hidden="true"><span class="score-unavailable">0</span><span>10</span></div>
       </div>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" data-menu-tip="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" data-menu-tip="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
@@ -554,7 +553,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '121.0.0';
+const NIMBUS_BUILD_VERSION = '122.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -962,11 +961,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 121) {
-    throw new Error('Nimbus 121 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 122) {
+    throw new Error('Nimbus 122 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 121 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 122 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
