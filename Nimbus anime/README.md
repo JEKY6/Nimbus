@@ -1,4 +1,4 @@
-# Nimbus Anime 126
+# Nimbus Anime 127
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -159,3 +159,11 @@ Nimbus uses a restrained charcoal palette, a subtle gradient, poster-led rounded
 Use Device sync in the menu on the device containing your lists, then connect the second device with the same MAL username and private pairing code. Changes to Hidden Anime and Plan to Watch are merged across devices. A lost connection preserves the local journal and retries idempotently; the private code is excluded from diagnostics and settings backups. Cloudflare provisions the separate SQLite NimbusListSyncStore in migration v2.
 
 Cards use a muted moss-green palette, aligned metadata pills and vector source icons. Descriptions load from official MAL on demand. A completed recommendation run retains a full green progress bar and a checkmark. An announced sequel with no confirmed format is rechecked periodically, and does not qualify as a second TV season until its format is confirmed.
+
+## Featured anime artwork
+
+The featured recommendation can use a wide TMDB backdrop. It keeps its MAL poster while the image loads and whenever the title is unmapped, TMDB is unavailable, or the image fails to decode. The catalogue and recommendation cards continue using MAL posters.
+
+Set `TMDB_READ_ACCESS_TOKEN` as a runtime Secret on the **nimbus** Cloudflare Worker. Use the API Read Access Token shown in [TMDB account API settings](https://www.themoviedb.org/settings/api). System Diagnostics reports whether the secret is configured. For local Wrangler development, use a gitignored `.dev.vars` file.
+
+The [featured artwork mapping](src/tmdb-mapping.json) is adapted from [Fribb/anime-lists](https://github.com/Fribb/anime-lists) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It keeps unambiguous movie and first-season mappings because TMDB series backdrops represent the whole show. Run `node scripts/update-tmdb-mapping.mjs <upstream-commit-sha>` to regenerate the mapping.

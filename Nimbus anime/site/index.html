@@ -123,6 +123,7 @@ a { color: inherit; }
   aspect-ratio: auto;
 }
 .is-top-pick .cover { object-fit: cover; object-position: center 32%; }
+.is-top-pick .cover.is-backdrop { object-position: center; }
 .is-top-pick .info { justify-content: center; }
 .top-pick-label { margin: 0 0 12px; color: var(--dim); font-size: 13px; font-weight: 650; }
 .is-top-pick .cardhead { margin-bottom: 14px; align-items: start; gap: 14px; }
@@ -311,6 +312,9 @@ a { color: inherit; }
 .backup-status { margin: 9px 0 0; color: var(--dim); font-size: 12px; line-height: 1.55; }
 .backup-status:empty { display: none; }
 .diagnostics-panel { margin-top: 22px; }
+.drawer-credits { margin-top: 16px; color: var(--dim); font-size: 12px; line-height: 1.45; }
+.drawer-credits summary { cursor: pointer; }
+.drawer-credits p { margin: 8px 0 0; }
 .diagnostics-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .diagnostics-title { font-size: 16px; font-weight: 680; letter-spacing: -.2px; }
 .diagnostics-subtitle { margin-top: 4px; color: var(--quiet); font-size: 11px; }
@@ -535,6 +539,10 @@ a { color: inherit; }
       <pre id="diagReport" data-menu-tip="Technical details for troubleshooting Nimbus." class="diagnostics-report" aria-label="Nimbus diagnostic report">No report yet. Press Refresh to collect diagnostics.</pre>
       <div class="diagnostics-foot" id="diagFoot" role="status" aria-live="polite">The report includes application, model, catalogue, storage, network and error details. It never includes your MAL Client ID.</div>
     </section>
+    <details class="drawer-credits">
+      <summary>Credits</summary>
+      <p>Featured anime imagery provided by <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    </details>
   </div>
 </aside>
 <div id="drawerTooltip" class="drawer-tooltip" role="tooltip" hidden></div>
@@ -558,7 +566,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '126.0.0';
+const NIMBUS_BUILD_VERSION = '127.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -966,11 +974,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 126) {
-    throw new Error('Nimbus 126 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 127) {
+    throw new Error('Nimbus 127 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 126 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 127 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3370,6 +3378,24 @@ async function fillTopPickSynopsis(m,paragraph){
     recordNimbusDiagnostic('top-pick-description-error',`MAL #${m.idMal}: ${error?.message||error}`);
   }
 }
+async function fillTopPickArtwork(id, poster) {
+  try {
+    const response = await fetch(`/api/featured-backdrop/${id}`, { signal: AbortSignal.timeout(6000) });
+    if (!response.ok) return;
+    const { backdropUrl } = await response.json();
+    if (!poster.isConnected || typeof backdropUrl !== 'string'
+      || !/^https:\/\/image\.tmdb\.org\/t\/p\/w780\/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$/.test(backdropUrl)) return;
+
+    const backdrop = new Image();
+    backdrop.className = 'cover is-backdrop';
+    backdrop.alt = '';
+    backdrop.src = backdropUrl;
+    await backdrop.decode();
+    if (poster.isConnected) poster.replaceWith(backdrop);
+  } catch {
+    // The MAL cover stays visible if either the lookup or image load fails.
+  }
+}
 const TOP_PICK_LOOKUP_LIMIT = 5;
 let topPickState = null;
 function selectTopPick(visibleItems) {
@@ -3480,6 +3506,7 @@ function render() {
     const img=new Image(); img.className='cover'; img.src=m.coverImage?.large||''; img.alt=''; img.loading=isTopPick?'eager':'lazy';
     // Keep the cover clean; clicking the artwork still opens its trailer.
     coverButton.append(img); coverButton.onclick=()=>openTrailerModal(m,coverButton);
+    if (isTopPick) void fillTopPickArtwork(id,img);
     const info=document.createElement('div'); info.className='info';
     if(isTopPick){
       const label=document.createElement('p');label.className='top-pick-label';label.textContent='Top pick for you';
@@ -3678,6 +3705,7 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     `Health endpoint: ${health?'OK':'FAILED'}`,
     `Worker version: ${health?.version??'unknown'}`,
     `MAL Client ID configured: ${health?String(Boolean(health.malApiConfigured)):'unknown'}`,
+    `TMDB featured artwork configured: ${health?String(Boolean(health.tmdbBackdropConfigured)):'unknown'}`,
     `Catalogue provider: ${health?.catalogueProvider||'unknown'}`,
     `Cloud catalogue storage binding: ${health?String(Boolean(health.catalogueStoreConfigured)):'unknown'}`,
     `Cloud catalogue free-tier cooldown: ${nimbusCatalogQuotaCooldownUntil()?new Date(nimbusCatalogQuotaCooldownUntil()).toISOString():'inactive'}`,

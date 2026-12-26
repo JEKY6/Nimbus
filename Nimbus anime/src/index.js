@@ -1,17 +1,18 @@
+import tmdbMapping from './tmdb-mapping.json' with { type: 'json' };
 import {handleListSync,NimbusListSyncStore} from './list-sync-store.js';
 export {NimbusListSyncStore};
-// Nimbus Anime 126 — Cloudflare Worker.
+// Nimbus Anime 127 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-126';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-127';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/126.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/127.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -147,6 +148,37 @@ async function maybeCached(cacheKey, ttl, fetcher) {
   }
   return response;
 }
+async function handleFeaturedBackdrop(id, env) {
+  const token = String(env?.TMDB_READ_ACCESS_TOKEN || '').trim();
+  const target = tmdbMapping.titles[id];
+  if (!token || !target) return json({ backdropUrl: null });
+
+  return maybeCached(`featured-backdrop-v1-${target}`, 86400, async () => {
+    try {
+      const url = new URL(`https://api.themoviedb.org/3/${target}/images`);
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(4500)
+      });
+      if (response.status === 404) return json({ backdropUrl: null }, 200, { 'Cache-Control': 'public, max-age=3600' });
+      if (!response.ok) return json({ backdropUrl: null }, 502);
+      const { backdrops } = await response.json();
+      const usable = (Array.isArray(backdrops) ? backdrops : [])
+        .filter(image => image && /^\/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$/.test(image.file_path)
+          && image.width >= 640 && image.height > 0 && image.width / image.height >= 1.4);
+      // TMDB lists the highest-ranked artwork first. Prefer images without text.
+      const backdrop = usable.find(image => image.iso_639_1 == null) || usable[0];
+      return json(
+        { backdropUrl: backdrop ? `https://image.tmdb.org/t/p/w780${backdrop.file_path}` : null },
+        200, { 'Cache-Control': 'public, max-age=3600' }
+      );
+    } catch {
+      return json({ backdropUrl: null }, 502);
+    }
+  });
+}
+
 async function handleMalList(url) {
   const username = safeUsername(url.searchParams.get('username'));
   const status = String(url.searchParams.get('status') || '').toLowerCase();
@@ -213,7 +245,7 @@ async function malApiFetch(path, params, env, onAttempt = null, maxAttempts = 4)
     try {
       if (typeof onAttempt === 'function') await onAttempt();
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/126.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/127.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -446,7 +478,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/126.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/127.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -1288,11 +1320,16 @@ export default {
     if (url.pathname === '/api/svetserialov-link') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
       response = await redirectToSvetserialov(url.searchParams);
+    } else if (url.pathname.startsWith('/api/featured-backdrop/')) {
+      const id = Number(url.pathname.match(/^\/api\/featured-backdrop\/([1-9]\d*)$/)?.[1]);
+      response = request.method !== 'GET' ? json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' })
+        : Number.isSafeInteger(id) ? await handleFeaturedBackdrop(id, env)
+        : json({ message: 'Invalid anime ID.' }, 400);
     } else if (url.pathname === '/api/list-sync') {
       response = await handleListSync(request,env);
     } else if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
-      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 126 package.' }, 503);
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 127 package.' }, 503);
       else {
         try {
           const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
@@ -1308,7 +1345,7 @@ export default {
                 code: 'NIMBUS_CATALOG_DO_HTTP_ERROR',
                 upstreamStatus: response.status,
                 upstreamMessage: String(body || 'The Durable Object returned an empty error response.').slice(0, 500),
-                workerVersion: 126,
+                workerVersion: 127,
                 durableObjectClass: 'NimbusCatalogStore'
               }, 503);
             }
@@ -1321,7 +1358,7 @@ export default {
             code: 'NIMBUS_CATALOG_DO_EXCEPTION',
             errorName: String(error?.name || 'Error'),
             detail,
-            workerVersion: 126,
+            workerVersion: 127,
             durableObjectClass: 'NimbusCatalogStore',
             binding: 'NIMBUS_CATALOG'
           }, 503);
@@ -1331,7 +1368,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 126,
+        version: 127,
         recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
         catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
         catalogueStoreConfigured: Boolean(env?.NIMBUS_CATALOG),
@@ -1341,6 +1378,7 @@ export default {
         profileProvider: 'MyAnimeList public username list',
         metadataProvider: 'Official MyAnimeList API v2 and MyAnimeList catalogue pages',
         malApiConfigured: Boolean(String(env?.MAL_CLIENT_ID || env?.MAL_API_CLIENT_ID || BUILT_IN_MAL_CLIENT_ID).trim()),
+        tmdbBackdropConfigured: Boolean(String(env?.TMDB_READ_ACCESS_TOKEN || '').trim()),
         modelAssets: '/model/'
       });
     } else if (url.pathname === '/api/mal-list' && request.method === 'GET') {
