@@ -1,4 +1,4 @@
-# Nimbus Anime 118
+# Nimbus Anime 119
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 

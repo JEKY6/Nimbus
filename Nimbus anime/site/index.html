@@ -466,12 +466,12 @@ a { color: inherit; }
     </section>
     <hr class="drawer-divider">
     <section class="drawer-filter-section" aria-label="Recommendation filters">
-      <div class="drawer-section-title"><span data-menu-tip="Choose what to include or exclude. Every included condition must match.">Filters</span><span id="activeFilterCount" class="count" data-menu-tip="Total active filters">0</span></div>
+      <div class="drawer-section-title"><span data-menu-tip="Narrow recommendations by genre, theme, format or release year.">Filters</span><span id="activeFilterCount" class="count" data-menu-tip="Total active filters">0</span></div>
       <div class="year-filter">
-        <div class="year-filter-top"><label for="releaseYear" data-menu-tip="Earliest release year to include.">Release year</label></div>
+        <div class="year-filter-top"><label for="releaseYear" data-menu-tip="Earliest release year in the results.">Release year</label></div>
         <div class="year-range-wrap" id="yearRangeWrap">
           <output id="releaseYearValue" for="releaseYear">2000–2026</output>
-          <input id="releaseYear" data-menu-tip="Set the earliest release year to include. Titles through 2026 can match." class="year-range" type="range" min="2000" max="2026" value="2000" step="1" aria-label="Earliest release year">
+          <input id="releaseYear" data-menu-tip="Set the earliest release year. Titles through 2026 can match." class="year-range" type="range" min="2000" max="2026" value="2000" step="1" aria-label="Earliest release year">
         </div>
         <div class="year-range-scale"><span>2000</span><span id="releaseYearMax">2026</span></div>
       </div>
@@ -528,7 +528,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '118.0.0';
+const NIMBUS_BUILD_VERSION = '119.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -935,11 +935,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 118) {
-    throw new Error('Nimbus 118 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 119) {
+    throw new Error('Nimbus 119 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 118 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 119 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1225,7 +1225,7 @@ function updateReleaseYearMarker(value=minReleaseYear){
   if(typeof centre==='number')wrap?.style.setProperty('--year-thumb-centre',`${centre}px`);
   else wrap?.style.setProperty('--year-thumb-centre',centre);
   $('#releaseYearValue').textContent=`${current}–${MAX_RELEASE_YEAR}`;
-  $('#releaseYearValue').dataset.menuTip=`Include anime released from ${current} through ${MAX_RELEASE_YEAR}.`;
+  $('#releaseYearValue').dataset.menuTip=`Anime released from ${current} through ${MAX_RELEASE_YEAR}.`;
 }
 function syncReleaseYearControl() {
   const slider = $('#releaseYear');
@@ -1472,7 +1472,7 @@ function renderFilterChips() {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip';
       button.dataset.key = item.key; button.dataset.state = state; button.setAttribute('aria-pressed', String(state !== 'none'));
       const stateLabel=state==='include'?'Include':state==='exclude'?'Exclude':'No filter';
-      button.dataset.menuTip = `${stateLabel} · ${categoryTooltip(item.label)}`;
+      button.dataset.menuTip = categoryTooltip(item.label);
       button.setAttribute('aria-label',`${item.label}: ${stateLabel}`);
       const icon = document.createElement('span'); icon.className = 'state-icon'; icon.textContent = state === 'include' ? '✓' : state === 'exclude' ? '×' : '·';
       const label = document.createElement('span'); label.textContent = item.label; button.append(icon,label); el.append(button);
@@ -1484,7 +1484,7 @@ function renderFilterChips() {
     const state = formatStates[item.key] || 'none';
     const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip format-chip'; button.dataset.format = item.key; button.dataset.state = state; button.setAttribute('aria-pressed', String(state !== 'none'));
     const stateLabel=state==='include'?'Include':state==='exclude'?'Exclude':'No filter';
-    button.dataset.menuTip = `${stateLabel} · ${item.description}`;
+    button.dataset.menuTip = item.description;
     button.setAttribute('aria-label',`${item.label}: ${stateLabel}`);
     const icon = document.createElement('span'); icon.className = 'state-icon'; icon.textContent = state === 'include' ? '✓' : state === 'exclude' ? '×' : '·';
     const label = document.createElement('span'); label.textContent = item.label; button.append(icon,label); formats.append(button);
