@@ -354,6 +354,13 @@ a { color: inherit; }
 .genres [data-tooltip]:hover, .genres [data-tooltip]:focus-visible { z-index: 8; }
 @media (hover: none) { [data-tooltip]::after { display: none; } }
 
+.drawer-tooltip {
+  position: fixed; z-index: 31; width: max-content; max-width: min(320px, calc(100vw - 20px));
+  padding: 8px 11px; border: 1px solid #49534d; border-radius: 8px;
+  background: #292f2b; color: var(--fg); font-size: 12px; line-height: 1.4;
+  box-shadow: 0 6px 18px #0005; overflow-wrap: anywhere; pointer-events: none;
+}
+
 /* Small screens retain the poster-led layout and full action access. */
 @media(max-width:700px) {
   .main { padding: 20px 15px 44px; }
@@ -423,7 +430,7 @@ a { color: inherit; }
 <div class="shell"><main class="main">
 <header class="topbar">
   <div class="brand"><svg class="nimbus-logo" viewBox="0 0 40 40" aria-hidden="true"><path id="nimbus-monogram" d="M5 33V12l7-5 16 19V12l7-5v21l-7 5L12 14v14Z"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div>
-  <button id="menuButton" class="menu-button" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+  <button id="menuButton" class="menu-button" title="Open account, filters and saved lists" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
 </header>
 <div id="nimbusProgress" class="np" hidden role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Nimbus progress"><div class="np-head"><span id="npLabel"></span><span id="npPct"></span></div><div class="np-track"><div id="npFill" class="np-fill"></div></div><div id="npDetail" class="np-detail"></div></div>
 <p id="msg" class="status" role="status" aria-live="polite"></p>
@@ -432,74 +439,75 @@ a { color: inherit; }
 </main></div>
 <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
 <aside id="drawer" class="drawer" aria-label="Main menu" aria-hidden="true">
-  <div class="drawer-head"><div class="brand drawer-brand"><svg class="nimbus-logo" viewBox="0 0 40 40" aria-hidden="true"><use href="#nimbus-monogram"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div><button id="drawerClose" class="drawer-close" type="button" aria-label="Close menu">×</button></div>
+  <div class="drawer-head"><div class="brand drawer-brand"><svg class="nimbus-logo" viewBox="0 0 40 40" aria-hidden="true"><use href="#nimbus-monogram"/></svg><div class="brandname">Nimbus <span>Anime</span></div></div><button id="drawerClose" data-menu-tip="Close the menu and return to recommendations." class="drawer-close" type="button" aria-label="Close menu">×</button></div>
   <div class="drawer-content">
     <section class="drawer-account-section" aria-label="MAL account">
-      <div class="drawer-section-title"><span>MyAnimeList username</span></div>
+      <div class="drawer-section-title"><span data-menu-tip="Choose which MyAnimeList profile Nimbus uses for recommendations.">MyAnimeList username</span></div>
       <form id="form" class="userform drawer-userform">
-        <input type="text" id="user" value="JEKY06" autocomplete="off" aria-label="MAL username">
-        <button type="submit">Load</button>
+        <input type="text" id="user" data-menu-tip="Enter a public MyAnimeList username. Nimbus uses that profile to personalize recommendations." value="JEKY06" autocomplete="off" aria-label="MAL username">
+        <button type="submit" data-menu-tip="Load the recommendations for this MyAnimeList profile.">Load</button>
       </form>
     </section>
     <hr class="drawer-divider">
     <section class="sync-panel" aria-label="Device sync">
-      <div class="drawer-section-title"><span>Device sync</span></div>
+      <div class="drawer-section-title"><span data-menu-tip="Connect devices to share your Plan to Watch and Hidden Anime lists.">Device sync</span></div>
       <p class="sync-help">Keep Hidden Anime and Plan to Watch in sync between your devices for this MAL username.</p>
       <div id="syncUnlinked">
-        <button id="syncCreate" class="drawer-action primary sync-first" type="button">Set up on first device</button>
-        <div class="sync-controls"><input id="syncPairCode" type="password" placeholder="Pairing code from another device" autocomplete="off" spellcheck="false" aria-label="Private pairing code"><button id="syncJoin" class="drawer-action" type="button">Connect</button></div>
+        <button id="syncCreate" data-menu-tip="Set up sync for this username and create a pairing code for your other device." class="drawer-action primary sync-first" type="button">Set up on first device</button>
+        <div class="sync-controls"><input id="syncPairCode" data-menu-tip="Paste the private pairing code shown on a device you already connected." type="password" placeholder="Pairing code from another device" autocomplete="off" spellcheck="false" aria-label="Private pairing code"><button id="syncJoin" data-menu-tip="Connect this device with the pairing code and merge your saved and hidden titles." class="drawer-action" type="button">Connect</button></div>
       </div>
       <div id="syncLinked" class="sync-linked" hidden>
-        <button id="syncCopy" class="drawer-action primary" type="button">Copy pairing code</button>
-        <button id="syncNow" class="drawer-action" type="button">Sync now</button>
-        <button id="syncDisconnect" class="drawer-action" type="button">Disconnect</button>
+        <button id="syncCopy" data-menu-tip="Copy your pairing code so you can connect another device." class="drawer-action primary" type="button">Copy pairing code</button>
+        <button id="syncNow" data-menu-tip="Check for updates and sync saved and hidden titles now." class="drawer-action" type="button">Sync now</button>
+        <button id="syncDisconnect" data-menu-tip="Stop syncing this device. Its saved and hidden titles stay on this device." class="drawer-action" type="button">Disconnect</button>
       </div>
-      <input id="syncCodeDisplay" class="sync-code-display" type="text" readonly hidden aria-label="Private pairing code">
-      <p id="syncStatus" class="sync-status" role="status" aria-live="polite"></p>
+      <input id="syncCodeDisplay" data-menu-tip="Copy this pairing code and enter it on your other device." class="sync-code-display" type="text" readonly hidden aria-label="Private pairing code">
+      <p id="syncStatus" data-menu-tip="Shows the latest device sync status." class="sync-status" role="status" aria-live="polite"></p>
     </section>
     <hr class="drawer-divider">
     <section class="drawer-filter-section" aria-label="Recommendation filters">
-      <div class="drawer-section-title"><span>Filters</span><span id="activeFilterCount" class="count" title="Total active filters">0</span></div>
+      <div class="drawer-section-title"><span data-menu-tip="Choose what to include or exclude. Every included condition must match.">Filters</span><span id="activeFilterCount" class="count" data-menu-tip="Total active filters">0</span></div>
       <div class="year-filter">
-        <div class="year-filter-top"><label for="releaseYear" title="Earliest release year to include.">Release year</label></div>
+        <div class="year-filter-top"><label for="releaseYear" data-menu-tip="Earliest release year to include.">Release year</label></div>
         <div class="year-range-wrap" id="yearRangeWrap">
           <output id="releaseYearValue" for="releaseYear">2000–2026</output>
-          <input id="releaseYear" class="year-range" type="range" min="2000" max="2026" value="2000" step="1" aria-label="Earliest release year">
+          <input id="releaseYear" data-menu-tip="Set the earliest release year to include. Titles through 2026 can match." class="year-range" type="range" min="2000" max="2026" value="2000" step="1" aria-label="Earliest release year">
         </div>
         <div class="year-range-scale"><span>2000</span><span id="releaseYearMax">2026</span></div>
       </div>
-      <details class="filter-disclosure"><summary title="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" title="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
-      <details class="filter-disclosure"><summary title="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" title="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
-      <details class="filter-disclosure"><summary title="Filter by anime format and season relationships.">Formats & Seasons <span id="formatCount" class="filter-count" title="Active format and season filters">0 active</span></summary><div id="formatChips" class="chips"></div></details>
-      <div class="drawer-actions"><button id="clearFilters" class="drawer-action" type="button">Clear Filters</button></div>
+      <details class="filter-disclosure"><summary data-menu-tip="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" data-menu-tip="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
+      <details class="filter-disclosure"><summary data-menu-tip="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" data-menu-tip="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
+      <details class="filter-disclosure"><summary data-menu-tip="Filter by anime format and season relationships.">Formats & Seasons <span id="formatCount" class="filter-count" data-menu-tip="Active format and season filters">0 active</span></summary><div id="formatChips" class="chips"></div></details>
+      <div class="drawer-actions"><button id="clearFilters" data-menu-tip="Clear all genre, theme and format filters and restore the full release-year range." class="drawer-action" type="button">Clear Filters</button></div>
     </section>
     <hr class="drawer-divider">
-    <div class="drawer-section-title"><span>Plan to Watch</span><span id="planCount" class="count">0</span></div>
+    <div class="drawer-section-title"><span data-menu-tip="Anime you saved to watch later.">Plan to Watch</span><span id="planCount" data-menu-tip="The number of titles saved to Plan to Watch." class="count">0</span></div>
     <div id="planList" class="hidden-list"></div>
     <hr class="drawer-divider">
-    <div class="drawer-section-title"><span>Hidden Anime</span><span id="dismissedCount" class="count">0</span></div>
+    <div class="drawer-section-title"><span data-menu-tip="Titles or series you hid from your recommendations.">Hidden Anime</span><span id="dismissedCount" data-menu-tip="The number of individual titles covered by Hidden Anime." class="count">0</span></div>
     <div id="hiddenList" class="hidden-list"></div>
-    <div class="drawer-actions"><button id="restoreAll" class="drawer-action primary" type="button">Restore All</button></div>
+    <div class="drawer-actions"><button id="restoreAll" data-menu-tip="Remove all entries from Hidden Anime so they can be recommended again." class="drawer-action primary" type="button">Restore All</button></div>
     <hr class="drawer-divider">
-    <div class="drawer-section-title"><span>Backup</span></div>
-    <div class="backup-actions"><button id="exportSettings" class="drawer-action" type="button">Export</button><button id="importSettings" class="drawer-action" type="button">Import</button></div>
+    <div class="drawer-section-title"><span data-menu-tip="Export or restore your Nimbus settings and lists.">Backup</span></div>
+    <div class="backup-actions"><button id="exportSettings" data-menu-tip="Download a backup of your Nimbus preferences and lists." class="drawer-action" type="button">Export</button><button id="importSettings" data-menu-tip="Restore Nimbus preferences and lists from a previously exported backup." class="drawer-action" type="button">Import</button></div>
     <input id="settingsBackupFile" type="file" accept="application/json,.json" hidden>
     <p id="settingsBackupStatus" class="backup-status" role="status" aria-live="polite"></p>
     <hr class="drawer-divider">
     <section id="diagnosticsPanel" class="diagnostics-panel" aria-label="Nimbus technical diagnostics">
       <div class="diagnostics-head">
-        <div><div class="diagnostics-title">System diagnostics</div><div class="diagnostics-subtitle">Copy this report when reporting a problem</div></div>
+        <div><div class="diagnostics-title" data-menu-tip="Technical information for reporting issues with Nimbus.">System diagnostics</div><div class="diagnostics-subtitle">Copy this report when reporting a problem</div></div>
         <div class="diagnostics-actions">
-          <button id="refreshDiagnostics" class="diagnostics-refresh" type="button">Refresh</button>
-          <button id="copyDiagnostics" class="diagnostics-copy" type="button" disabled>Copy report</button>
+          <button id="refreshDiagnostics" data-menu-tip="Collect a new report about the catalogue, browser and recommendation process." class="diagnostics-refresh" type="button">Refresh</button>
+          <button id="copyDiagnostics" data-menu-tip="Copy the latest report to the clipboard so you can share it." class="diagnostics-copy" type="button" disabled>Copy report</button>
         </div>
       </div>
       <div id="diagTasks" class="diagnostic-live" role="status" aria-live="polite">Checking process status…</div>
-      <pre id="diagReport" class="diagnostics-report" aria-label="Nimbus diagnostic report">No report yet. Press Refresh to collect diagnostics.</pre>
+      <pre id="diagReport" data-menu-tip="Technical details for troubleshooting Nimbus." class="diagnostics-report" aria-label="Nimbus diagnostic report">No report yet. Press Refresh to collect diagnostics.</pre>
       <div class="diagnostics-foot" id="diagFoot" role="status" aria-live="polite">The report includes application, model, catalogue, storage, network and error details. It never includes your MAL Client ID.</div>
     </section>
   </div>
 </aside>
+<div id="drawerTooltip" class="drawer-tooltip" role="tooltip" hidden></div>
 <div id="trailerModal" class="trailer-modal" hidden>
   <div id="trailerBackdrop" class="trailer-backdrop"></div>
   <section class="trailer-dialog" role="dialog" aria-modal="true" aria-labelledby="trailerTitle">
@@ -520,7 +528,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '117.0.0';
+const NIMBUS_BUILD_VERSION = '118.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -844,8 +852,8 @@ const FORMATS = [
   {key:'ona',label:'ONAs',description:'Original net animations released online.'},
   {key:'special',label:'Specials',description:'Bonus episodes and side stories outside a main season.'},
   {key:'music',label:'Music Videos',description:'Animated videos created for songs or music performances.'},
-  {key:'sequel',label:'Sequels & Later Seasons',description:'The next unseen TV season connected to an anime in your Completed list.'},
-  {key:'multiseason',label:'2+ Seasons',description:'Only the first full TV season of a story with at least two TV seasons.'},
+  {key:'sequel',label:'Sequels & Later Seasons',description:'Shows later TV seasons only after all required earlier TV seasons are marked Completed on MyAnimeList.'},
+  {key:'multiseason',label:'2+ Seasons',description:'Shows season 1 of a series with a confirmed second TV season. Later seasons, movies and specials do not count as season 1.'},
   ];
 const CATEGORY_DESCRIPTIONS = {
   action:'Fast-paced fights, battles and physical conflict.',
@@ -927,11 +935,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 117) {
-    throw new Error('Nimbus 117 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 118) {
+    throw new Error('Nimbus 118 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 117 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 118 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1217,7 +1225,7 @@ function updateReleaseYearMarker(value=minReleaseYear){
   if(typeof centre==='number')wrap?.style.setProperty('--year-thumb-centre',`${centre}px`);
   else wrap?.style.setProperty('--year-thumb-centre',centre);
   $('#releaseYearValue').textContent=`${current}–${MAX_RELEASE_YEAR}`;
-  $('#releaseYearValue').title=`Include anime released from ${current} through ${MAX_RELEASE_YEAR}.`;
+  $('#releaseYearValue').dataset.menuTip=`Include anime released from ${current} through ${MAX_RELEASE_YEAR}.`;
 }
 function syncReleaseYearControl() {
   const slider = $('#releaseYear');
@@ -1464,8 +1472,8 @@ function renderFilterChips() {
       const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip';
       button.dataset.key = item.key; button.dataset.state = state; button.setAttribute('aria-pressed', String(state !== 'none'));
       const stateLabel=state==='include'?'Include':state==='exclude'?'Exclude':'No filter';
-      button.title = `${stateLabel} · ${categoryTooltip(item.label)}`;
-      button.setAttribute('aria-label',`${item.label}: ${button.title}`);
+      button.dataset.menuTip = `${stateLabel} · ${categoryTooltip(item.label)}`;
+      button.setAttribute('aria-label',`${item.label}: ${stateLabel}`);
       const icon = document.createElement('span'); icon.className = 'state-icon'; icon.textContent = state === 'include' ? '✓' : state === 'exclude' ? '×' : '·';
       const label = document.createElement('span'); label.textContent = item.label; button.append(icon,label); el.append(button);
     }
@@ -1476,8 +1484,8 @@ function renderFilterChips() {
     const state = formatStates[item.key] || 'none';
     const button = document.createElement('button'); button.type = 'button'; button.className = 'filter-chip format-chip'; button.dataset.format = item.key; button.dataset.state = state; button.setAttribute('aria-pressed', String(state !== 'none'));
     const stateLabel=state==='include'?'Include':state==='exclude'?'Exclude':'No filter';
-    button.title = `${stateLabel} · ${item.description}`;
-    button.setAttribute('aria-label',`${item.label}: ${button.title}`);
+    button.dataset.menuTip = `${stateLabel} · ${item.description}`;
+    button.setAttribute('aria-label',`${item.label}: ${stateLabel}`);
     const icon = document.createElement('span'); icon.className = 'state-icon'; icon.textContent = state === 'include' ? '✓' : state === 'exclude' ? '×' : '·';
     const label = document.createElement('span'); label.textContent = item.label; button.append(icon,label); formats.append(button);
   }
@@ -1487,9 +1495,9 @@ function updateFilterCounts() {
   const countFor = entries => entries.filter(item => (categoryStates[item.key] || 'none') !== 'none').length;
   const genreCount = countFor(CATEGORY_GROUPS.genre), themeCount = countFor(CATEGORY_GROUPS.theme);
   const formatCount = FORMATS.filter(item => isFilterActive(formatStates[item.key])).length;
-  $('#genreCount').textContent = `${genreCount} active`; $('#genreCount').title=`${genreCount} active genre filters`;
-  $('#themeCount').textContent = `${themeCount} active`; $('#themeCount').title=`${themeCount} active theme filters`;
-  $('#formatCount').textContent = `${formatCount} active`; $('#formatCount').title=`${formatCount} active format and season filters`;
+  $('#genreCount').textContent = `${genreCount} active`; $('#genreCount').dataset.menuTip=`${genreCount} active genre filters`;
+  $('#themeCount').textContent = `${themeCount} active`; $('#themeCount').dataset.menuTip=`${themeCount} active theme filters`;
+  $('#formatCount').textContent = `${formatCount} active`; $('#formatCount').dataset.menuTip=`${formatCount} active format and season filters`;
   $('#activeFilterCount').textContent = String(genreCount + themeCount + formatCount + (minReleaseYear > OLDEST_ANIME_YEAR ? 1 : 0));
 }
 $('#genreChips').addEventListener('click', e => {
@@ -3455,7 +3463,7 @@ function render() {
     const svetQuery=new URLSearchParams({title:animeDisplayTitle(m),original:m.title?.romaji||'',year:String(releaseYear||'')});
     svetLink.href=`/api/svetserialov-link?${svetQuery}`;svetLink.target='_blank';svetLink.rel='noopener noreferrer';
     svetLink.title='Find on SvetSerialov';svetLink.setAttribute('aria-label',svetLink.title);
-    svetLink.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg>';
+    svetLink.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/><path d="m10 9 4.5 3-4.5 3z" fill="currentColor" stroke="none"/></svg>';
     const watchBtn=document.createElement('button');watchBtn.type='button';watchBtn.className='watch-toggle';watchBtn.setAttribute('aria-pressed',String(planned.has(Number(m.idMal))));watchBtn.title=planned.has(Number(m.idMal))?'Remove from Plan to Watch':'Add to Plan to Watch';watchBtn.setAttribute('aria-label',watchBtn.title);
     watchBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.75h11A1.75 1.75 0 0 1 19.25 5.5v15L12 16.25l-7.25 4.25v-15A1.75 1.75 0 0 1 6.5 3.75Z"/></svg>';
     const desc=document.createElement('div');desc.className='description-panel';desc.hidden=true;desc.id=`description-${m.idMal}`;
@@ -3472,7 +3480,7 @@ function render() {
     detailBtn.onclick=()=>setDescriptionOpen(desc.hidden);
     if(expandedDescriptionIds.has(id))setDescriptionOpen(true);
     watchBtn.onclick=()=>togglePlan(m,watchBtn,cardOwner);
-    actions.append(malLink,svetLink,detailBtn,watchBtn,dismissBtn);
+    actions.append(svetLink,malLink,detailBtn,watchBtn,dismissBtn);
     info.append(cardhead,genres);
     if(isTopPick){
       const synopsis=document.createElement('p');synopsis.className='top-pick-synopsis';synopsis.hidden=true;
@@ -3502,9 +3510,9 @@ function renderDrawer() {
     const img=new Image();img.className='hidden-cover';img.src=cover;img.alt='';
     const info=document.createElement('div');info.className='hidden-info';
     const name=document.createElement('div');name.className='hidden-title';name.textContent=title;
-    const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';
+    const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';link.dataset.menuTip='Open this anime on MyAnimeList.';
     info.append(name,link);
-    const remove=document.createElement('button');remove.type='button';remove.className='restore-one';remove.textContent='Remove';remove.onclick=()=>{savePlanEntries(planEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();};
+    const remove=document.createElement('button');remove.type='button';remove.className='restore-one';remove.textContent='Remove';remove.dataset.menuTip='Remove this title from Plan to Watch.';remove.onclick=()=>{savePlanEntries(planEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();};
     row.append(img,info,remove);planList.append(row);
   }
   const entries=dismissedEntries(), list=$('#hiddenList'); $('#dismissedCount').textContent=String(dismissed().size); list.replaceChildren();
@@ -3520,9 +3528,9 @@ function renderDrawer() {
     const name=document.createElement('div');name.className='hidden-title';name.textContent=title;
     const familyCount=dismissedEntryIds(entry).length;
     if(familyCount>1){const meta=document.createElement('div');meta.className='hidden-link';meta.textContent=`Series · ${familyCount} titles hidden`;info.append(name,meta);}
-    const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';
+    const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';link.dataset.menuTip='Open this anime on MyAnimeList.';
     info.append(link);
-    const restore=document.createElement('button');restore.type='button';restore.className='restore-one';restore.textContent='Restore';restore.onclick=async()=>{saveDismissed(dismissedEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
+    const restore=document.createElement('button');restore.type='button';restore.className='restore-one';restore.textContent='Restore';restore.dataset.menuTip='Allow this title and any related titles hidden with it to appear again.';restore.onclick=async()=>{saveDismissed(dismissedEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
     row.append(img,info,restore);list.append(row);
   }
 }
@@ -3813,6 +3821,45 @@ async function copyNimbusDiagnostics(){
     if(button)button.textContent='Copied';const foot=document.getElementById('diagFoot');if(foot)foot.textContent='Diagnostic report copied. Paste it into your ChatGPT conversation.';
   }catch(error){const foot=document.getElementById('diagFoot');if(foot)foot.textContent=`Could not copy automatically: ${safeDiagnosticError(error)}. Select the report text and copy it manually.`;}
 }
+function setupDrawerTooltips(){
+  const drawer=$('#drawer');
+  const tooltip=$('#drawerTooltip');
+  let active=null;
+  function hide(){
+    if(active)active.removeAttribute('aria-describedby');
+    active=null;
+    tooltip.hidden=true;
+  }
+  function show(trigger){
+    if(!trigger||active===trigger||drawer.getAttribute('aria-hidden')==='true')return;
+    hide();
+    active=trigger;
+    const rect=trigger.getBoundingClientRect();
+    tooltip.textContent=trigger.dataset.menuTip;
+    tooltip.hidden=false;
+    const width=tooltip.offsetWidth,height=tooltip.offsetHeight,gap=8;
+    const left=Math.max(10,Math.min(window.innerWidth-width-10,rect.left+(rect.width-width)/2));
+    const top=rect.bottom+gap+height<=window.innerHeight-10?rect.bottom+gap:Math.max(10,rect.top-height-gap);
+    tooltip.style.left=`${left}px`;
+    tooltip.style.top=`${top}px`;
+    trigger.setAttribute('aria-describedby',tooltip.id);
+  }
+  drawer.addEventListener('pointerover',event=>{
+    if(event.pointerType!=='touch')show(event.target.closest('[data-menu-tip]'));
+  });
+  drawer.addEventListener('pointerout',event=>{
+    if(active&&active.contains(event.target)&&!active.contains(event.relatedTarget))hide();
+  });
+  drawer.addEventListener('focusin',event=>{
+    if(event.target.matches(':focus-visible'))show(event.target.closest('[data-menu-tip]'));
+  });
+  drawer.addEventListener('focusout',hide);
+  drawer.addEventListener('click',hide);
+  drawer.addEventListener('scroll',hide,true);
+  window.addEventListener('resize',hide);
+  return hide;
+}
+const hideDrawerTooltip=setupDrawerTooltips();
 function openDrawer(){
   renderListSyncSettings();void profileListSync.sync(currentUser());
   const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');
@@ -3831,7 +3878,7 @@ function openDrawer(){
     $('#diagFoot').textContent=`Diagnostics error: ${message}`;
   }
 }
-function closeDrawer(){const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.classList.remove('open');$('#menuButton').setAttribute('aria-expanded','false');document.body.style.overflow='';setTimeout(()=>{if(!drawer.classList.contains('open'))backdrop.hidden=true;},220);$('#menuButton').focus();}
+function closeDrawer(){hideDrawerTooltip();const drawer=$('#drawer'),backdrop=$('#drawerBackdrop');drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');backdrop.classList.remove('open');$('#menuButton').setAttribute('aria-expanded','false');document.body.style.overflow='';setTimeout(()=>{if(!drawer.classList.contains('open'))backdrop.hidden=true;},220);$('#menuButton').focus();}
 $('#menuButton').onclick=openDrawer;$('#drawerClose').onclick=closeDrawer;$('#drawerBackdrop').onclick=closeDrawer;$('#refreshDiagnostics').onclick=()=>refreshNimbusDiagnostics();$('#copyDiagnostics').onclick=()=>void copyNimbusDiagnostics();
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#trailerModal').hidden){closeTrailerModal();return;}if($('#drawer').classList.contains('open'))closeDrawer();}});
 $('#trailerClose').onclick=closeTrailerModal;$('#trailerBackdrop').onclick=closeTrailerModal;

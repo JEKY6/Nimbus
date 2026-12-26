@@ -46,7 +46,10 @@ assert.match(html, /load\(\$\('#user'\)\.value\.trim\(\),isRefresh,runToken\)/, 
 assert.match(html, /Cloud catalogue: not checked yet/, 'diagnostic panel always shows a cloud status placeholder');
 assert.match(html, /border-top:\s*8px solid #4a5770/, 'release-year callout is a filled marker connected to the range thumb');
 assert.doesNotMatch(html, /background:linear-gradient\(to right,var\(--hot\) 0%,var\(--blue\) var\(--year-progress\)/, 'release-year range track has no unexpected gradient');
-assert.match(html, /class="drawer-section-title"><span>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
+assert.match(html, /id="drawerTooltip"[^>]*role="tooltip"/);
+assert.match(html, /label:'2\+ Seasons',description:'Shows season 1 of a series with a confirmed second TV season/);
+assert.match(html, /actions.append\(svetLink,malLink,detailBtn,watchBtn,dismissBtn\)/);
+assert.match(html, /class="drawer-section-title"><span[^>]*>Filters<\/span>/, 'Filters heading uses the same section-title style as Plan to Watch');
 
 // Browser and release configuration.
 assert.match(html, /requestNimbusCatalog/);
@@ -1238,7 +1241,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 117 smoke tests passed.');
+console.log('Nimbus 118 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
