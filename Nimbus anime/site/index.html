@@ -122,8 +122,12 @@ a { color: inherit; }
   min-height: clamp(215px, 19vw, 290px);
   aspect-ratio: auto;
 }
-.is-top-pick .cover { object-fit: cover; object-position: center 32%; }
-.is-top-pick .cover.is-backdrop { object-position: center; }
+.is-top-pick .cover { object-fit: contain; object-position: center; }
+.is-top-pick .cover.is-backdrop { object-fit: cover; }
+.featured-poster-wash {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  filter: blur(24px) brightness(.46); transform: scale(1.13); pointer-events: none;
+}
 .is-top-pick .info { justify-content: center; }
 .top-pick-label { margin: 0 0 12px; color: var(--dim); font-size: 13px; font-weight: 650; }
 .is-top-pick .cardhead { margin-bottom: 14px; align-items: start; gap: 14px; }
@@ -541,7 +545,7 @@ a { color: inherit; }
     </section>
     <details class="drawer-credits">
       <summary>Credits</summary>
-      <p>Featured anime imagery from <a href="https://www.tvmaze.com/">TVmaze</a>, <a href="https://kitsu.app/">Kitsu</a> and <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p>Featured anime imagery from <a href="https://www.tvmaze.com/">TVmaze</a> and <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </details>
   </div>
 </aside>
@@ -566,7 +570,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '128.0.0';
+const NIMBUS_BUILD_VERSION = '129.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -974,11 +978,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 128) {
-    throw new Error('Nimbus 128 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 129) {
+    throw new Error('Nimbus 129 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 128 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 129 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3378,14 +3382,14 @@ async function fillTopPickSynopsis(m,paragraph){
     recordNimbusDiagnostic('top-pick-description-error',`MAL #${m.idMal}: ${error?.message||error}`);
   }
 }
-async function fillTopPickArtwork(id, poster) {
+async function fillTopPickArtwork(id, poster, wash) {
   try {
-    const response = await fetch(`/api/featured-backdrop/${id}`, { signal: AbortSignal.timeout(12000) });
+    const response = await fetch(`/api/featured-backdrop/${id}?v=129`, { signal: AbortSignal.timeout(8500) });
     if (!response.ok) return;
     const { backdropUrl } = await response.json();
     if (!poster.isConnected || typeof backdropUrl !== 'string') return;
     const url = new URL(backdropUrl);
-    const artworkHosts = ['image.tmdb.org', 'static.tvmaze.com', 'media.kitsu.app'];
+    const artworkHosts = ['image.tmdb.org', 'static.tvmaze.com'];
     if (url.protocol !== 'https:' || !artworkHosts.includes(url.host) || url.username || url.password) return;
 
     const backdrop = new Image();
@@ -3393,7 +3397,10 @@ async function fillTopPickArtwork(id, poster) {
     backdrop.alt = '';
     backdrop.src = backdropUrl;
     await backdrop.decode();
-    if (poster.isConnected) poster.replaceWith(backdrop);
+    if (poster.isConnected) {
+      poster.replaceWith(backdrop);
+      wash?.remove();
+    }
   } catch {
     // The MAL cover stays visible if either the lookup or image load fails.
   }
@@ -3505,10 +3512,18 @@ function render() {
     };
     const coverButton=document.createElement('button'); coverButton.type='button'; coverButton.className='cover-trigger';
     coverButton.setAttribute('aria-label',`Play trailer for ${animeDisplayTitle(m, 'anime')}`); coverButton.title='Play anime trailer';
-    const img=new Image(); img.className='cover'; img.src=m.coverImage?.large||''; img.alt=''; img.loading=isTopPick?'eager':'lazy';
-    // Keep the cover clean; clicking the artwork still opens its trailer.
+    const posterUrl=m.coverImage?.large||'';
+    const img=new Image(); img.className='cover'; img.src=posterUrl; img.alt=''; img.loading=isTopPick?'eager':'lazy';
+    let wash;
+    if (isTopPick && posterUrl) {
+      wash=new Image();
+      wash.className='featured-poster-wash';
+      wash.alt='';
+      wash.src=posterUrl;
+      coverButton.append(wash);
+    }
     coverButton.append(img); coverButton.onclick=()=>openTrailerModal(m,coverButton);
-    if (isTopPick) void fillTopPickArtwork(id,img);
+    if (isTopPick) void fillTopPickArtwork(id,img,wash);
     const info=document.createElement('div'); info.className='info';
     if(isTopPick){
       const label=document.createElement('p');label.className='top-pick-label';label.textContent='Top pick for you';

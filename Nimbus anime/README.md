@@ -1,4 +1,4 @@
-# Nimbus Anime 128
+# Nimbus Anime 129
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -162,7 +162,7 @@ Cards use a muted moss-green palette, aligned metadata pills and vector source i
 
 ## Featured anime artwork
 
-The featured recommendation can use wide artwork from TVmaze and Kitsu without any API keys. Nimbus keeps the MAL poster while artwork loads and when no banner is available or the image fails to decode. The catalogue and recommendation cards continue using MAL posters.
+The featured recommendation can use TVmaze background artwork without an API key. It uses landscape artwork close to the card’s proportions. While artwork loads, or if a suitable image is unavailable, the card displays the full MAL poster over a blurred background from the same image. The catalogue and recommendation cards continue using MAL posters.
 
 TMDB is an optional additional provider. To enable it, set `TMDB_READ_ACCESS_TOKEN` as a runtime Secret on the **nimbus** Cloudflare Worker using the API Read Access Token in [TMDB account API settings](https://www.themoviedb.org/settings/api). For local Wrangler development, use a gitignored `.dev.vars` file.
 
