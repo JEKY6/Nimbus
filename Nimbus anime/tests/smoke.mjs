@@ -12,6 +12,8 @@ assert.match(html, /const MAX_RELEASE_YEAR = 2026;/);
 assert.match(html, /id="releaseYear"[^>]*min="2000"[^>]*max="2026"[^>]*value="2000"/);
 assert.match(html, /Math\.min\(MAX_RELEASE_YEAR, saved\)/, 'saved release-year settings are clamped to the catalogue range');
 assert.match(html, /Number\(value\) <= MAX_RELEASE_YEAR/, 'settings backups accept the newest year');
+assert.match(html, /id="minimumScore"[^>]*min="6"[^>]*max="10"[^>]*step="0.1"/);
+assert.match(html, /left: calc\(60% - 10px\)/, 'the inactive portion is outside the actual slider');
 const catalogSource = await readFile(new URL('../site/catalog-normalize.js', import.meta.url), 'utf8');
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
 const workerSource = await readFile(new URL('../src/index.js', import.meta.url), 'utf8');
@@ -68,7 +70,7 @@ assert.match(html, /await yieldToBrowser\(\)/, 'recommendation scans give Safari
 assert.match(html, /resultsById = new Map\(\)/, 'card rendering uses an ID index instead of rebuilding a full candidate map repeatedly');
 assert.doesNotMatch(html, /results\.find\(candidate=>/, 'candidate fill no longer repeatedly scans the entire pool from index zero');
 
-assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\|\|!matchesSelectedCategories\(m\)\|\|!formatMatches\(m\)\|\|!releaseYearMatches\(m\)\)/, 'all visible recommendations must pass eligibility and every active filter');
+assert.match(html, /if\(!isEligibleCatalogAnime\(m\)\|\|!matchesSelectedCategories\(m\)\|\|!formatMatches\(m\)\|\|!releaseYearMatches\(m\)\|\|!minimumScoreMatches\(m\)\)/, 'all visible recommendations must pass eligibility and every active filter');
 assert.match(html, /MAL_PERMANENT_CATALOG_REFRESH_MS = 30 \* 24 \* 60 \* 60 \* 1000/);
 assert.match(html, /loadRecentMALCatalog\(\)\.then/);
 assert.match(html, /currentBatchIds\.length<visibleRecommendationLimit/);
@@ -438,7 +440,7 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
     let visibleRecommendationLimit=50;
     const $=()=>({}),render=()=>{},dismissed=()=>new Set(),yieldToBrowser=async()=>{},recordNimbusDiagnostic=()=>{};
     const isFilterActive=state=>state==='include'||state==='exclude';
-    const hasCoreCandidateMetadata=()=>true,hasRequiredCandidateMetadata=()=>true,isEligibleCatalogAnime=()=>true,releaseYearMatches=()=>true;
+    const hasCoreCandidateMetadata=()=>true,hasRequiredCandidateMetadata=()=>true,isEligibleCatalogAnime=()=>true,releaseYearMatches=()=>true,minimumScoreMatches=()=>true;
     const isPageBackedTagCategory=category=>category.kind==='tag',activeTagFilterCategories=()=>[allCategories[1]],loadFilterMatchedMALCandidates=async()=>true;
     const hasUnresolvedSeasonRelationTypes=()=>false,hasUnverifiedPrequelBridges=()=>false;
     const matchesSelectedCategories=m=>catalog.matchesSelectedCategories(m,allCategories,categoryStates);
@@ -666,6 +668,14 @@ assert.match(html, /const legacyExtra = states\.extra/, 'old combined OVA / ONA 
   assert.equal(eligible(title(1999,9)),false);
   assert.equal(eligible(title(2027,9)),false);
   assert.equal(eligible(title(null,9)),false);
+}
+{
+  const matchSource=html.slice(html.indexOf('function minimumScoreMatches('),html.indexOf('function planEntries('));
+  const matches=new Function('minMalScore',matchSource+';return minimumScoreMatches')(8.5);
+  assert.equal(matches({mal:{mean:8.5}}),true);
+  assert.equal(matches({mal:{mean:8.49},averageScore:85}),false);
+  assert.equal(matches({averageScore:90}),true);
+  assert.equal(matches({}),false);
 }
 assert.match(html, /function isEligibleCatalogAnime\(anime\)/, 'the local persistent index enforces the year range and score above 6.0');
 assert.match(html, /items = \(items \|\| \[\]\)\.filter\(isEligibleCatalogAnime\)/, 'invalid old local cache entries are not used in recommendations');
@@ -1241,7 +1251,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 119 smoke tests passed.');
+console.log('Nimbus 120 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

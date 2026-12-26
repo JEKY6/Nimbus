@@ -240,6 +240,23 @@ a { color: inherit; }
 }
 .year-range::-moz-range-thumb { width: 21px; height: 21px; border: 0; border-radius: 50%; background: #c3d1ef; box-shadow: 0 2px 5px #0006; }
 .year-range-scale { display: flex; justify-content: space-between; margin-top: 3px; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
+.score-filter { padding: 14px 1px 18px; border-bottom: 1px solid var(--line); }
+.score-filter-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.score-filter-top label { font-weight: 620; }
+#minimumScoreValue { color: var(--fg); font-weight: 680; font-variant-numeric: tabular-nums; }
+.score-axis { position: relative; height: 30px; margin: 3px 10px 0; --score-position: 60%; }
+.score-axis::before {
+  content: ""; position: absolute; inset: 12px 0 auto; height: 6px; border-radius: 999px;
+  background: linear-gradient(to right, #484b50 0 60%, #33483b 60% var(--score-position), var(--success) var(--score-position) 100%);
+}
+#minimumScore { position: absolute; left: calc(60% - 10px); width: calc(40% + 20px); }
+#minimumScore::-webkit-slider-runnable-track { background: transparent; }
+#minimumScore::-moz-range-track { background: transparent; }
+#minimumScore::-webkit-slider-thumb { width: 20px; height: 20px; background: var(--success); }
+#minimumScore::-moz-range-thumb { width: 20px; height: 20px; background: var(--success); }
+.score-scale { position: relative; display: flex; justify-content: space-between; margin: 0 10px; color: var(--dim); font-size: 12px; }
+.score-scale .score-unavailable { color: var(--quiet); }
+.score-scale .score-floor { position: absolute; left: 60%; transform: translateX(-50%); }
 .filter-disclosure { border-bottom: 1px solid var(--line); }
 .filter-disclosure summary {
   position: relative; list-style: none; display: flex; align-items: center; justify-content: flex-start; gap: 12px;
@@ -475,10 +492,20 @@ a { color: inherit; }
         </div>
         <div class="year-range-scale"><span>2000</span><span id="releaseYearMax">2026</span></div>
       </div>
+      <div class="score-filter">
+        <div class="score-filter-top">
+          <label for="minimumScore" data-menu-tip="Set the minimum MyAnimeList rating for recommendations.">Minimum MAL score</label>
+          <output id="minimumScoreValue" for="minimumScore">6.0+</output>
+        </div>
+        <div class="score-axis" id="scoreAxis">
+          <input id="minimumScore" class="year-range" type="range" min="6" max="10" value="6" step="0.1" data-menu-tip="Scores below 6 are unavailable. Move right to require a higher MyAnimeList rating.">
+        </div>
+        <div class="score-scale" aria-hidden="true"><span class="score-unavailable">0</span><span class="score-floor">6</span><span>10</span></div>
+      </div>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" data-menu-tip="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" data-menu-tip="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by anime format and season relationships.">Formats & Seasons <span id="formatCount" class="filter-count" data-menu-tip="Active format and season filters">0 active</span></summary><div id="formatChips" class="chips"></div></details>
-      <div class="drawer-actions"><button id="clearFilters" data-menu-tip="Clear all genre, theme and format filters and restore the full release-year range." class="drawer-action" type="button">Clear Filters</button></div>
+      <div class="drawer-actions"><button id="clearFilters" data-menu-tip="Clear genre, theme and format filters, and reset release year and minimum score." class="drawer-action" type="button">Clear Filters</button></div>
     </section>
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span data-menu-tip="Anime you saved to watch later.">Plan to Watch</span><span id="planCount" data-menu-tip="The number of titles saved to Plan to Watch." class="count">0</span></div>
@@ -528,7 +555,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '119.0.0';
+const NIMBUS_BUILD_VERSION = '120.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -739,6 +766,7 @@ const SETTINGS_KEY_PREFIXES = [
   'nimbus-anime-category-filters:',
   'nimbus-anime-default-exclusions-v1:',
   'nimbus-anime-min-release-year:',
+  'nimbus-anime-min-mal-score:',
   'nimbus-anime-formats:',
   'nimbus-anime-format-defaults-v1:'
 ];
@@ -935,11 +963,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 119) {
-    throw new Error('Nimbus 119 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 120) {
+    throw new Error('Nimbus 120 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 119 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 120 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1202,6 +1230,9 @@ const makeDefaultCategoryStates = () => ({});
 const makeDefaultFormatStates = () => Object.fromEntries(FORMATS.map(({key})=>[key,'none']));
 const isFilterActive = state => state === 'include' || state === 'exclude';
 const releaseYearKey = user => 'nimbus-anime-min-release-year:' + user.toLowerCase();
+const minimumScoreKey = user => 'nimbus-anime-min-mal-score:' + user.toLowerCase();
+const MIN_MAL_SCORE = 6;
+const MAX_MAL_SCORE = 10;
 const currentUser = () => ($('#user').value.trim() || 'JEKY06').toLowerCase();
 function loadMinReleaseYear() {
   try {
@@ -1234,6 +1265,32 @@ function syncReleaseYearControl() {
   slider.value = String(minReleaseYear);
   $('#releaseYearMax').textContent = String(MAX_RELEASE_YEAR);
   updateReleaseYearMarker(minReleaseYear);
+}
+function normalizeMinimumScore(value) {
+  const number=Number(value);
+  return Number.isFinite(number)
+    ? Math.max(MIN_MAL_SCORE,Math.min(MAX_MAL_SCORE,Number(number.toFixed(1))))
+    : MIN_MAL_SCORE;
+}
+function loadMinimumScore() {
+  try { return normalizeMinimumScore(localStorage.getItem(minimumScoreKey(currentUser()))); }
+  catch { return MIN_MAL_SCORE; }
+}
+let minMalScore=loadMinimumScore();
+function updateMinimumScoreMarker(value=minMalScore) {
+  const score=normalizeMinimumScore(value);
+  const label=score.toFixed(1);
+  $('#scoreAxis').style.setProperty('--score-position',`${score/MAX_MAL_SCORE*100}%`);
+  $('#minimumScoreValue').textContent=`${label}+`;
+  $('#minimumScore').setAttribute('aria-valuetext',`${label} out of 10 or higher`);
+}
+function syncMinimumScoreControl() {
+  $('#minimumScore').value=String(minMalScore);
+  updateMinimumScoreMarker();
+}
+function minimumScoreMatches(anime) {
+  const score=Number(anime?.mal?.mean??Number(anime?.averageScore)/10);
+  return Number.isFinite(score)&&score>=minMalScore;
 }
 function planEntries(user=currentUser()) {
   try {
@@ -1498,7 +1555,7 @@ function updateFilterCounts() {
   $('#genreCount').textContent = `${genreCount} active`; $('#genreCount').dataset.menuTip=`${genreCount} active genre filters`;
   $('#themeCount').textContent = `${themeCount} active`; $('#themeCount').dataset.menuTip=`${themeCount} active theme filters`;
   $('#formatCount').textContent = `${formatCount} active`; $('#formatCount').dataset.menuTip=`${formatCount} active format and season filters`;
-  $('#activeFilterCount').textContent = String(genreCount + themeCount + formatCount + (minReleaseYear > OLDEST_ANIME_YEAR ? 1 : 0));
+  $('#activeFilterCount').textContent = String(genreCount + themeCount + formatCount + (minReleaseYear > OLDEST_ANIME_YEAR ? 1 : 0) + (minMalScore > MIN_MAL_SCORE ? 1 : 0));
 }
 $('#genreChips').addEventListener('click', e => {
   const button = e.target.closest('[data-key]'); if (!button) return;
@@ -1526,6 +1583,13 @@ $('#releaseYear').addEventListener('change', e => {
   try { localStorage.setItem(releaseYearKey(currentUser()), String(minReleaseYear)); saveLocalSettingsMirror(); } catch {}
   updateFilterCounts();
   queueFilterRefresh();
+});
+$('#minimumScore').addEventListener('input',event=>updateMinimumScoreMarker(event.target.value));
+$('#minimumScore').addEventListener('change',event=>{
+  minMalScore=normalizeMinimumScore(event.target.value);
+  try { localStorage.setItem(minimumScoreKey(currentUser()),String(minMalScore)); saveLocalSettingsMirror(); } catch {}
+  updateFilterCounts();
+  void refreshCurrentBatchForFilters({preserveVisible:false});
 });
 
 let recommendationScanInProgress = false;
@@ -2438,7 +2502,7 @@ function needsCandidateRelations(item){
 function candidateDefinitelyRejected(item){
   const m=item?.m;
   if(!hasCoreCandidateMetadata(item))return false;
-  if(!isEligibleCatalogAnime(m)||seen.has(Number(m.idMal))||!releaseYearMatches(m))return true;
+  if(!isEligibleCatalogAnime(m)||seen.has(Number(m.idMal))||!releaseYearMatches(m)||!minimumScoreMatches(m))return true;
   const flags=window.NimbusCatalog.matchingFormatKeys(m,completedTv);
   for(const key of ['tv','movie','ova','ona','special','music']){
     if(formatStates[key]==='include'&&!flags.includes(key))return true;
@@ -2494,7 +2558,7 @@ function evaluateReadyCandidate(item,currentIds,stats){
   // The hidden list can change while detail requests are in flight. Re-read it at
   // the moment a candidate is accepted, so a newly hidden title never occupies a slot.
   if(dismissed().has(id)){stats.dismissed++;return false;}
-  if(!isEligibleCatalogAnime(m)||!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)){
+  if(!isEligibleCatalogAnime(m)||!matchesSelectedCategories(m)||!formatMatches(m)||!releaseYearMatches(m)||!minimumScoreMatches(m)){
     stats.filtered++;return false;
   }
   addRecommendationCandidate(item,currentIds,stats);
@@ -3217,7 +3281,7 @@ function queueFilterRefresh(){
   if(filterRefreshTimer)clearTimeout(filterRefreshTimer);
   filterRefreshTimer=setTimeout(()=>{filterRefreshTimer=0;refreshCurrentBatchForFilters();},140);
 }
-async function refreshCurrentBatchForFilters(){
+async function refreshCurrentBatchForFilters({preserveVisible=true}={}){
   cacheOnlyFilterRefresh=true;
   candidateWarmupGeneration++;candidateWarmupTarget=0;candidateWarmupCursor=0;candidateWarmupAttemptedIds=new Set();
   if(candidateWarmupRetryTimer){clearTimeout(candidateWarmupRetryTimer);candidateWarmupRetryTimer=0;}
@@ -3230,13 +3294,13 @@ async function refreshCurrentBatchForFilters(){
   const hidden=dismissed();
   const byId=new Map(results.map(item=>[Number(item.m.idMal),item]));
   visibleRecommendationLimit=RECOMMENDATION_PAGE_SIZE;
-  const retained=currentBatchIds.filter(id=>{
+  const retained=preserveVisible?currentBatchIds.filter(id=>{
     const item=byId.get(Number(id));
     if(!item||hidden.has(Number(id))||!hasCoreCandidateMetadata(item))return false;
     if(!hasRequiredCandidateMetadata(item))return false;
     if(candidateFilterReadiness(item)!=='ready')return false;
-    return matchesSelectedCategories(item.m)&&formatMatches(item.m)&&releaseYearMatches(item.m);
-  }).slice(0,visibleRecommendationLimit);
+    return matchesSelectedCategories(item.m)&&formatMatches(item.m)&&releaseYearMatches(item.m)&&minimumScoreMatches(item.m);
+  }).slice(0,visibleRecommendationLimit):[];
   currentBatchIds=retained;
   batchFillGeneration++;
   resetBatchFillTracking(retained);
@@ -3349,7 +3413,7 @@ function render() {
   const show = currentBatchIds
     .map(id => resultsById.get(Number(id)))
     .filter(Boolean)
-    .filter(item => {const m=item.m;return !hidden.has(Number(m.idMal)) && candidateFilterReadiness(item)==='ready' && matchesSelectedCategories(m) && formatMatches(m) && releaseYearMatches(m);});
+    .filter(item => {const m=item.m;return !hidden.has(Number(m.idMal)) && candidateFilterReadiness(item)==='ready' && matchesSelectedCategories(m) && formatMatches(m) && releaseYearMatches(m) && minimumScoreMatches(m);});
   const topPickId=selectTopPick(show);
   const featured=topPickId?show.findIndex(item=>Number(item.m.idMal)===topPickId):-1;
   if(featured>0)show.unshift(show.splice(featured,1)[0]);
@@ -3733,6 +3797,7 @@ function makeNimbusDiagnosticReport({cache,cloud,health,storage,failures,localEr
     processHistory.length?processHistory.map(item=>`${item.key}: ${item.status.toUpperCase()} · started ${diagDate(item.startedAt)} · ended ${diagDate(item.completedAt)}${item.error?` · error ${safeDiagnosticError(item.error)}`:''}`).join('\n'):'No process history yet',
     '',
     '== CURRENT FILTERS ==',
+    `Minimum MAL score: ${minMalScore.toFixed(1)}`,
     `Minimum release year: ${typeof minReleaseYear!=='undefined'?minReleaseYear:'unknown'}`,
     `Category states: ${categorySummary}`,
     `Format / season states: ${formatSummary}`,
@@ -3883,7 +3948,23 @@ $('#menuButton').onclick=openDrawer;$('#drawerClose').onclick=closeDrawer;$('#dr
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#trailerModal').hidden){closeTrailerModal();return;}if($('#drawer').classList.contains('open'))closeDrawer();}});
 $('#trailerClose').onclick=closeTrailerModal;$('#trailerBackdrop').onclick=closeTrailerModal;
 $('#restoreAll').onclick=async()=>{saveDismissed([]);render();renderDrawer();await refreshCurrentBatchForFilters();renderDrawer();};
-$('#clearFilters').onclick=()=>{categoryStates=makeDefaultCategoryStates();formatStates=makeDefaultFormatStates();minReleaseYear=DEFAULT_MIN_RELEASE_YEAR;saveFilterStates();try{localStorage.setItem(formatDefaultsKey(currentUser()),String(DEFAULT_FORMATS_VERSION));localStorage.setItem(releaseYearKey(currentUser()),String(minReleaseYear));}catch{}saveLocalSettingsMirror();syncReleaseYearControl();renderFilterChips();refreshCurrentBatchForFilters();};
+$('#clearFilters').onclick=()=>{
+  categoryStates=makeDefaultCategoryStates();
+  formatStates=makeDefaultFormatStates();
+  minReleaseYear=DEFAULT_MIN_RELEASE_YEAR;
+  minMalScore=MIN_MAL_SCORE;
+  saveFilterStates();
+  try{
+    localStorage.setItem(formatDefaultsKey(currentUser()),String(DEFAULT_FORMATS_VERSION));
+    localStorage.setItem(releaseYearKey(currentUser()),String(minReleaseYear));
+    localStorage.setItem(minimumScoreKey(currentUser()),String(minMalScore));
+  }catch{}
+  saveLocalSettingsMirror();
+  syncReleaseYearControl();
+  syncMinimumScoreControl();
+  renderFilterChips();
+  void refreshCurrentBatchForFilters({preserveVisible:false});
+};
 function validateBackupSetting(key, value) {
   if (!isNimbusSettingsKey(key) || typeof value !== 'string' || value.length > 2000000) return false;
   if (key === USER_STORAGE_KEY) return value.length <= 64;
@@ -3891,6 +3972,7 @@ function validateBackupSetting(key, value) {
   if (!prefix || key.length <= prefix.length) return false;
   if (prefix === 'nimbus-anime-default-exclusions-v1:' || prefix === 'nimbus-anime-format-defaults-v1:') return Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
   if (prefix === 'nimbus-anime-min-release-year:') return Number.isInteger(Number(value)) && Number(value) >= OLDEST_ANIME_YEAR && Number(value) <= MAX_RELEASE_YEAR;
+  if (prefix === 'nimbus-anime-min-mal-score:') return normalizeMinimumScore(value) === Number(value);
   let parsed;
   try { parsed = JSON.parse(value); } catch { return false; }
   if (prefix === 'nimbus-discovery-dismissed:' || prefix === 'nimbus-anime-plan-to-watch:') {
@@ -3905,7 +3987,7 @@ function validateBackupSetting(key, value) {
     return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.values(parsed).every(state => ['none','include','exclude'].includes(state)));
   }
   if (prefix === 'nimbus-anime-formats:') {
-    return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.values(parsed).every(value => typeof value === 'boolean'));
+    return Boolean(parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.values(parsed).every(state => typeof state === 'boolean' || ['none','include','exclude'].includes(state)));
   }
   return false;
 }
@@ -3938,7 +4020,8 @@ async function restoreSettingsBackup(file) {
   categoryStates = loadFilterStates();
   formatStates = loadFormatStates();
   minReleaseYear = loadMinReleaseYear();
-  syncReleaseYearControl(); renderFilterChips(); renderDrawer();
+  minMalScore=loadMinimumScore();
+  syncReleaseYearControl(); syncMinimumScoreControl(); renderFilterChips(); renderDrawer();
   $('#settingsBackupStatus').textContent = 'Settings imported. Reloading recommendations…';
   run(true);
 }
@@ -3988,8 +4071,8 @@ const run=(isRefresh=false)=>{
   const newUser=currentUser(),refreshButton=$('#refreshAnime');
   if(refreshButton){refreshButton.disabled=true;refreshButton.setAttribute('aria-busy','true');}
   try{localStorage.setItem(USER_STORAGE_KEY,$('#user').value.trim()||'JEKY06');saveLocalSettingsMirror();}catch{}
-  categoryStates=loadFilterStates();formatStates=loadFormatStates(newUser);minReleaseYear=loadMinReleaseYear();
-  syncReleaseYearControl();renderFilterChips();renderDrawer();nimbusLastLoadError='';
+  categoryStates=loadFilterStates();formatStates=loadFormatStates(newUser);minReleaseYear=loadMinReleaseYear();minMalScore=loadMinimumScore();
+  syncReleaseYearControl();syncMinimumScoreControl();renderFilterChips();renderDrawer();nimbusLastLoadError='';
   $('#msg').textContent=isRefresh?'Refreshing recommendations…':'Starting…';
   $('#grid').classList.add('is-refreshing');$('#grid').setAttribute('aria-busy','true');
   load($('#user').value.trim(),isRefresh,runToken).catch(error=>{
@@ -4008,7 +4091,7 @@ $('#user').addEventListener('change',()=>{try{localStorage.setItem(USER_STORAGE_
 $('#form').onsubmit=e=>{e.preventDefault();run();};
 $('#refreshAnime').onclick=()=>run(true);
 $('#loadMoreAnime').onclick=()=>void loadMoreAnime();
-syncReleaseYearControl();renderFilterChips();renderDrawer();renderListSyncSettings();
+syncReleaseYearControl();syncMinimumScoreControl();renderFilterChips();renderDrawer();renderListSyncSettings();
 void profileListSync.sync(currentUser());
 window.addEventListener('focus',()=>void profileListSync.sync(currentUser()));
 window.addEventListener('online',()=>void profileListSync.sync(currentUser()));
