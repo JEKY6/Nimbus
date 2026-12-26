@@ -117,12 +117,13 @@ a { color: inherit; }
 .is-top-pick > .card { background: linear-gradient(135deg, #263d2e, #1d2921); border-color: #415445; }
 .is-top-pick > .card:hover { background: linear-gradient(135deg, #2d4937, #223328); }
 .is-top-pick .cover-trigger {
-  width: clamp(280px, 42vw, 610px);
-  flex-basis: clamp(280px, 42vw, 610px);
-  align-self: flex-start;
-  aspect-ratio: 16 / 9;
+  width: clamp(280px, 38vw, 560px);
+  flex-basis: clamp(280px, 38vw, 560px);
+  min-height: clamp(215px, 19vw, 290px);
+  aspect-ratio: auto;
 }
 .is-top-pick .cover { object-fit: cover; object-position: center 32%; }
+.is-top-pick .info { justify-content: center; }
 .top-pick-label { margin: 0 0 12px; color: var(--dim); font-size: 13px; font-weight: 650; }
 .is-top-pick .cardhead { margin-bottom: 14px; align-items: start; gap: 14px; }
 .is-top-pick .cardhead h2 { font-size: clamp(24px, 3vw, 42px); line-height: 1.1; }
@@ -130,7 +131,7 @@ a { color: inherit; }
   margin: 0 0 22px; max-width: 62ch; color: var(--dim); font-size: clamp(13px, 1.2vw, 16px); line-height: 1.55;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
 }
-.is-top-pick .actions { max-width: 460px; align-self: flex-end; }
+.is-top-pick .actions { max-width: 460px; align-self: flex-end; margin-top: 0; padding-top: 0; }
 .cover-trigger {
   position: relative; display: block; flex: 0 0 clamp(146px, 16vw, 163px);
   width: clamp(146px, 16vw, 163px); min-width: 0; aspect-ratio: 2 / 2.85;
@@ -394,7 +395,7 @@ a { color: inherit; }
   }
   .cover { object-fit: contain; }
   .is-top-pick > .card { flex-direction: column; }
-  .is-top-pick .cover-trigger { width: 100%; flex: 0 0 auto; }
+  .is-top-pick .cover-trigger { width: 100%; flex: 0 0 auto; min-height: 0; height: clamp(158px, 50vw, 250px); }
   .top-pick-synopsis { margin-bottom: 14px; -webkit-line-clamp: 3; }
   .cardhead { margin-bottom: 8px; }
   .cardhead h2 { font-size: 16px; }
@@ -557,7 +558,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '125.0.0';
+const NIMBUS_BUILD_VERSION = '126.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -965,11 +966,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 125) {
-    throw new Error('Nimbus 125 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 126) {
+    throw new Error('Nimbus 126 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 125 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 126 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
