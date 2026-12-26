@@ -541,7 +541,7 @@ a { color: inherit; }
     </section>
     <details class="drawer-credits">
       <summary>Credits</summary>
-      <p>Featured anime imagery provided by <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+      <p>Featured anime imagery from <a href="https://www.tvmaze.com/">TVmaze</a>, <a href="https://kitsu.app/">Kitsu</a> and <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
     </details>
   </div>
 </aside>
@@ -566,7 +566,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '127.0.0';
+const NIMBUS_BUILD_VERSION = '128.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -974,11 +974,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 127) {
-    throw new Error('Nimbus 127 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 128) {
+    throw new Error('Nimbus 128 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 127 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 128 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3380,11 +3380,13 @@ async function fillTopPickSynopsis(m,paragraph){
 }
 async function fillTopPickArtwork(id, poster) {
   try {
-    const response = await fetch(`/api/featured-backdrop/${id}`, { signal: AbortSignal.timeout(6000) });
+    const response = await fetch(`/api/featured-backdrop/${id}`, { signal: AbortSignal.timeout(12000) });
     if (!response.ok) return;
     const { backdropUrl } = await response.json();
-    if (!poster.isConnected || typeof backdropUrl !== 'string'
-      || !/^https:\/\/image\.tmdb\.org\/t\/p\/w780\/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$/.test(backdropUrl)) return;
+    if (!poster.isConnected || typeof backdropUrl !== 'string') return;
+    const url = new URL(backdropUrl);
+    const artworkHosts = ['image.tmdb.org', 'static.tvmaze.com', 'media.kitsu.app'];
+    if (url.protocol !== 'https:' || !artworkHosts.includes(url.host) || url.username || url.password) return;
 
     const backdrop = new Image();
     backdrop.className = 'cover is-backdrop';

@@ -1,18 +1,18 @@
 import tmdbMapping from './tmdb-mapping.json' with { type: 'json' };
 import {handleListSync,NimbusListSyncStore} from './list-sync-store.js';
 export {NimbusListSyncStore};
-// Nimbus Anime 127 — Cloudflare Worker.
+// Nimbus Anime 128 — Cloudflare Worker.
 // Public MAL profile import + official MAL API v2 catalogue + trailer lookup (MAL first, Tenrai videos/full fallback).
 const MAL_SITE_ORIGIN = 'https://myanimelist.net';
 const MAL_API_ORIGIN = 'https://api.myanimelist.net/v2';
 // MAL Client ID is a public application identifier (not a password). Keep the fallback
 // in Worker code because Cloudflare dashboard secrets/variables can be reset by a build deploy.
 const BUILT_IN_MAL_CLIENT_ID = '10c609b1753f0054bf6892bac79c864b';
-const NIMBUS_WORKER_MARKER = 'nimbus-anime-127';
+const NIMBUS_WORKER_MARKER = 'nimbus-anime-128';
 const TENRAI_API_ORIGIN = 'https://api.tenrai.org/v1';
 const TRAILER_CACHE_TTL = 21600; // Video metadata is stable enough to cache for six hours.
 const LIST_PAGE_SIZE = 300;
-const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/127.0; +https://myanimelist.net)';
+const MAL_LIST_USER_AGENT = 'Mozilla/5.0 (compatible; NimbusAnime/128.0; +https://myanimelist.net)';
 const MAL_API_FIELDS = [
   'id','title','main_picture','alternative_titles','start_date','end_date','synopsis','mean',
   'rank','popularity','num_list_users','num_scoring_users','media_type','status','genres',
@@ -148,34 +148,95 @@ async function maybeCached(cacheKey, ttl, fetcher) {
   }
   return response;
 }
+const TVMAZE_BACKDROP = /^https:\/\/static\.tvmaze\.com\/uploads\/images\/[a-z_]+\/\d+\/\d+\.(?:jpg|jpeg|png|webp)$/;
+const KITSU_BACKDROP = /^https:\/\/media\.kitsu\.app\/anime\/\d+\/cover_image\/[a-z0-9-]+\.(?:jpg|jpeg|png|webp)$/;
+
+async function requestArtworkJson(url, { signal, headers = { Accept: 'application/json' } }) {
+  const response = await fetch(url, { headers, signal });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Artwork provider returned HTTP ${response.status}.`);
+  return response.json();
+}
+
+async function tvmazeBackdrop(tvdbId) {
+  const signal = AbortSignal.timeout(3500);
+  const show = await requestArtworkJson(`https://api.tvmaze.com/lookup/shows?thetvdb=${tvdbId}`, { signal });
+  if (!Number.isSafeInteger(show?.id) || show.externals?.thetvdb !== tvdbId) return null;
+
+  const images = await requestArtworkJson(`https://api.tvmaze.com/shows/${show.id}/images`, { signal });
+  if (!Array.isArray(images)) return null;
+  const backgrounds = images
+    .filter(image => image?.type === 'background')
+    .map(image => image.resolutions?.original)
+    .filter(image => image && image.width >= 640 && image.height > 0
+      && image.width / image.height >= 1.4 && TVMAZE_BACKDROP.test(image.url));
+  return backgrounds[0]?.url ?? null;
+}
+
+async function kitsuBackdrop(malId) {
+  const url = new URL('https://kitsu.app/api/edge/mappings');
+  url.search = new URLSearchParams({
+    'filter[externalSite]': 'myanimelist/anime',
+    'filter[externalId]': String(malId),
+    'include': 'item',
+    'fields[anime]': 'coverImage'
+  });
+  const result = await requestArtworkJson(url, {
+    signal: AbortSignal.timeout(3500),
+    headers: { Accept: 'application/vnd.api+json' }
+  });
+  if (!Array.isArray(result?.data) || !Array.isArray(result.included)) return null;
+  const ids = new Set(result.data
+    .filter(row => row?.attributes?.externalSite === 'myanimelist/anime'
+      && row.attributes.externalId === String(malId) && row.relationships?.item?.data?.type === 'anime')
+    .map(row => row.relationships.item.data.id));
+  if (ids.size !== 1) return null;
+
+  const cover = result.included.find(row => row?.type === 'anime' && ids.has(row.id))?.attributes?.coverImage;
+  if (!cover) return null;
+  for (const size of ['small', 'large', 'tiny']) {
+    const dimensions = cover.meta?.dimensions?.[size];
+    if (dimensions?.width >= 640 && dimensions.height > 0
+      && dimensions.width / dimensions.height >= 1.4 && KITSU_BACKDROP.test(cover[size])) return cover[size];
+  }
+  return null;
+}
+
+async function tmdbBackdrop(target, token) {
+  const result = await requestArtworkJson(`https://api.themoviedb.org/3/${target}/images`, {
+    signal: AbortSignal.timeout(3500),
+    headers: { Accept: 'application/json', Authorization: `Bearer ${token}` }
+  });
+  const usable = (Array.isArray(result?.backdrops) ? result.backdrops : [])
+    .filter(image => image && /^\/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$/.test(image.file_path)
+      && image.width >= 640 && image.height > 0 && image.width / image.height >= 1.4);
+  // TMDB lists the highest-ranked artwork first. Prefer images without text.
+  const backdrop = usable.find(image => image.iso_639_1 == null) || usable[0];
+  return backdrop ? `https://image.tmdb.org/t/p/w780${backdrop.file_path}` : null;
+}
+
 async function handleFeaturedBackdrop(id, env) {
   const token = String(env?.TMDB_READ_ACCESS_TOKEN || '').trim();
   const target = tmdbMapping.titles[id];
-  if (!token || !target) return json({ backdropUrl: null });
+  const tvdbId = tmdbMapping.tvdb[id];
+  const hasTmdb = Boolean(token && target);
+  return maybeCached(`featured-backdrop-v2-${id}-${hasTmdb}`, 3600, async () => {
+    const providers = [];
+    if (hasTmdb) providers.push(() => tmdbBackdrop(target, token));
+    if (tvdbId) providers.push(() => tvmazeBackdrop(tvdbId));
+    providers.push(() => kitsuBackdrop(id));
 
-  return maybeCached(`featured-backdrop-v1-${target}`, 86400, async () => {
-    try {
-      const url = new URL(`https://api.themoviedb.org/3/${target}/images`);
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
-        redirect: 'error',
-        signal: AbortSignal.timeout(4500)
-      });
-      if (response.status === 404) return json({ backdropUrl: null }, 200, { 'Cache-Control': 'public, max-age=3600' });
-      if (!response.ok) return json({ backdropUrl: null }, 502);
-      const { backdrops } = await response.json();
-      const usable = (Array.isArray(backdrops) ? backdrops : [])
-        .filter(image => image && /^\/[A-Za-z0-9]+\.(?:jpg|jpeg|png|webp)$/.test(image.file_path)
-          && image.width >= 640 && image.height > 0 && image.width / image.height >= 1.4);
-      // TMDB lists the highest-ranked artwork first. Prefer images without text.
-      const backdrop = usable.find(image => image.iso_639_1 == null) || usable[0];
-      return json(
-        { backdropUrl: backdrop ? `https://image.tmdb.org/t/p/w780${backdrop.file_path}` : null },
-        200, { 'Cache-Control': 'public, max-age=3600' }
-      );
-    } catch {
-      return json({ backdropUrl: null }, 502);
+    let temporaryFailure = false;
+    for (const findBackdrop of providers) {
+      try {
+        const backdropUrl = await findBackdrop();
+        if (backdropUrl) return json({ backdropUrl }, 200, { 'Cache-Control': 'public, max-age=3600' });
+      } catch {
+        temporaryFailure = true;
+      }
     }
+    return temporaryFailure ? json({ backdropUrl: null }, 502)
+      : json({ backdropUrl: null }, 200, { 'Cache-Control': 'public, max-age=3600' });
   });
 }
 
@@ -245,7 +306,7 @@ async function malApiFetch(path, params, env, onAttempt = null, maxAttempts = 4)
     try {
       if (typeof onAttempt === 'function') await onAttempt();
       response = await fetch(target, {
-        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/127.0' },
+        headers: { Accept: 'application/json', 'X-MAL-CLIENT-ID': clientId, 'User-Agent': 'NimbusAnime/128.0' },
         cf: { cacheTtl: upstreamCacheTtl, cacheEverything: true }
       });
     } catch (error) {
@@ -478,7 +539,7 @@ async function fetchTenraiTrailerPromos(id) {
   // Try the collection first, then the full record, because some entries only have trailer metadata there.
   const requestJson = async (path) => {
     const response = await fetch(`${TENRAI_API_ORIGIN}${path}`, {
-      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/127.0 (trailer lookup)' },
+      headers: { Accept: 'application/json', 'User-Agent': 'NimbusAnime/128.0 (trailer lookup)' },
       signal: AbortSignal.timeout(8000),
       cf: { cacheTtl: TRAILER_CACHE_TTL, cacheEverything: true }
     });
@@ -1329,7 +1390,7 @@ export default {
       response = await handleListSync(request,env);
     } else if (url.pathname === '/api/catalog/status' || url.pathname === '/api/catalog') {
       if (request.method !== 'GET') return applyCors(request, json({ message: 'Method not allowed.' }, 405, { Allow: 'GET, OPTIONS' }));
-      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 127 package.' }, 503);
+      if (!env?.NIMBUS_CATALOG) response = json({ message: 'Nimbus cloud catalogue storage is not configured. Deploy the complete Nimbus 128 package.' }, 503);
       else {
         try {
           const stub = env.NIMBUS_CATALOG.get(env.NIMBUS_CATALOG.idFromName(NIMBUS_CATALOG_OBJECT_NAME));
@@ -1345,7 +1406,7 @@ export default {
                 code: 'NIMBUS_CATALOG_DO_HTTP_ERROR',
                 upstreamStatus: response.status,
                 upstreamMessage: String(body || 'The Durable Object returned an empty error response.').slice(0, 500),
-                workerVersion: 127,
+                workerVersion: 128,
                 durableObjectClass: 'NimbusCatalogStore'
               }, 503);
             }
@@ -1358,7 +1419,7 @@ export default {
             code: 'NIMBUS_CATALOG_DO_EXCEPTION',
             errorName: String(error?.name || 'Error'),
             detail,
-            workerVersion: 127,
+            workerVersion: 128,
             durableObjectClass: 'NimbusCatalogStore',
             binding: 'NIMBUS_CATALOG'
           }, 503);
@@ -1368,7 +1429,7 @@ export default {
       response = json({
         ok: true,
         service: 'Nimbus Anime API',
-        version: 127,
+        version: 128,
         recommendationProvider: 'Nimbus trained collaborative model + permanently stored local MAL catalogue',
         catalogueProvider: 'Cloudflare SQLite Durable Object with scheduled MAL sync',
         catalogueStoreConfigured: Boolean(env?.NIMBUS_CATALOG),

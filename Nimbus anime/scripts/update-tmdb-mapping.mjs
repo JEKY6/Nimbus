@@ -13,29 +13,39 @@ const rows = process.argv[3]
     return response.json();
   });
 
-const candidates = new Map();
+const tmdbCandidates = new Map();
+const tvdbCandidates = new Map();
+function addCandidate(candidates, malId, target) {
+  if (!candidates.has(malId)) candidates.set(malId, new Set());
+  candidates.get(malId).add(target);
+}
 for (const row of rows) {
   if (!Number.isSafeInteger(row.mal_id) || row.mal_id <= 0) continue;
+  const isSeries = row.type === 'TV' || row.type === 'ONA';
+  // Show-level artwork is only used for an explicitly matched first season.
+  if (isSeries && row.season?.tvdb === 1 && Number.isSafeInteger(row.tvdb_id) && row.tvdb_id > 0) {
+    addCandidate(tvdbCandidates, row.mal_id, row.tvdb_id);
+  }
+
   const ids = row.themoviedb_id;
   if (!ids) continue;
-
-  // TMDB offers show-level backdrops. Use them only for the first season.
   const movieIds = Array.isArray(ids.movie) ? ids.movie : [ids.movie];
-  const tv = (row.type === 'TV' || row.type === 'ONA') && row.season?.tmdb === 1;
+  const tv = isSeries && row.season?.tmdb === 1;
   const movie = row.type === 'MOVIE' && movieIds.length === 1;
   if (!tv && !movie) continue;
   const tmdbId = tv ? ids.tv : movieIds[0];
   if (!Number.isSafeInteger(tmdbId) || tmdbId <= 0) continue;
 
-  const target = `${tv ? 'tv' : 'movie'}/${tmdbId}`;
-  if (!candidates.has(row.mal_id)) candidates.set(row.mal_id, new Set());
-  candidates.get(row.mal_id).add(target);
+  addCandidate(tmdbCandidates, row.mal_id, `${tv ? 'tv' : 'movie'}/${tmdbId}`);
 }
 
-const titles = Object.fromEntries([...candidates]
-  .filter(([, targets]) => targets.size === 1)
-  .sort(([a], [b]) => a - b)
-  .map(([malId, targets]) => [malId, [...targets][0]]));
+function unambiguousTitles(candidates) {
+  return Object.fromEntries([...candidates]
+    .filter(([, targets]) => targets.size === 1)
+    .map(([malId, targets]) => [malId, [...targets][0]]));
+}
+const titles = unambiguousTitles(tmdbCandidates);
+const tvdb = unambiguousTitles(tvdbCandidates);
 
 if (!Object.keys(titles).length) throw new Error('The input has no usable mappings.');
 const output = [
@@ -44,9 +54,12 @@ const output = [
   '  "license": "https://opendatacommons.org/licenses/odbl/1-0/",',
   '  "titles": {',
   Object.entries(titles).map(([id, target]) => `    "${id}": "${target}"`).join(',\n'),
+  '  },',
+  '  "tvdb": {',
+  Object.entries(tvdb).map(([id, target]) => `    "${id}": ${target}`).join(',\n'),
   '  }',
   '}',
   ''
 ].join('\n');
 await writeFile(new URL('../src/tmdb-mapping.json', import.meta.url), output);
-console.log(`Mapped ${Object.keys(titles).length} MAL titles.`);
+console.log(`Mapped ${Object.keys(titles).length} MAL titles to TMDB and ${Object.keys(tvdb).length} to TVDB.`);

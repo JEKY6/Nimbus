@@ -1,4 +1,4 @@
-# Nimbus Anime 127
+# Nimbus Anime 128
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -162,8 +162,8 @@ Cards use a muted moss-green palette, aligned metadata pills and vector source i
 
 ## Featured anime artwork
 
-The featured recommendation can use a wide TMDB backdrop. It keeps its MAL poster while the image loads and whenever the title is unmapped, TMDB is unavailable, or the image fails to decode. The catalogue and recommendation cards continue using MAL posters.
+The featured recommendation can use wide artwork from TVmaze and Kitsu without any API keys. Nimbus keeps the MAL poster while artwork loads and when no banner is available or the image fails to decode. The catalogue and recommendation cards continue using MAL posters.
 
-Set `TMDB_READ_ACCESS_TOKEN` as a runtime Secret on the **nimbus** Cloudflare Worker. Use the API Read Access Token shown in [TMDB account API settings](https://www.themoviedb.org/settings/api). System Diagnostics reports whether the secret is configured. For local Wrangler development, use a gitignored `.dev.vars` file.
+TMDB is an optional additional provider. To enable it, set `TMDB_READ_ACCESS_TOKEN` as a runtime Secret on the **nimbus** Cloudflare Worker using the API Read Access Token in [TMDB account API settings](https://www.themoviedb.org/settings/api). For local Wrangler development, use a gitignored `.dev.vars` file.
 
-The [featured artwork mapping](src/tmdb-mapping.json) is adapted from [Fribb/anime-lists](https://github.com/Fribb/anime-lists) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It keeps unambiguous movie and first-season mappings because TMDB series backdrops represent the whole show. Run `node scripts/update-tmdb-mapping.mjs <upstream-commit-sha>` to regenerate the mapping.
+The [featured artwork mapping](src/tmdb-mapping.json) is adapted from [Fribb/anime-lists](https://github.com/Fribb/anime-lists) under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). It keeps unambiguous movie and first-season mappings because TVmaze and TMDB backdrops represent the whole show. Run `node scripts/update-tmdb-mapping.mjs <upstream-commit-sha>` to regenerate the mapping. TVmaze responses are available under [CC BY-SA](https://www.tvmaze.com/api#licensing).
