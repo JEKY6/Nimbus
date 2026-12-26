@@ -6,6 +6,8 @@ Recommendations use only unseen anime rated 6.0 or higher. The permanent Cloudfl
 
 Formats and seasons use the same three-state controls as genres and themes. Grey leaves the filter inactive, green includes the selection, and red excludes it. A title must meet every included condition. Selecting TV and OVA together yields no matches because each title has one media format. Multiple season conditions can match the same title. All filters start neutral.
 
+The Minimum MAL score slider displays the full 0–10 scale. The selectable range starts at 6.0 and advances by 0.1. Nimbus remembers the threshold in the current browser for each MyAnimeList username. Clear Filters resets it to 6.0.
+
 Display names prefer the English title. If MAL has no English title, Nimbus falls back to the main/romanized title instead of dropping the anime.
 
 Deploy the full package to the Cloudflare Worker `nimbus`, matching the Cloudflare Workers Builds target name and the deployed address `https://nimbus.lalikjakub613.workers.dev`. The `MAL_CLIENT_ID` fallback remains embedded in `src/index.js`; no dashboard secret is required. The catalogue is sourced through the official MyAnimeList API v2. Cloudflare Cron Triggers continue the cloud catalogue build and monthly refresh while the website is closed.
