@@ -641,8 +641,6 @@ assert.match(html, /genres.append\(rating\);[\s\S]*?format-match-pill/);
 assert.match(html, /className='genre-pill episode-pill'/);
 assert.match(html, /const displayed=number.toFixed\(1\)/);
 assert.doesNotMatch(html, /rating-outof|palette-preview/);
-assert.match(html, /\.is-top-pick \.cover\s*\{[^}]*object-fit: contain/);
-assert.match(html, /\.is-top-pick \.cover\.is-backdrop\s*\{[^}]*object-fit: cover/);
 assert.match(html, /\.is-top-pick \.actions\s*\{[^}]*align-self: flex-end/);
 assert.doesNotMatch(html, /\.np\.is-complete #npLabel::before/);
 assert.doesNotMatch(html, /rating-stars|star-clip/);
@@ -698,35 +696,6 @@ try {
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(input);
     if (init.cf?.cacheTtl) upstreamCacheTTLs.push(init.cf.cacheTtl);
-    if (url.hostname === 'api.tvmaze.com') {
-      if (url.pathname === '/lookup/shows') {
-        const tvdbId = Number(url.searchParams.get('thetvdb'));
-        const id = { 434312: 71395, 410425: 67785 }[tvdbId];
-        return id ? Response.json({ id, externals: { thetvdb: tvdbId } }) : new Response(null, { status: 404 });
-      }
-      if (url.pathname === '/shows/67785/images') {
-        return Response.json([
-          { type: 'poster', resolutions: { original: { url: 'https://static.tvmaze.com/uploads/images/original_untouched/454/1136244.jpg', width: 680, height: 1000 } } }
-        ]);
-      }
-      assert.equal(url.pathname, '/shows/71395/images');
-      return Response.json([
-        { type: 'background', resolutions: { original: { url: 'https://static.tvmaze.com/uploads/images/original_untouched/477/1194500.jpg', width: 1680, height: 400 } } },
-        { type: 'poster', resolutions: { original: { url: 'https://static.tvmaze.com/uploads/images/original_untouched/477/1194501.jpg', width: 680, height: 1000 } } },
-        { type: 'background', resolutions: { original: { url: 'https://static.tvmaze.com/uploads/images/original_untouched/477/1194502.jpg', width: 1920, height: 1080 } } }
-      ]);
-    }
-    if (url.hostname === 'api.themoviedb.org') {
-      assert.equal(new Headers(init.headers).get('Authorization'), 'Bearer mock-tmdb-token');
-      if (url.pathname === '/3/tv/30991/images') return Response.json({ backdrops: [
-        { file_path: '/portrait.jpg', width: 800, height: 1200, iso_639_1: null },
-        { file_path: '/withText.jpg', width: 1280, height: 720, iso_639_1: 'en' },
-        { file_path: '/clean.jpg', width: 1280, height: 720, iso_639_1: null }
-      ] });
-      if (url.pathname === '/3/movie/129/images') return Response.json({ backdrops: [] });
-      if (url.pathname === '/3/movie/128/images') return new Response(null, { status: 429 });
-      throw new Error(`Unexpected TMDB request: ${url.href}`);
-    }
     if (url.hostname === 'myanimelist.net') {
       if (url.pathname === '/animelist/JEKY06/load.json') {
         return new Response(JSON.stringify([{ anime_id: 20, anime_title: 'Profile Anime', score: 9, anime_image_path: 'https://cdn.example/20.jpg', anime_media_type_string: 'TV' }]), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -803,26 +772,6 @@ try {
   assert.equal(response.status, 200);
   let payload = await response.json();
   assert.equal(payload.malApiConfigured, true);
-  assert.equal(payload.tmdbBackdropConfigured, false);
-
-  const backdropRequest = id => new Request(`https://nimbus.lalikjakub613.workers.dev/api/featured-backdrop/${id}`);
-  const backdropEnv = { ...env, TMDB_READ_ACCESS_TOKEN: 'mock-tmdb-token' };
-  const withoutToken = await worker.fetch(backdropRequest(1), env);
-  assert.deepEqual(await withoutToken.json(), { backdropUrl: null });
-  const tvmaze = await worker.fetch(backdropRequest(55153), env);
-  assert.deepEqual(await tvmaze.json(), { backdropUrl: 'https://static.tvmaze.com/uploads/images/original_untouched/477/1194502.jpg' });
-  const posterOnly = await worker.fetch(backdropRequest(49894), env);
-  assert.deepEqual(await posterOnly.json(), { backdropUrl: null });
-  const featured = await worker.fetch(backdropRequest(1), backdropEnv);
-  assert.equal(featured.status, 200);
-  assert.deepEqual(await featured.json(), { backdropUrl: 'https://image.tmdb.org/t/p/w780/clean.jpg' });
-  assert.deepEqual(await (await worker.fetch(backdropRequest(199), backdropEnv)).json(), { backdropUrl: null });
-  assert.deepEqual(await (await worker.fetch(backdropRequest(999999), backdropEnv)).json(), { backdropUrl: null });
-  assert.equal((await worker.fetch(backdropRequest(164), backdropEnv)).status, 502);
-  assert.equal((await worker.fetch(backdropRequest('bad-id'), backdropEnv)).status, 400);
-  const backdropHealth = await (await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/health'), backdropEnv)).json();
-  assert.equal(backdropHealth.tmdbBackdropConfigured, true);
-  assert.equal(JSON.stringify(backdropHealth).includes('mock-tmdb-token'), false);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
   assert.equal(response.status, 200);
@@ -1304,7 +1253,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 129 smoke tests passed.');
+console.log('Nimbus 130 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
