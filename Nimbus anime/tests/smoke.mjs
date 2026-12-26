@@ -1253,7 +1253,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 123 smoke tests passed.');
+console.log('Nimbus 124 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

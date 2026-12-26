@@ -114,15 +114,15 @@ a { color: inherit; }
 }
 .card:hover { background: var(--panel-hover); z-index: 10; }
 .recommendation-wrap.is-top-pick { grid-column: 1 / -1; }
-.is-top-pick > .card { gap: 0; padding: 0; background: linear-gradient(135deg, #263d2e, #1d2921); border-color: #415445; }
+.is-top-pick > .card { background: linear-gradient(135deg, #263d2e, #1d2921); border-color: #415445; }
 .is-top-pick > .card:hover { background: linear-gradient(135deg, #2d4937, #223328); }
 .is-top-pick .cover-trigger {
-  width: clamp(214px, 26vw, 360px);
-  flex-basis: clamp(214px, 26vw, 360px);
-  aspect-ratio: 5 / 6;
-  border-radius: calc(var(--radius) - 1px) 0 0 calc(var(--radius) - 1px);
+  width: clamp(236px, 30vw, 390px);
+  flex-basis: clamp(236px, 30vw, 390px);
+  align-self: flex-start;
+  aspect-ratio: 2 / 3;
 }
-.is-top-pick .info { padding: clamp(18px, 2.7vw, 42px); }
+.is-top-pick .cover { object-fit: contain; }
 .top-pick-label { margin: 0 0 12px; color: var(--dim); font-size: 13px; font-weight: 650; }
 .is-top-pick .cardhead { margin-bottom: 14px; align-items: start; gap: 14px; }
 .is-top-pick .cardhead h2 { font-size: clamp(24px, 3vw, 42px); line-height: 1.1; }
@@ -394,9 +394,7 @@ a { color: inherit; }
   }
   .cover { object-fit: contain; }
   .is-top-pick > .card { flex-direction: column; }
-  .is-top-pick .cover-trigger { width: 100%; flex: 0 0 auto; aspect-ratio: 16 / 10; border-radius: 15px 15px 0 0; }
-  .is-top-pick .cover { object-fit: cover; object-position: center 36%; }
-  .is-top-pick .info { padding: 16px; }
+  .is-top-pick .cover-trigger { width: 100%; flex: 0 0 auto; }
   .top-pick-synopsis { margin-bottom: 14px; -webkit-line-clamp: 3; }
   .cardhead { margin-bottom: 8px; }
   .cardhead h2 { font-size: 16px; }
@@ -559,7 +557,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '123.0.0';
+const NIMBUS_BUILD_VERSION = '124.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -967,11 +965,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 123) {
-    throw new Error('Nimbus 123 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 124) {
+    throw new Error('Nimbus 124 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 123 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 124 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
