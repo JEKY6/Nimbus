@@ -117,12 +117,12 @@ a { color: inherit; }
 .is-top-pick > .card { background: linear-gradient(135deg, #263d2e, #1d2921); border-color: #415445; }
 .is-top-pick > .card:hover { background: linear-gradient(135deg, #2d4937, #223328); }
 .is-top-pick .cover-trigger {
-  width: clamp(236px, 30vw, 390px);
-  flex-basis: clamp(236px, 30vw, 390px);
+  width: clamp(280px, 42vw, 610px);
+  flex-basis: clamp(280px, 42vw, 610px);
   align-self: flex-start;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: 16 / 9;
 }
-.is-top-pick .cover { object-fit: contain; }
+.is-top-pick .cover { object-fit: cover; object-position: center 32%; }
 .top-pick-label { margin: 0 0 12px; color: var(--dim); font-size: 13px; font-weight: 650; }
 .is-top-pick .cardhead { margin-bottom: 14px; align-items: start; gap: 14px; }
 .is-top-pick .cardhead h2 { font-size: clamp(24px, 3vw, 42px); line-height: 1.1; }
@@ -557,7 +557,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '124.0.0';
+const NIMBUS_BUILD_VERSION = '125.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -965,11 +965,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 124) {
-    throw new Error('Nimbus 124 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 125) {
+    throw new Error('Nimbus 125 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 124 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 125 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
