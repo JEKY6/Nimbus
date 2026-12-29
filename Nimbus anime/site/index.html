@@ -294,6 +294,23 @@ a { color: inherit; }
 .filter-chip[data-state="exclude"] .state-icon { color: var(--danger); }
 .filter-chip[data-state="include"]:hover { background: #44624a; }
 .filter-chip[data-state="exclude"]:hover { background: #57463d; }
+.airing-option { margin: 0 0 8px; }
+.airing-option:has(input:checked) { background: var(--success-bg); color: var(--fg); }
+.airing-option input { margin: 0; width: 16px; height: 16px; accent-color: var(--success); }
+.genre-pill.airing-pill { background: #315940; color: #fff; font-weight: 650; }
+.plan-list { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 410px),1fr)); gap: 12px; }
+.plan-list .drawer-empty { grid-column: 1 / -1; }
+.plan-card { display: flex; flex-direction: column; min-width: 0; }
+.plan-card > .card { flex: 1; padding: 11px; gap: 12px; height: auto; }
+.plan-card .cover-trigger { width: clamp(88px, 24vw, 112px); flex: 0 0 clamp(88px, 24vw, 112px); align-self: flex-start; aspect-ratio: 2 / 3; }
+.plan-card .cover { object-fit: contain; }
+.plan-card .cardhead { margin: 0 0 8px; }
+.plan-card .cardhead h3 { margin: 0; min-width: 0; font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+.plan-card .genres { gap: 4px; margin-bottom: 4px; }
+.plan-card .genre-pill, .plan-card .rating { height: 22px; min-height: 22px; padding-inline: 5px; font-size: 10px; }
+.plan-card .actions { grid-template-columns: repeat(4,minmax(0,38px)); padding-top: 6px; gap: 4px; }
+.plan-card .actions > * { height: 36px; border-radius: 7px; }
+.plan-card .description-panel { margin-top: 6px; }
 .hidden-list { display: flex; flex-direction: column; }
 .hidden-item { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .hidden-item:last-child { border-bottom: 0; }
@@ -505,6 +522,10 @@ a { color: inherit; }
         </div>
         <div class="year-range-scale score-scale" aria-hidden="true"><span class="score-unavailable">0</span><span>10</span></div>
       </div>
+      <label class="filter-chip airing-option" data-menu-tip="Include anime currently airing on MyAnimeList alongside other recommendations.">
+        <input id="includeAiring" type="checkbox">
+        <span>Currently Airing</span>
+      </label>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by broad story genres such as Fantasy, Action and Romance.">Genres <span id="genreCount" class="filter-count" data-menu-tip="Active genre filters">0 active</span></summary><div id="genreChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by story concepts such as Isekai, Reincarnation or Harem.">Themes <span id="themeCount" class="filter-count" data-menu-tip="Active theme filters">0 active</span></summary><div id="themeChips" class="chips"></div></details>
       <details class="filter-disclosure"><summary data-menu-tip="Filter by anime format and season relationships.">Formats & Seasons <span id="formatCount" class="filter-count" data-menu-tip="Active format and season filters">0 active</span></summary><div id="formatChips" class="chips"></div></details>
@@ -512,7 +533,7 @@ a { color: inherit; }
     </section>
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span data-menu-tip="Anime you saved to watch later.">Plan to Watch</span><span id="planCount" data-menu-tip="The number of titles saved to Plan to Watch." class="count">0</span></div>
-    <div id="planList" class="hidden-list"></div>
+    <div id="planList" class="plan-list"></div>
     <hr class="drawer-divider">
     <div class="drawer-section-title"><span data-menu-tip="Titles or series you hid from your recommendations.">Hidden Anime</span><span id="dismissedCount" data-menu-tip="The number of individual titles covered by Hidden Anime." class="count">0</span></div>
     <div id="hiddenList" class="hidden-list"></div>
@@ -558,7 +579,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '130.0.0';
+const NIMBUS_BUILD_VERSION = '131.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -954,6 +975,7 @@ function categoryTooltip(label){
   return CATEGORY_DESCRIPTION_BY_LABEL.get(normalized)||`${String(label||'Category')} — MyAnimeList genre or theme classification.`;
 }
 let results = []; let resultsById = new Map(); let resultsOrderById = new Map();
+let airingFeed=null,airingFeedRequest=null,airingRankedFeed=null;
 function rebuildResultsIndex(){
   resultsById = new Map(); resultsOrderById = new Map();
   results.forEach((item,index)=>{const id=Number(item?.m?.idMal);if(Number.isSafeInteger(id)&&id>0&&!resultsById.has(id)){resultsById.set(id,item);resultsOrderById.set(id,index);}});
@@ -966,11 +988,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 130) {
-    throw new Error('Nimbus 130 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 131) {
+    throw new Error('Nimbus 131 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 130 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 131 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -1491,6 +1513,7 @@ function loadFormatStates(user = currentUser()) {
   if ((states.sequel == null || states.sequel === 'none') && (states.unwatchedsequel === 'include' || states.unwatchedsequel === true)) states.sequel = 'include';
   if ((states.sequel == null || states.sequel === 'none') && states.unwatchedsequel === 'exclude') states.sequel = 'exclude';
   delete states.unwatchedsequel;
+  states.airing=states.airing==='include'?'include':'none';
   const baseFormats = new Set(['tv','movie','ova','ona','special','music']);
   for (const item of FORMATS) {
     const value = states[item.key];
@@ -1545,13 +1568,14 @@ function renderFilterChips() {
   updateFilterCounts();
 }
 function updateFilterCounts() {
+  $('#includeAiring').checked=formatStates.airing==='include';
   const countFor = entries => entries.filter(item => (categoryStates[item.key] || 'none') !== 'none').length;
   const genreCount = countFor(CATEGORY_GROUPS.genre), themeCount = countFor(CATEGORY_GROUPS.theme);
   const formatCount = FORMATS.filter(item => isFilterActive(formatStates[item.key])).length;
   $('#genreCount').textContent = `${genreCount} active`; $('#genreCount').dataset.menuTip=`${genreCount} active genre filters`;
   $('#themeCount').textContent = `${themeCount} active`; $('#themeCount').dataset.menuTip=`${themeCount} active theme filters`;
   $('#formatCount').textContent = `${formatCount} active`; $('#formatCount').dataset.menuTip=`${formatCount} active format and season filters`;
-  $('#activeFilterCount').textContent = String(genreCount + themeCount + formatCount + (minReleaseYear > OLDEST_ANIME_YEAR ? 1 : 0) + (minMalScore > MIN_MAL_SCORE ? 1 : 0));
+  $('#activeFilterCount').textContent = String(genreCount + themeCount + formatCount + (formatStates.airing==='include' ? 1 : 0) + (minReleaseYear > OLDEST_ANIME_YEAR ? 1 : 0) + (minMalScore > MIN_MAL_SCORE ? 1 : 0));
 }
 $('#genreChips').addEventListener('click', e => {
   const button = e.target.closest('[data-key]'); if (!button) return;
@@ -1570,6 +1594,11 @@ $('#formatChips').addEventListener('click', e => {
   const key = button.dataset.format, state = formatStates[key] || 'none';
   formatStates[key] = state === 'none' ? 'include' : state === 'include' ? 'exclude' : 'none';
   saveFilterStates(); renderFilterChips(); queueFilterRefresh();
+});
+$('#includeAiring').addEventListener('change',event=>{
+  formatStates.airing=event.target.checked?'include':'none';
+  saveFilterStates();updateFilterCounts();
+  if(!nimbusRunInProgress||results.length)void refreshCurrentBatchForFilters({preserveVisible:false});
 });
 $('#releaseYear').addEventListener('input', e => {
   updateReleaseYearMarker(e.target.value);
@@ -2097,6 +2126,7 @@ async function fetchNimbusRecommendationsInner(sources){
   // leave fewer than 50 matches there, the rest of the eligible catalogue quietly
   // fills the same grid using personal affinity and vote-weighted MAL scores.
   results=window.NimbusCatalog.buildRecommendationTiers(fullRankedPool,PRIMARY_RECOMMENDATION_POOL_LIMIT);
+  airingRankedFeed=null;
   rebuildResultsIndex();
   await hydrateCandidateDetailsFromCache();
   metadataBatchIndex=0;
@@ -2199,9 +2229,11 @@ function clearServerFilterMatches(){
 }
 function mergeCandidateMetadata(item,detail,{freshCore=false}={}){
   const current=item.m;
-  const snapshot=nimbusCatalogById.get(Number(current.idMal));
+  const id=Number(current.idMal);
+  const live=airingFeed?.byId.get(id);
+  const snapshot=live||nimbusCatalogById.get(id);
   const merged={...current,...detail};
-  if(snapshot&&!freshCore){
+  if(snapshot&&(live||!freshCore)){
     for(const key of ['format','startDate','averageScore','genres','_officialMALCategories','_communityTags','_catalogueTagsUnverified']){
       if(snapshot[key]!==undefined)merged[key]=snapshot[key];
     }
@@ -2498,7 +2530,7 @@ function needsCandidateRelations(item){
 function candidateDefinitelyRejected(item){
   const m=item?.m;
   if(!hasCoreCandidateMetadata(item))return false;
-  if(!isEligibleCatalogAnime(m)||seen.has(Number(m.idMal))||!releaseYearMatches(m)||!minimumScoreMatches(m))return true;
+  if(!isEligibleCatalogAnime(m)||!airingMatches(m)||seen.has(Number(m.idMal))||!releaseYearMatches(m)||!minimumScoreMatches(m))return true;
   const flags=window.NimbusCatalog.matchingFormatKeys(m,completedTv);
   for(const key of ['tv','movie','ova','ona','special','music']){
     if(formatStates[key]==='include'&&!flags.includes(key))return true;
@@ -2560,8 +2592,51 @@ function evaluateReadyCandidate(item,currentIds,stats){
   addRecommendationCandidate(item,currentIds,stats);
   return true;
 }
+const isCurrentlyAiring = anime => anime?.mal?.status==='Currently Airing';
+function airingMatches(anime) {
+  return !isCurrentlyAiring(anime)||formatStates.airing==='include';
+}
+async function loadAiringFeed(){
+  if(airingFeed?.expiresAt>Date.now())return airingFeed;
+  if(airingFeedRequest)return airingFeedRequest;
+  airingFeedRequest=requestMALCatalog('/airing',{retries:1}).then(payload=>{
+    if(!Array.isArray(payload?.data))throw new Error('Invalid MAL airing catalogue.');
+    const anime=payload.data.map(row=>normalizeMALAnime(row)).filter(isCurrentlyAiring);
+    const byId=new Map(anime.map(item=>[Number(item.idMal),item]));
+    return airingFeed={anime,byId,expiresAt:Date.now()+30*60*1000};
+  }).finally(()=>{airingFeedRequest=null;});
+  return airingFeedRequest;
+}
+async function addAiringCandidates(generation){
+  if(formatStates.airing!=='include'||!results.length)return;
+  const owner=listSyncActiveResultsUser;
+  let feed;
+  try{feed=await loadAiringFeed();}
+  catch(error){
+    recordNimbusDiagnostic('airing-catalogue-error',error?.message||error);
+    return;
+  }
+  if(generation!==batchFillGeneration||owner!==currentUser()||formatStates.airing!=='include'||airingRankedFeed===feed)return;
+  const base=results.filter(item=>!isCurrentlyAiring(item.m)&&!feed.byId.has(Number(item.m.idMal)));
+  const live=feed.anime.filter(anime=>isEligibleCatalogAnime(anime)&&!seen.has(Number(anime.idMal))).map(anime=>{
+    const existing=resultsById.get(Number(anime.idMal));
+    const m={...anime,_detailsLoaded:true,_catalogueTagsUnverified:true};
+    const item={...existing,m:existing?mergeCandidateMetadata({m},existing.m):m};
+    const contentScore=scoreNewMALAnime(m,activeTasteVector);
+    return {...item,modelScore:existing?.modelScore??contentScore,contentScore,recommendationSource:existing?.recommendationSource||'live-airing'};
+  }).sort((a,b)=>b.contentScore-a.contentScore);
+  results=window.NimbusCatalog.buildRecommendationTiers(interleaveRecommendationSources(base,live),PRIMARY_RECOMMENDATION_POOL_LIMIT);
+  rebuildResultsIndex();
+  airingRankedFeed=feed;
+  void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
+}
 async function fillVisibleBatchInner({nextBatch=false}={}){
   if(nextBatch){currentBatchIds=[];resetBatchFillTracking([]);}
+  const startGeneration=batchFillGeneration;
+  if(batchFillCursor===0&&formatStates.airing==='include'){
+    await addAiringCandidates(startGeneration);
+    if(startGeneration!==batchFillGeneration)return;
+  }
   if(formatStates.sequel==='include'&&batchFillCursor===0){
     await discoverCompletedSequelCandidates();
     if(candidateWarmupItems!==results)void warmRecommendationMetadata(results,Math.min(results.length,RECOMMENDATION_METADATA_WARMUP_BATCH));
@@ -2942,6 +3017,7 @@ function releaseYearMatches(m) {
   return false;
 }
 function formatMatches(m) {
+  if(!airingMatches(m))return false;
   if(m?._recommendationSource==='completed-sequel-discovery' && formatStates.sequel!=='include') return false;
   return window.NimbusCatalog.formatMatches(m, formatStates, seen, completed, completedTv);
 }
@@ -3240,7 +3316,7 @@ function closeTrailerModal() {
   if (modal.hidden) return;
   modal.hidden = true; $('#trailerPlayer').replaceChildren(); $('#trailerOptions').replaceChildren();
   $('#trailerOptions').hidden = true; $('#trailerExternalLink').hidden = true;
-  document.body.style.overflow = '';
+  document.body.style.overflow = $('#drawer').classList.contains('open')?'hidden':'';
   if (lastTrailerTrigger?.isConnected) lastTrailerTrigger.focus();
   lastTrailerTrigger = null; activeTrailerAnimeId = null;
 }
@@ -3402,6 +3478,82 @@ function selectTopPick(visibleItems) {
   });
   return 0;
 }
+function createAnimeCover(m,isTopPick=false){
+  const coverButton=document.createElement('button'); coverButton.type='button'; coverButton.className='cover-trigger';
+  coverButton.setAttribute('aria-label',`Play trailer for ${animeDisplayTitle(m, 'anime')}`); coverButton.title='Play anime trailer';
+  const img=new Image(); img.className='cover'; img.src=m.coverImage?.large||''; img.alt=''; img.loading=isTopPick?'eager':'lazy';
+  // Keep the cover clean; clicking the artwork still opens its trailer.
+  coverButton.append(img); coverButton.onclick=()=>openTrailerModal(m,coverButton);
+  return coverButton;
+}
+function createAnimeCardMetadata(m,recommendation=false){
+  const cardhead=document.createElement('div'); cardhead.className='cardhead';
+  const h=document.createElement(recommendation?'h2':'h3'); h.textContent=animeDisplayTitle(m);
+  const rating=document.createElement('div'); rating.className='rating'; const score=m.mal?.mean??Number(m.averageScore)/10;
+  renderRating(rating,score,m.mal?.numScoringUsers);
+  cardhead.append(h);
+  const genres=document.createElement('div');genres.className='genres';
+  genres.append(rating);
+  const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
+  const matchedFormatLabels=window.NimbusCatalog.matchingFormatKeys(m,completedTv)
+    .filter(key=>!['sequel','multiseason'].includes(key)||(recommendation&&formatStates[key]==='include'))
+    .map(key=>FORMATS.find(item=>item.key===key)?.label).filter(Boolean);
+  if(m.format==='TV_SHORT')matchedFormatLabels[0]='TV Short';
+  if(!matchedFormatLabels.length)matchedFormatLabels.push(m.format==='UNKNOWN'||!m.format?'Unknown format':m.format);
+  for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}
+  const releaseYear=Number(m.startDate?.year);
+  if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;yearPill.dataset.tooltip=yearPill.title;yearPill.tabIndex=0;genres.append(yearPill);}
+  const episodes=Number(m.mal?.numEpisodes);
+  if(Number.isSafeInteger(episodes)&&episodes>0){
+    const pill=document.createElement('span');
+    pill.className='genre-pill episode-pill';
+    pill.textContent=`${episodes} ${episodes===1?'ep':'eps'}`;
+    pill.title=`${episodes} ${episodes===1?'episode':'episodes'}`;
+    genres.append(pill);
+  }
+  if(isCurrentlyAiring(m)){
+    const pill=document.createElement('span');pill.className='genre-pill airing-pill';pill.textContent='Airing';genres.append(pill);
+  }
+  const activeCategoryLabels=recommendation?allCategories.filter(category=>categoryStates[category.key]==='include'&&window.NimbusCatalog.categoryMatches(m,category,'include')).map(category=>category.label):[];
+  const allPills=[...activeCategoryLabels,...(m.genres||[]),...(m._verifiedMALTags||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
+  if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}}
+  else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';pill.dataset.tooltip='No genre or theme metadata is listed for this title.';pill.tabIndex=0;genres.append(pill);}
+  return [cardhead,genres];
+}
+function createAnimeLinks(m){
+  const id=Number(m.idMal);
+  const malLink=document.createElement('a');malLink.className='mal-link';malLink.href=`https://myanimelist.net/anime/${id}`;
+  malLink.target='_blank';malLink.rel='noopener noreferrer';malLink.title='Open on MyAnimeList';malLink.setAttribute('aria-label',malLink.title);
+  malLink.innerHTML='<span class="mal-action-mark" aria-hidden="true">MAL</span>';
+  const svetLink=document.createElement('a');svetLink.className='svetserialov-link';
+  const svetQuery=new URLSearchParams({title:animeDisplayTitle(m),original:m.title?.romaji||'',year:String(Number(m.startDate?.year)||'')});
+  svetLink.href=`/api/svetserialov-link?${svetQuery}`;svetLink.target='_blank';svetLink.rel='noopener noreferrer';
+  svetLink.title='Find on SvetSerialov';svetLink.setAttribute('aria-label',svetLink.title);
+  svetLink.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/><path d="m10 9 4.5 3-4.5 3z" fill="currentColor" stroke="none"/></svg>';
+  return [svetLink,malLink];
+}
+function createAnimeDescription(m,recommendation=false){
+  const id=Number(m.idMal);
+  const detailBtn=document.createElement('button');detailBtn.type='button';detailBtn.className='detail-btn';detailBtn.title='Show description';detailBtn.setAttribute('aria-label','Show description');detailBtn.setAttribute('aria-expanded','false');
+  detailBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h10"/></svg>';
+  const desc=document.createElement('div');desc.className='description-panel';desc.hidden=true;desc.id=`${recommendation?'description':'plan-description'}-${m.idMal}`;
+  desc.setAttribute('role','region');desc.setAttribute('aria-label',`Description for ${animeDisplayTitle(m, 'anime')}`);
+  const setDescriptionOpen=open=>{
+    desc.hidden=!open;
+    detailBtn.title=open?'Hide description':'Show description';
+    detailBtn.setAttribute('aria-label',detailBtn.title);
+    detailBtn.setAttribute('aria-expanded',String(open));
+    if(recommendation){
+      if(open)expandedDescriptionIds.add(id);
+      else expandedDescriptionIds.delete(id);
+    }
+    if(open)void fillDescriptionPanel(m,desc);
+  };
+  detailBtn.setAttribute('aria-controls',desc.id);
+  detailBtn.onclick=()=>setDescriptionOpen(desc.hidden);
+  if(recommendation&&expandedDescriptionIds.has(id))setDescriptionOpen(true);
+  return {detailBtn,desc};
+}
 function render() {
   updateLoadMoreAnime();
   // Hidden Anime suppresses an individual title or every MAL-linked title in its franchise.
@@ -3433,7 +3585,7 @@ function render() {
     const id=Number(m.idMal),cardOwner=listSyncActiveResultsUser||currentUser();
     const isTopPick=id===topPickId;
     const signature=JSON.stringify([
-      isTopPick,m.mal?.numEpisodes||0,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
+      isTopPick,m.mal?.status,m.mal?.numEpisodes||0,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
       m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
     ]);
@@ -3475,70 +3627,18 @@ function render() {
         console.warn('Nimbus franchise hide could not load MAL relations:', error?.message || error);
       }
     };
-    const coverButton=document.createElement('button'); coverButton.type='button'; coverButton.className='cover-trigger';
-    coverButton.setAttribute('aria-label',`Play trailer for ${animeDisplayTitle(m, 'anime')}`); coverButton.title='Play anime trailer';
-    const img=new Image(); img.className='cover'; img.src=m.coverImage?.large||''; img.alt=''; img.loading=isTopPick?'eager':'lazy';
-    // Keep the cover clean; clicking the artwork still opens its trailer.
-    coverButton.append(img); coverButton.onclick=()=>openTrailerModal(m,coverButton);
+    const coverButton=createAnimeCover(m,isTopPick);
     const info=document.createElement('div'); info.className='info';
     if(isTopPick){
       const label=document.createElement('p');label.className='top-pick-label';label.textContent='Top pick for you';
       info.append(label);
     }
-    const cardhead=document.createElement('div'); cardhead.className='cardhead';
-    const h=document.createElement('h2'); h.textContent=animeDisplayTitle(m);
-    const rating=document.createElement('div'); rating.className='rating'; const score=m.mal?.mean??Number(m.averageScore)/10;
-    renderRating(rating,score,m.mal?.numScoringUsers);
-    cardhead.append(h);
-    const genres=document.createElement('div');genres.className='genres';
-    genres.append(rating);
-    const serverMatchedLabels=(m._serverMatchedCategories||[]).map(key=>allCategories.find(category=>category.key===key)?.label).filter(Boolean);
-    const matchedFormatLabels=window.NimbusCatalog.matchingFormatKeys(m,completedTv)
-      .filter(key=>!['sequel','multiseason'].includes(key)||formatStates[key]==='include')
-      .map(key=>FORMATS.find(item=>item.key===key)?.label).filter(Boolean);
-    if(m.format==='TV_SHORT')matchedFormatLabels[0]='TV Short';
-    if(!matchedFormatLabels.length)matchedFormatLabels.push(m.format==='UNKNOWN'||!m.format?'Unknown format':m.format);
-    for(const label of matchedFormatLabels){const pill=document.createElement('span');pill.className='genre-pill format-match-pill';pill.textContent=label;const format=FORMATS.find(item=>item.label===label);pill.title=format?.description||`Format: ${label}.`;pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}
-    const releaseYear=Number(m.startDate?.year);
-    if(Number.isInteger(releaseYear)&&releaseYear>1900){const yearPill=document.createElement('span');yearPill.className='genre-pill year-pill';yearPill.textContent=String(releaseYear);yearPill.title=`First released in ${releaseYear}.`;yearPill.dataset.tooltip=yearPill.title;yearPill.tabIndex=0;genres.append(yearPill);}
-    const episodes=Number(m.mal?.numEpisodes);
-    if(Number.isSafeInteger(episodes)&&episodes>0){
-      const pill=document.createElement('span');
-      pill.className='genre-pill episode-pill';
-      pill.textContent=`${episodes} ${episodes===1?'ep':'eps'}`;
-      pill.title=`${episodes} ${episodes===1?'episode':'episodes'}`;
-      genres.append(pill);
-    }
-    const activeCategoryLabels=allCategories.filter(category=>categoryStates[category.key]==='include'&&window.NimbusCatalog.categoryMatches(m,category,'include')).map(category=>category.label);
-    const allPills=[...activeCategoryLabels,...(m.genres||[]),...(m._verifiedMALTags||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
-    if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}}
-    else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';pill.dataset.tooltip='No genre or theme metadata is listed for this title.';pill.tabIndex=0;genres.append(pill);}
+    const [cardhead,genres]=createAnimeCardMetadata(m,true);
     const actions=document.createElement('div');actions.className='actions';
-    const detailBtn=document.createElement('button');detailBtn.type='button';detailBtn.className='detail-btn';detailBtn.title='Show description';detailBtn.setAttribute('aria-label','Show description');detailBtn.setAttribute('aria-expanded','false');
-    detailBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h14M5 12h14M5 18h10"/></svg>';
-    const malLink=document.createElement('a');malLink.className='mal-link';malLink.href=`https://myanimelist.net/anime/${id}`;
-    malLink.target='_blank';malLink.rel='noopener noreferrer';malLink.title='Open on MyAnimeList';malLink.setAttribute('aria-label',malLink.title);
-    malLink.innerHTML='<span class="mal-action-mark" aria-hidden="true">MAL</span>';
-    const svetLink=document.createElement('a');svetLink.className='svetserialov-link';
-    const svetQuery=new URLSearchParams({title:animeDisplayTitle(m),original:m.title?.romaji||'',year:String(releaseYear||'')});
-    svetLink.href=`/api/svetserialov-link?${svetQuery}`;svetLink.target='_blank';svetLink.rel='noopener noreferrer';
-    svetLink.title='Find on SvetSerialov';svetLink.setAttribute('aria-label',svetLink.title);
-    svetLink.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/><path d="m10 9 4.5 3-4.5 3z" fill="currentColor" stroke="none"/></svg>';
+    const [svetLink,malLink]=createAnimeLinks(m);
     const watchBtn=document.createElement('button');watchBtn.type='button';watchBtn.className='watch-toggle';watchBtn.setAttribute('aria-pressed',String(planned.has(Number(m.idMal))));watchBtn.title=planned.has(Number(m.idMal))?'Remove from Plan to Watch':'Add to Plan to Watch';watchBtn.setAttribute('aria-label',watchBtn.title);
     watchBtn.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.75h11A1.75 1.75 0 0 1 19.25 5.5v15L12 16.25l-7.25 4.25v-15A1.75 1.75 0 0 1 6.5 3.75Z"/></svg>';
-    const desc=document.createElement('div');desc.className='description-panel';desc.hidden=true;desc.id=`description-${m.idMal}`;
-    desc.setAttribute('role','region');desc.setAttribute('aria-label',`Description for ${animeDisplayTitle(m, 'anime')}`);
-    const setDescriptionOpen=open=>{
-      desc.hidden=!open;
-      detailBtn.title=open?'Hide description':'Show description';
-      detailBtn.setAttribute('aria-label',detailBtn.title);
-      detailBtn.setAttribute('aria-expanded',String(open));
-      if(open){expandedDescriptionIds.add(id);void fillDescriptionPanel(m,desc);}
-      else expandedDescriptionIds.delete(id);
-    };
-    detailBtn.setAttribute('aria-controls',desc.id);
-    detailBtn.onclick=()=>setDescriptionOpen(desc.hidden);
-    if(expandedDescriptionIds.has(id))setDescriptionOpen(true);
+    const {detailBtn,desc}=createAnimeDescription(m,true);
     watchBtn.onclick=()=>togglePlan(m,watchBtn,cardOwner);
     actions.append(svetLink,malLink,detailBtn,watchBtn,dismissBtn);
     info.append(cardhead,genres);
@@ -3559,22 +3659,73 @@ function render() {
   }
   if(!recommendationScanInProgress && results.length && show.length && !$('#msg').textContent.startsWith('Showing ') && !$('#msg').textContent.startsWith('You have reached ') && !$('#msg').textContent.startsWith('No unseen ') && !$('#msg').textContent.startsWith('Hiding ')) $('#msg').textContent='';
 }
-function renderDrawer() {
-  const planned=planEntries(), planList=$('#planList'); $('#planCount').textContent=String(planned.length); planList.replaceChildren();
-  if(!planned.length){const empty=document.createElement('div');empty.className='drawer-empty';empty.textContent='No anime saved yet.';planList.append(empty);}
+const planCardNodes=new Map();
+const savedAnimeDetails=new Map();
+const planMetadataObserver=typeof IntersectionObserver==='function'
+  ? new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      planMetadataObserver.unobserve(entry.target);
+      const id=Number(entry.target.dataset.planAnimeId);
+      void fetchMALAnimeDetail(id,{includeThemes:false}).then(anime=>{
+        if(!anime)return;
+        savedAnimeDetails.set(id,anime);
+        if(entry.target.isConnected)renderPlanList();
+      }).catch(error=>recordNimbusDiagnostic('plan-anime-detail-error',`MAL #${id}: ${error?.message||error}`));
+    }
+  },{root:$('.drawer-content'),rootMargin:'120px'}) : null;
+
+function renderPlanList(){
+  const user=currentUser(),planned=planEntries(user),planList=$('#planList');
+  $('#planCount').textContent=String(planned.length);
+  const desired=[];
+  const keep=new Set();
   for(const entry of planned){
-    const known=resultsById.get(Number(entry.id))?.m;
-    const title=animeDisplayTitle(known, entry.title || `Anime #${entry.id}`);
-    const cover=entry.cover||known?.coverImage?.large||'';
-    const row=document.createElement('div');row.className='hidden-item';
-    const img=new Image();img.className='hidden-cover';img.src=cover;img.alt='';
-    const info=document.createElement('div');info.className='hidden-info';
-    const name=document.createElement('div');name.className='hidden-title';name.textContent=title;
-    const link=document.createElement('a');link.className='hidden-link';link.href=`https://myanimelist.net/anime/${entry.id}`;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open on MAL ↗';link.dataset.menuTip='Open this anime on MyAnimeList.';
-    info.append(name,link);
-    const remove=document.createElement('button');remove.type='button';remove.className='restore-one';remove.textContent='Remove';remove.dataset.menuTip='Remove this title from Plan to Watch.';remove.onclick=()=>{savePlanEntries(planEntries().filter(item=>Number(item.id)!==Number(entry.id)));render();renderDrawer();};
-    row.append(img,info,remove);planList.append(row);
+    const id=Number(entry.id);
+    if(keep.has(id))continue;
+    keep.add(id);
+    const known=resultsById.get(id)?.m||airingFeed?.byId.get(id)||nimbusCatalogById.get(id)||savedAnimeDetails.get(id);
+    const key=JSON.stringify([user,entry.title,entry.cover,entry.format]);
+    const old=planCardNodes.get(id);
+    if(old?.key===key&&old.known===known){desired.push(old.node);continue;}
+    const fallbackTitle=entry.title||`Anime #${id}`;
+    const m={...known,idMal:id,title:{...known?.title,english:animeDisplayTitle(known,fallbackTitle)},
+      coverImage:{large:known?.coverImage?.large||entry.cover},format:known?.format||entry.format};
+    const node=document.createElement('div');node.className='plan-card';node.dataset.planAnimeId=String(id);
+    const card=document.createElement('article');card.className='card';
+    const info=document.createElement('div');info.className='info';
+    const actions=document.createElement('div');actions.className='actions';
+    const {detailBtn,desc}=createAnimeDescription(m);
+    const remove=document.createElement('button');remove.type='button';remove.className='dismiss';
+    remove.title='Remove from Plan to Watch';remove.setAttribute('aria-label',remove.title);
+    remove.innerHTML='<svg class="action-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+    remove.onclick=()=>{
+      if(user!==currentUser())return;
+      const next=node.nextElementSibling||node.previousElementSibling;
+      savePlanEntries(planEntries(user).filter(item=>Number(item.id)!==id),user);
+      render();renderPlanList();
+      (next?.querySelector('.dismiss')||$('#drawerClose')).focus();
+    };
+    actions.append(...createAnimeLinks(m),detailBtn,remove);
+    info.append(...createAnimeCardMetadata(m),actions);
+    card.append(createAnimeCover(m),info);node.append(card,desc);
+    planCardNodes.set(id,{key,known,node});
+    desired.push(node);
+    if(!known)planMetadataObserver?.observe(node);
   }
+  for(const [id] of planCardNodes)if(!keep.has(id))planCardNodes.delete(id);
+  if(!desired.length){
+    const empty=planList.querySelector('.drawer-empty')||document.createElement('div');
+    empty.className='drawer-empty';empty.textContent='No anime saved yet.';desired.push(empty);
+  }
+  const desiredSet=new Set(desired);
+  for(const child of [...planList.children])if(!desiredSet.has(child)){planMetadataObserver?.unobserve(child);child.remove();}
+  for(const [index,node] of desired.entries()){
+    if(planList.children[index]!==node)planList.insertBefore(node,planList.children[index]||null);
+  }
+}
+function renderDrawer() {
+  renderPlanList();
   const entries=dismissedEntries(), list=$('#hiddenList'); $('#dismissedCount').textContent=String(dismissed().size); list.replaceChildren();
   if(!entries.length){const empty=document.createElement('div');empty.className='drawer-empty';empty.textContent='You have not dismissed any anime yet.';list.append(empty);$('#restoreAll').disabled=true;$('#restoreAll').style.opacity='.45';return;}
   $('#restoreAll').disabled=false;$('#restoreAll').style.opacity='1';
@@ -4102,7 +4253,7 @@ function requestPersistentStorageOnInteraction(){
 document.addEventListener('pointerdown',requestPersistentStorageOnInteraction,{once:true,passive:true});
 document.addEventListener('keydown',requestPersistentStorageOnInteraction,{once:true});
 // Sync the cloud-prepared catalogue as soon as the page opens. Cloudflare Cron builds it even while this page is closed.
-loadRecentMALCatalog().then(items=>console.info(`Nimbus catalogue ready: ${items.length.toLocaleString()} titles stored locally.`))
+loadRecentMALCatalog().then(items=>{renderPlanList();console.info(`Nimbus catalogue ready: ${items.length.toLocaleString()} titles stored locally.`);})
   .catch(error=>console.warn('Nimbus could not preload the MAL catalogue yet; it will retry when recommendations load.',error));
 // Download the trained model in the background too, so the first search does not have to wait for it.
 loadNimbusModel().then(bundle=>console.info(bundle?'Nimbus model ready in the background.':'Nimbus model is not available yet.'));

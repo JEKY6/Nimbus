@@ -469,7 +469,7 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
   assert.deepEqual(result.ids.slice(0,50),result.firstPage,'loading more preserves existing cards');
   assert.equal(new Set(result.ids).size,result.ids.length,'loading more skips duplicate IDs');
   const mergeCode=html.slice(html.indexOf('function mergeCandidateMetadata('),html.indexOf('function hasCoreCandidateMetadata('));
-  const merge=new Function('nimbusCatalogById',mergeCode+';return mergeCandidateMetadata');
+  const merge=new Function('nimbusCatalogById','airingFeed',mergeCode+';return mergeCandidateMetadata');
   const current={idMal:777,format:'TV',startDate:{year:2026},averageScore:81,genres:['Fantasy','Isekai'],mal:{mean:8.1,status:'Finished Airing'},_officialMALCategories:['Fantasy','Isekai'],_communityTags:['Isekai'],_relationsLoaded:true,relations:[]};
   const cached={idMal:777,format:'UNKNOWN',averageScore:0,genres:['Fantasy'],mal:{mean:0,status:'Currently Airing'},_relationsLoaded:false,relations:[]};
   const restored=merge(new Map([[777,current]]))({m:current},cached);
@@ -478,6 +478,10 @@ assert.doesNotMatch(warmupFunction, /batchFillPendingIds\.delete\(id\)/, 'warm-u
   assert.equal(restored.format,'TV');
   assert.deepEqual(restored._officialMALCategories,['Fantasy','Isekai']);
   assert.equal(restored._relationsLoaded,true);
+  const live={...current,averageScore:83,mal:{mean:8.3,status:'Currently Airing'}};
+  const mergedLive=merge(new Map([[777,current]]),{byId:new Map([[777,live]])})({m:live},current);
+  assert.equal(mergedLive.mal.status,'Currently Airing');
+  assert.equal(mergedLive.mal.mean,8.3);
   assert.match(html,/const working=count<visibleRecommendationLimit&&\(candidateWarmupPromise\|\|batchFillPromise\)/,'a scheduled retry does not pretend network work is ongoing');
   assert.match(html,/retry scheduled at/,'retry cooldown is explicitly shown');
   assert.match(html,/Unverified MAL #/,'diagnostics show the IDs and errors for unresolved candidates');
@@ -627,6 +631,11 @@ assert.match(html, /\{key:'tv',label:'TV Series',description:/, 'TV Series is th
 assert.match(html, /\{key:'ova',label:'OVAs',description:/, 'OVA has its own format filter and tooltip');
 assert.match(html, /\{key:'ona',label:'ONAs',description:/, 'ONA has its own format filter and tooltip');
 assert.match(html, /\{key:'special',label:'Specials',description:/, 'Specials has its own format filter and tooltip');
+const airingGateCode=html.slice(html.indexOf('const isCurrentlyAiring ='),html.indexOf('async function loadAiringFeed'));
+const canShowAiring=new Function('formatStates',airingGateCode+';return airingMatches');
+assert.equal(canShowAiring({})({mal:{status:'Currently Airing'}}),false);
+assert.equal(canShowAiring({airing:'include'})({mal:{status:'Currently Airing'}}),true);
+assert.equal(canShowAiring({})({mal:{status:'Finished Airing'}}),true);
 assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
@@ -760,6 +769,16 @@ try {
         return new Response(JSON.stringify({ data }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       if (url.pathname === '/v2/anime/ranking') {
+        if (url.searchParams.get('ranking_type') === 'airing') {
+          if (url.searchParams.get('offset') === '500') return Response.json({ data: [
+            { node: { id: 560, status: 'currently_airing' } },
+            { node: { id: 558, status: 'currently_airing' } }
+          ] });
+          return Response.json({
+            data: [{ node: { id: 558, status: 'currently_airing' } }, { node: { id: 555, status: 'finished_airing' } }],
+            paging: { next: 'https://api.myanimelist.net/v2/anime/ranking?offset=500' }
+          });
+        }
         return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
       }
       throw new Error(`Unexpected official MAL API request: ${url.href}`);
@@ -772,6 +791,10 @@ try {
   assert.equal(response.status, 200);
   let payload = await response.json();
   assert.equal(payload.malApiConfigured, true);
+
+  const airingResponse = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-catalog/airing'), env);
+  assert.equal(airingResponse.status, 200);
+  assert.deepEqual((await airingResponse.json()).data.map(node=>node.id), [558,560]);
 
   response = await worker.fetch(new Request('https://nimbus.lalikjakub613.workers.dev/api/mal-list?username=JEKY06&status=completed&offset=0'), env);
   assert.equal(response.status, 200);
@@ -1253,7 +1276,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 130 smoke tests passed.');
+console.log('Nimbus 131 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

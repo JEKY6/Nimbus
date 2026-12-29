@@ -1,4 +1,4 @@
-# Nimbus Anime 130
+# Nimbus Anime 131
 
 Nimbus 97 keeps the MAL profile split: **Completed + Dropped** train the recommendation profile; **Watching** is loaded only to prevent already-started titles from being recommended. Plan to Watch and On Hold are not used in the profile.
 
@@ -159,3 +159,7 @@ Nimbus uses a restrained charcoal palette, a subtle gradient, poster-led rounded
 Use Device sync in the menu on the device containing your lists, then connect the second device with the same MAL username and private pairing code. Changes to Hidden Anime and Plan to Watch are merged across devices. A lost connection preserves the local journal and retries idempotently; the private code is excluded from diagnostics and settings backups. Cloudflare provisions the separate SQLite NimbusListSyncStore in migration v2.
 
 Cards use a muted moss-green palette, aligned metadata pills and vector source icons. Descriptions load from official MAL on demand. A completed recommendation run retains a full green progress bar and a checkmark. An announced sequel with no confirmed format is rechecked periodically, and does not qualify as a second TV season until its format is confirmed.
+
+Plan to Watch uses the same artwork, rating and action controls as recommendation cards in a compact drawer layout.
+
+The optional Currently Airing filter in the drawer starts disabled. Enabling it includes matching titles from the live MyAnimeList airing rankings. Recommendations still use the same release-year, score, genre and season filters.
