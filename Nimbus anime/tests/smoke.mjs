@@ -179,13 +179,23 @@ assert.match(workerSource, /Math\.min\(200, Number\(url\.searchParams\.get\('pag
       'https://nimbus.example/api/svetserialov-link?' + new URLSearchParams({ title, original, year })
     ), {});
     const found = await lookup("Frieren: Beyond Journey's End", 'Sousou no Frieren', '2023');
-    assert.equal(found.status, 302);
-    assert.equal(found.headers.get('Location'), 'https://svetserialov.to/serial/sousou-no-frieren-2023');
+    assert.equal(found.status, 200);
+    assert.equal(found.headers.get('Location'), null);
+    assert.match(found.headers.get('Content-Security-Policy'), /default-src 'none'/);
+    const linkPage = await found.text();
+    assert.match(linkPage, /href="https:\/\/svetserialov\.to\/serial\/sousou-no-frieren-2023"/);
+    assert.doesNotMatch(linkPage, /target="_blank"|http-equiv|<script|<iframe/i);
     const wrongYear = await lookup("Frieren: Beyond Journey's End", 'Sousou no Frieren', '2026');
     assert.equal(wrongYear.status, 200);
     assert.match(await wrongYear.text(), /Vyber správny titul/);
     const sequel = await lookup('Jujutsu Kaisen Season 2', 'Jujutsu Kaisen 2nd Season', '2023');
-    assert.equal(sequel.headers.get('Location'), 'https://svetserialov.to/serial/jujutsu-kaisen-22');
+    assert.equal(sequel.status, 200);
+    assert.equal(sequel.headers.get('Location'), null);
+    assert.match(await sequel.text(), /href="https:\/\/svetserialov\.to\/serial\/jujutsu-kaisen-22"/);
+    const blank = await lookup('', '', '');
+    assert.equal(blank.status, 200);
+    assert.equal(blank.headers.get('Location'), null);
+    assert.match(await blank.text(), /href="https:\/\/svetserialov\.to\/serialy"/);
     const unmatched = await lookup('Unknown series', '', '2026');
     assert.equal(unmatched.status, 200);
     assert.match(await unmatched.text(), /Presnú zhodu sa nepodarilo nájsť/);
@@ -1276,7 +1286,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 132 smoke tests passed.');
+console.log('Nimbus 133 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');
