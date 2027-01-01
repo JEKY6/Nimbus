@@ -648,6 +648,10 @@ assert.equal(canShowAiring({airing:'include'})({mal:{status:'Currently Airing'}}
 assert.equal(canShowAiring({})({mal:{status:'Finished Airing'}}),true);
 assert.match(html, /year-pill/, 'release year uses its own pill before genres');
 const cardPillRender = html.match(/const genres=document\.createElement\('div'\);genres\.className='genres';([\s\S]*?)const actions=document\.createElement\('div'\)/)?.[1] || '';
+assert.doesNotMatch(html, /\.genres\s*\{[^}]*(?:max-height|overflow(?:-y)?:\s*(?:auto|scroll|hidden))/, 'categories wrap without an internal scrollbar');
+assert.doesNotMatch(cardPillRender, /const allPills=[^;]*\.slice\(/, 'all unique categories remain visible');
+assert.match(html, /\.drawer-content\s*\{[^}]*overflow-x:\s*hidden;[^}]*overflow-y:\s*auto;/, 'the drawer only scrolls vertically');
+assert.match(html, /\.year-range-wrap > \.range-marker\s*\{[^}]*left: clamp\(/, 'year and score labels stay inside the track at both ends');
 assert.ok(cardPillRender.indexOf('format-match-pill') >= 0 && cardPillRender.indexOf('format-match-pill') < cardPillRender.indexOf('yearPill'), 'matching format/season pills are appended before release year');
 assert.ok(cardPillRender.indexOf('yearPill') >= 0 && cardPillRender.indexOf('yearPill') < cardPillRender.indexOf('allPills'), 'release year is appended before genre and theme pills');
 assert.match(html, /\.genre-pill\.format-match-pill\s*\{ background:#334e65/);
@@ -1286,7 +1290,7 @@ assert.match(html,/requestMALCatalog\(\`\/anime\/\$\{id\}\?fields=id,synopsis\`/
   assert.equal(unauthenticated.status,401);
   assert.equal((await fetchWorker('/api/list-sync?username=jeky06',{method:'POST',headers:{Authorization:'Bearer '+('1'.repeat(32))},body:JSON.stringify({device:'2'.repeat(32),sequence:0,changes:[],create:false})})).status,404);
 }
-console.log('Nimbus 133 smoke tests passed.');
+console.log('Nimbus 134 smoke tests passed.');
 
 { // Built-in catalogue integrity
   const { gunzipSync } = await import('node:zlib');

@@ -191,7 +191,7 @@ a { color: inherit; }
 .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
 .drawer {
   --drawer-control: #303e33;
-  position: fixed; inset: 0; z-index: 21; width: 100vw; height: 100vh; height: 100dvh;
+  position: fixed; inset: 0; z-index: 21; width: 100%; height: 100vh; height: 100dvh;
   display: flex; flex-direction: column; background: linear-gradient(150deg, #292f2b, #202c22 68%);
   transform: translateX(-105%); transition: transform .24s ease; pointer-events: none;
 }
@@ -206,7 +206,7 @@ a { color: inherit; }
 .drawer-brand .nimbus-logo { width: 30px; height: 30px; }
 .drawer-brand .brandname { font-size: 21px; }
 .drawer-close { width: 42px; height: 42px; flex: 0 0 42px; background: #2b322d; font-size: 22px; line-height: 1; }
-.drawer-content { overflow: auto; padding-top: 25px; padding-bottom: 40px; }
+.drawer-content { min-height: 0; overflow-x: hidden; overflow-y: auto; padding-top: 25px; padding-bottom: 40px; }
 .drawer-section-title {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   margin: 0 0 13px; color: var(--fg); font-size: 16px; font-weight: 680; letter-spacing: -.2px;
@@ -223,14 +223,21 @@ a { color: inherit; }
 .year-filter { --range-thumb-size: 21px; padding: 3px 1px 18px; border-bottom: 1px solid var(--line); }
 .year-filter-top label { font-size: 14px; font-weight: 620; color: var(--fg); }
 .year-filter-top { min-height: 22px; }
-.year-range-wrap { position: relative; padding-top: 32px; }
+/* Keep the label inside the track while the pointer follows the thumb to both ends. */
+.year-range-wrap {
+  --thumb-x: calc(var(--range-ratio, .5) * 100% + (.5 - var(--range-ratio, .5)) * var(--range-thumb-size));
+  --label-width: 8em;
+  position: relative; padding-top: 32px;
+}
+.score-filter .year-range-wrap { --label-width: 5.5em; }
 .year-range-wrap > .range-marker {
-  position: absolute; top: 0; left: calc(var(--range-ratio, .5) * 100% + (.5 - var(--range-ratio, .5)) * var(--range-thumb-size)); transform: translateX(-50%); z-index: 3;
-  min-width: 64px; padding: 4px 10px; border-radius: 8px; background: #4a5770; color: var(--fg);
+  position: absolute; top: 0; z-index: 3; width: var(--label-width);
+  left: clamp(0px, var(--thumb-x) - var(--label-width) / 2, 100% - var(--label-width));
+  padding: 4px 0; border-radius: 8px; background: #4a5770; color: var(--fg);
   font-size: 12px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center;
 }
-.year-range-wrap > .range-marker::after {
-  content: ""; position: absolute; left: 50%; bottom: -7px; width: 0; height: 0; transform: translateX(-50%);
+.year-range-wrap::after {
+  content: ""; position: absolute; left: var(--thumb-x); top: 26px; width: 0; height: 0; transform: translateX(-50%); pointer-events: none;
   border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 8px solid #4a5770;
 }
 .year-range { display: block; width: 100%; height: 30px; margin: 0; padding: 0; background: transparent; appearance: none; -webkit-appearance: none; touch-action: pan-y; cursor: pointer; }
@@ -435,7 +442,10 @@ a { color: inherit; }
   .cardhead { margin-bottom: 8px; }
   .cardhead h2 { font-size: 16px; }
   .genres { column-gap: 6px; row-gap: 3px; margin-bottom: 10px; }
-  .genre-pill { font-size: 11px; height:23px;min-height:23px; }
+  .genre-pill, .plan-card .genre-pill {
+    max-width: 100%; height: auto; min-height: 23px; padding: 4px 6px;
+    font-size: 11px; line-height: 1.25; white-space: normal; overflow-wrap: anywhere;
+  }
   .actions { grid-template-columns: repeat(5, minmax(0, 40px)); gap: 4px; padding-top: 8px; }
   .actions > * { height: 36px; border-radius: 7px; }
   .drawer-head,.drawer-content { padding-inline: 18px; }
@@ -458,7 +468,7 @@ a { color: inherit; }
   .recommendation-wrap:not(.is-top-pick) .cardhead h2 {
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   }
-  .recommendation-wrap:not(.is-top-pick) .genres { max-height: 49px; overflow-y: auto; margin-bottom: 5px; }
+  .recommendation-wrap:not(.is-top-pick) .genres { margin-bottom: 5px; }
   .is-top-pick .cardhead { flex-direction: row; gap: 8px; }
   .is-top-pick .cardhead h2 { font-size: clamp(19px, 5vw, 24px); }
 
@@ -598,7 +608,7 @@ a { color: inherit; }
 <script>
 const { malNames, normalizeMALFormat, malDateYear, malRelations, malTrailer, normalizeMALAnime, parseMALPageMetadata, relationFormatMatches, categoryTaxonomyOptions } = window.NimbusCatalog;
 const NIMBUS_API_BASE = "";
-const NIMBUS_BUILD_VERSION = '133.0.0';
+const NIMBUS_BUILD_VERSION = '134.0.0';
 const NIMBUS_DIAG_EVENTS = [];
 const NIMBUS_API_HISTORY = [];
 function recordNimbusDiagnostic(kind,message,extra={}){
@@ -1007,11 +1017,11 @@ async function verifyNimbusWorker(){
   try { response = await fetch('/api/health', {cache:'no-store', signal:AbortSignal.timeout(60000)}); }
   catch { throw new Error('Could not reach the Nimbus service. Check the Cloudflare deployment and your internet connection.'); }
   let payload = {}; try { payload = await response.json(); } catch {}
-  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 133) {
-    throw new Error('Nimbus 133 is not active yet. Check the latest Cloudflare deployment.');
+  if (!response.ok || payload?.service !== 'Nimbus Anime API' || Number(payload?.version) !== 134) {
+    throw new Error('Nimbus 134 is not active yet. Check the latest Cloudflare deployment.');
   }
   if (payload?.malApiConfigured === false) {
-    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 133 package.');
+    throw new Error('This Nimbus Worker is missing its built-in MAL Client ID. Deploy the complete Nimbus 134 package.');
   }
 }
 async function malListRequest(user, status, offset, {timeout = 30000, retries = 3} = {}) {
@@ -3535,7 +3545,7 @@ function createAnimeCardMetadata(m,recommendation=false){
     const pill=document.createElement('span');pill.className='genre-pill airing-pill';pill.textContent='Airing';genres.append(pill);
   }
   const activeCategoryLabels=recommendation?allCategories.filter(category=>categoryStates[category.key]==='include'&&window.NimbusCatalog.categoryMatches(m,category,'include')).map(category=>category.label):[];
-  const allPills=[...activeCategoryLabels,...(m.genres||[]),...(m._verifiedMALTags||[]),...serverMatchedLabels].filter((value,index,array)=>array.indexOf(value)===index).slice(0,9);
+  const allPills=[...new Set([...activeCategoryLabels,...(m.genres||[]),...(m._verifiedMALTags||[]),...serverMatchedLabels])];
   if(allPills.length){for(const genre of allPills){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent=genre;pill.title=categoryTooltip(genre);pill.dataset.tooltip=pill.title;pill.tabIndex=0;genres.append(pill);}}
   else if(!genres.childElementCount){const pill=document.createElement('span');pill.className='genre-pill';pill.textContent='No categories listed';pill.dataset.tooltip='No genre or theme metadata is listed for this title.';pill.tabIndex=0;genres.append(pill);}
   return [cardhead,genres];
@@ -3606,7 +3616,7 @@ function render() {
     const isTopPick=id===topPickId;
     const signature=JSON.stringify([
       isTopPick,m.mal?.status,m.mal?.numEpisodes||0,animeDisplayTitle(m),m.coverImage?.large||'',m.mal?.mean??m.averageScore,m.mal?.numScoringUsers||0,m.format||'',m.startDate?.year||0,
-      m.genres||[],m.tags||[],m.demographics||[],m._serverMatchedCategories||[],
+      m.genres||[],m.tags||[],m.demographics||[],m._verifiedMALTags||[],m._serverMatchedCategories||[],
       m.description||'',completedTv.has(id),planned.has(id),Object.entries(formatStates)
     ]);
     const existing=existingById.get(id);
